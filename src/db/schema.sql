@@ -357,3 +357,23 @@ CREATE INDEX IF NOT EXISTS idx_dispenses_pharmacy ON dispenses(pharmacy_id, crea
 CREATE INDEX IF NOT EXISTS idx_dispenses_preauth ON dispenses(pre_auth_id);
 CREATE INDEX IF NOT EXISTS idx_dispense_items_dispense ON dispense_items(dispense_id);
 CREATE INDEX IF NOT EXISTS idx_dispense_items_drug ON dispense_items(drug_id);
+
+-- ===== مساعد لكل حساب + محادثات المساعدين (v0.9.0) =====
+CREATE TABLE IF NOT EXISTS assistant_exchanges (
+  id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+  visit_id             INTEGER NOT NULL REFERENCES visits(id) ON DELETE CASCADE,
+  visit_no             TEXT NOT NULL,
+  from_user_id         INTEGER NOT NULL REFERENCES users(id),
+  to_user_id           INTEGER REFERENCES users(id),
+  provider_id          INTEGER REFERENCES providers(id),
+  question             TEXT NOT NULL,
+  response_text        TEXT,
+  status               TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','answered','refused')),
+  engine               TEXT,
+  drug_note            TEXT,
+  prescribed_service_id INTEGER REFERENCES services(id),
+  created_at           TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  answered_at          TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_assistant_exchanges_visit ON assistant_exchanges(visit_id);
+CREATE INDEX IF NOT EXISTS idx_assistant_exchanges_users ON assistant_exchanges(from_user_id, to_user_id);

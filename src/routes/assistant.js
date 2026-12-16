@@ -9,6 +9,10 @@ import { DOC_TYPES } from './documents.js';
 import { findApplicable, consumeAuth, createClaimForRequest } from '../lib/preauth.js';
 import { text, id, HttpError } from '../lib/validate.js';
 import { nextServiceCode } from '../lib/codes.js';
+import {
+  personaFor, providerUserFor as providerAccountFor, loadVisitByCode, loadExchange, listExchanges, newExchange, respond, engineName,
+} from '../lib/assistant.js';
+import { visitServices, addServiceToVisit } from '../lib/visit.js';
 
 const SELF_TITLE = 'مساعدك';
 
@@ -217,10 +221,21 @@ export default function assistantRoutes(db) {
                                     ORDER BY a.scheduled_at DESC LIMIT 20`,
     ...(user.role === 'member' ? [user.id] : providerScope(db, user.provider_id)));
 
+    const persona = personaFor(user);
+    const exchanges = listExchanges(db, { userId: user.id, limit: 50 });
+    const pendingForMe = exchanges.filter((e) => e.status === 'pending' && Number(e.to_user_id) === Number(user.id));
+    const myVisits = user.role === 'member'
+      ? q.all(db, `SELECT v.id, v.visit_no, v.visit_date, p.name AS provider_name, d.full_name AS doctor_name
+                   FROM visits v JOIN providers p ON p.id = v.provider_id LEFT JOIN users d ON d.id = v.doctor_id
+                   WHERE v.member_id = ? ORDER BY v.visit_date DESC, v.id DESC LIMIT 20`, user.id)
+      : [];
+    const drugServices = q.all(db, "SELECT id, name, code FROM services WHERE active = 1 AND category LIKE '%أدوية%' ORDER BY name");
+
     res.render('assistant/index', {
       title: 'مساعدك',
       threads, active, messages, services, providers, peerTargets, myEntities, appointments,
-      PROVIDER_TYPES, DOC_TYPES,
+      PROVIDER_TYPES, DOC_TYPES, persona, exchanges, pendingForMe, myVisits, drugServices,
+      assistantEngine: engineName(),
     });
   });
 
@@ -462,6 +477,107 @@ export default function assistantRoutes(db) {
     audit(db, user.id, 'assistant.peer_message', 'assistant_thread', thread.id, { peerId: peerUser.id });
     setFlash(db, req, `تم إرسال الرسالة لمساعد ${peerUser.full_name}.`);
     res.redirect(303, `/assistant?thread=${thread.id}`);
+  });
+
+  // ===== مساعد لكل حساب: سؤال مساعد الدكتور عن كشف، والرد المسموح، والروشتة =====
+  const visitFor = (db, ex) => q.get(db, 'SELECT * FROM visits WHERE id = ?', ex.visit_id);
+
+  r.post('/ask-results', (req, res) => {
+    const user = req.user;
+    if (user.role !== 'member') return res.status(403).render('error', { title: 'غير مسموح', message: 'الحساب ده مش مشترك.' });
+    const visit = loadVisitByCode(db, req.body.visit_code);
+    if (!visit || Number(visit.member_id) !== Number(user.id)) {
+      setFlash(db, req, 'كود الكشف غلط أو مش بتاعك.', 'error');
+      return res.redirect(303, '/assistant');
+    }
+    const question = text(req.body.question, { field: 'السؤال', min: 3, max: 600 });
+    const doctorUser = visit.doctor_id
+      ? q.get(db, 'SELECT * FROM users WHERE id = ?', visit.doctor_id)
+      : providerAccountFor(db, visit.provider_id);
+    const id2 = newExchange(db, { visit, fromUser: user, toUser: doctorUser, question });
+    const peerName = doctorUser ? doctorUser.full_name : 'مقدم الخدمة';
+    const thread = peerThread(user, doctorUser || user, `محادثة مع مساعد ${peerName}`);
+    addMessage(thread.id, 'user', question);
+    addMessage(thread.id, 'assistant', `سؤالك عن الكشف ${visit.visit_no} وصل لمساعد ${peerName}. هيرد عليك ببيانات الكشف المسموح بيها.`);
+    if (doctorUser) {
+      const mirror = peerThread(doctorUser, user, `محادثة مع مساعد ${user.full_name}`);
+      addMessage(mirror.id, 'peer', `مساعد ${user.full_name} بيسأل عن نتائج الكشف ${visit.visit_no}: ${question}`);
+      notify(db, doctorUser.id, {
+        title: 'سؤال من مساعد مشترك',
+        body: `${user.full_name} — كشف ${visit.visit_no}: ${question.slice(0, 100)}`,
+        link: '/assistant#assistant-inbox',
+      });
+    }
+    audit(db, user.id, 'assistant.exchange_opened', 'assistant_exchange', id2, { visit_no: visit.visit_no, to: doctorUser ? doctorUser.id : null });
+    setFlash(db, req, `تم إرسال السؤال لمساعد ${peerName}. الرد يظهر في نفس الصفحة.`);
+    res.redirect(303, '/assistant#assistant-inbox');
+  });
+
+  r.post('/exchanges/:id/answer', async (req, res, next) => {
+    try {
+      const ex = loadExchange(db, id(req.params.id));
+      const user = req.user;
+      const allowed = Number(ex.to_user_id) === Number(user.id)
+        || (user.role === 'provider' && Number(ex.visit_provider_id) === Number(user.provider_id))
+        || user.role === 'admin';
+      if (!allowed) {
+        setFlash(db, req, 'المحادثة دي مش على حسابك.', 'error');
+        return res.redirect(303, '/assistant');
+      }
+      const visit = visitFor(db, ex);
+      const services = visitServices(db, ex.visit_id);
+      const out = await respond(db, { viewer: user, exchange: ex, visit, services });
+      const status = out.refused ? 'refused' : 'answered';
+      q.run(db, 'UPDATE assistant_exchanges SET response_text = ?, status = ?, engine = ?, answered_at = ? WHERE id = ?',
+        out.text, status, out.engine || engineName(), nowIso(), ex.id);
+      const member = q.get(db, 'SELECT * FROM users WHERE id = ?', ex.from_user_id);
+      const threadM = peerThread(member, user, `محادثة مع مساعد ${user.full_name}`);
+      const threadD = peerThread(user, member, `محادثة مع مساعد ${member.full_name}`);
+      addMessage(threadD.id, 'assistant', out.text);
+      addMessage(threadM.id, 'peer', out.text);
+      notify(db, member.id, {
+        title: `رد مساعد ${user.full_name} على كشفك ${ex.visit_no}`,
+        body: out.refused ? 'الرد اترفض لعدم كفاية الصلاحية.' : out.text.slice(0, 140),
+        link: '/assistant#assistant-inbox',
+      });
+      audit(db, user.id, 'assistant.exchange_answered', 'assistant_exchange', ex.id, { status, engine: out.engine || engineName() });
+      setFlash(db, req, out.refused ? 'مش مسموح بالرد على الكشف ده.' : 'تم الرد على المشترك بالبيانات المسموح بيها.');
+      res.redirect(303, '/assistant#assistant-inbox');
+    } catch (err) { next(err); }
+  });
+
+  r.post('/exchanges/:id/prescribe', (req, res) => {
+    const ex = loadExchange(db, id(req.params.id));
+    const user = req.user;
+    const allowed = Number(ex.to_user_id) === Number(user.id)
+      || (user.role === 'provider' && Number(ex.visit_provider_id) === Number(user.provider_id));
+    if (!allowed) {
+      setFlash(db, req, 'مش مسموح تكتب روشتة على الكشف ده.', 'error');
+      return res.redirect(303, '/assistant');
+    }
+    const drugNote = text(req.body.drug_note, { field: 'الروشتة', min: 3, max: 500 });
+    const visit = visitFor(db, ex);
+    const service = req.body.service_id
+      ? q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', id(req.body.service_id))
+      : q.get(db, "SELECT * FROM services WHERE code = 'DRUG-30' AND active = 1");
+    if (!service) {
+      setFlash(db, req, 'اختار خدمة أدوية صحيحة.', 'error');
+      return res.redirect(303, '/assistant#assistant-inbox');
+    }
+    const added = addServiceToVisit(db, {
+      visit, service, providerId: visit.provider_id, userId: user.id,
+      note: `روشتة من محادثة المساعدين: ${drugNote}`, source: 'assistant',
+    });
+    q.run(db, 'UPDATE assistant_exchanges SET drug_note = ?, prescribed_service_id = ?, status = CASE WHEN status = \'pending\' THEN \'answered\' ELSE status END WHERE id = ?',
+      drugNote, service.id, ex.id);
+    const member = q.get(db, 'SELECT * FROM users WHERE id = ?', ex.from_user_id);
+    const threadM = peerThread(member, user, `محادثة مع مساعد ${user.full_name}`);
+    addMessage(threadM.id, 'peer', `الدكتور كتب روشتة على الكشف ${ex.visit_no}: ${drugNote} — كود الخدمة ${added.serviceCode}.`);
+    const threadD = peerThread(user, member, `محادثة مع مساعد ${member.full_name}`);
+    addMessage(threadD.id, 'assistant', `تمت كتابة الروشتة وإضافتها للكشف ${ex.visit_no} بكود ${added.serviceCode}.`);
+    audit(db, user.id, 'assistant.prescription_written', 'assistant_exchange', ex.id, { visit_no: ex.visit_no, serviceCode: added.serviceCode });
+    setFlash(db, req, `تمت كتابة الروشتة على الكشف ${ex.visit_no} — كود الخدمة ${added.serviceCode}.`);
+    res.redirect(303, '/assistant#assistant-inbox');
   });
 
   return r;

@@ -7,6 +7,7 @@ import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, parsePercentToBps } from '../lib/money.js';
 import { PROVIDER_TYPES, PARENT_TYPES, priceListFor } from '../lib/pricing.js';
 import { text, id, oneOf, email as emailV, password as passwordV, HttpError } from '../lib/validate.js';
+import { listExchanges, engineName } from '../lib/assistant.js';
 
 const PROVIDER_ORDER = `CASE type WHEN 'hospital' THEN 0 WHEN 'clinic' THEN 1 WHEN 'scan' THEN 2
   WHEN 'lab' THEN 3 WHEN 'pharmacy' THEN 4 ELSE 5 END`;
@@ -385,6 +386,19 @@ export default function adminRoutes(db) {
                               LEFT JOIN users u ON u.id = a.actor_id
                               ORDER BY a.id DESC LIMIT 200`);
     res.render('admin/audit', { title: 'سجل الحركات (مبسط)', events });
+  });
+
+  // ===== سجل محادثات المساعدين (مساعد لمساعد) =====
+  r.get('/assistant-log', requirePerm('reports', 'view'), (req, res) => {
+    const status = String(req.query.status || '').trim();
+    const exchanges = listExchanges(db, { status, limit: 300 });
+    const stats = q.get(db, `SELECT
+        (SELECT COUNT(*) FROM assistant_exchanges) AS total,
+        (SELECT COUNT(*) FROM assistant_exchanges WHERE status = 'pending') AS pending,
+        (SELECT COUNT(*) FROM assistant_exchanges WHERE status = 'answered') AS answered,
+        (SELECT COUNT(*) FROM assistant_exchanges WHERE status = 'refused') AS refused,
+        (SELECT COUNT(*) FROM assistant_exchanges WHERE prescribed_service_id IS NOT NULL) AS prescribed`);
+    res.render('admin/assistant-log', { title: 'سجل محادثات المساعدين', exchanges, status, stats, engine: engineName() });
   });
 
   return r;

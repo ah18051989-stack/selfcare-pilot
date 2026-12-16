@@ -377,3 +377,20 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 .mic-btn { margin-top: 0.35rem; }
 .steps { margin: 0; padding-inline-start: 1.2rem; line-height: 1.9; color: var(--muted, #5a6b76); }
 .steps li { margin-bottom: 0.35rem; }
+
+/* v0.9.0 — شخصية المساعد ومحادثات المساعدين */
+.assistant-persona { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.persona-id { display: flex; align-items: center; gap: .7rem; }
+.persona-avatar { width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--brand, #0f766e); color: #fff; font-weight: 700; }
+.persona-can { display: flex; flex-wrap: wrap; gap: .35rem; flex: 1; }
+.pending-note { background: #fff7e6; border: 1px solid #f0d9a8; border-radius: var(--radius); padding: .55rem .8rem; margin-bottom: .8rem; font-size: .9rem; }
+.inline-form { display: flex; gap: .5rem; }
+.conv-list { display: flex; flex-direction: column; gap: .9rem; }
+.conv { border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem; background: #fff; }
+.conv-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .7rem; }
+.conv-step { margin-bottom: .6rem; }
+.step-label { display: block; font-size: .82rem; font-weight: 600; color: var(--muted); margin-bottom: .3rem; }
+.conv-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-start; border-top: 1px dashed var(--line); padding-top: .7rem; }
+.conv-prescribe { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.conv-prescribe input { min-width: 18rem; }

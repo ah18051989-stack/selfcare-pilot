@@ -9,6 +9,21 @@
   <a class="btn btn-outline" href="<%= ROLE_HOME[user.role] %>">رجوع للوحة</a>
 </div>
 
+
+<div class="card assistant-persona">
+  <div class="persona-id">
+    <span class="persona-avatar"><%= persona.name.slice(0,1) %></span>
+    <div>
+      <strong><%= persona.name %> — <%= persona.tagline %></strong>
+      <div class="muted small"><%= persona.tone %> · صاحب الحساب: <%= persona.owner %></div>
+    </div>
+  </div>
+  <div class="persona-can">
+    <% persona.can.forEach((c) => { %><span class="chip"><%= c %></span><% }) %>
+  </div>
+  <span class="badge info">محرك: <%= assistantEngine === 'llm' ? 'LLM' : 'منطق داخلي' %></span>
+</div>
+
 <div class="assistant">
   <aside class="assistant-side card">
     <h2 style="font-size:1rem">المحادثات</h2>
@@ -62,6 +77,92 @@
         <input name="body" maxlength="600" required placeholder="اكتب لمساعدك… مثال: ملخص حسابي، قواعد الرنين المغناطيسي، اعملي طلب استشارة عند عيادات الشفاء بـ 450">
         <button class="btn btn-primary" type="submit">إرسال</button>
       </form>
+    </div>
+
+
+    <div class="card" id="assistant-inbox">
+      <div class="section-title">
+        <h2>محادثات المساعدين على أكواد الكشوف</h2>
+        <span class="muted small">كل سؤال ورد متسجل — ومحدش بيشوف غير المسموح لحسابه</span>
+      </div>
+
+      <% if (user.role === 'member') { %>
+      <form method="post" action="/assistant/ask-results" class="stack" style="margin-bottom:1rem">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="form-grid">
+          <label><span>كود الكشف (VIS)</span>
+            <input name="visit_code" dir="ltr" required placeholder="VIS-2026-0001">
+            <small class="muted">كشوفك: <% myVisits.slice(0,5).forEach((v,i) => { %><%= i ? ' · ' : '' %><%= v.visit_no %><% }) %></small>
+          </label>
+          <label><span>سؤالك لمساعد الدكتور</span>
+            <input name="question" maxlength="600" required placeholder="عايز نتائج التحاليل بتاعة الكشف ده">
+          </label>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">اسأل مساعد الدكتور</button></div>
+      </form>
+      <% } %>
+
+      <% if (pendingForMe.length) { %>
+      <div class="pending-note">عندك <%= pendingForMe.length %> سؤال مستني رد من مساعدك.</div>
+      <% } %>
+
+      <% if (exchanges.length) { %>
+      <div class="conv-list">
+        <% exchanges.forEach((e) => { %>
+        <article class="conv">
+          <header class="conv-head">
+            <strong>محادثة على كشف <span dir="ltr"><%= e.visit_no %></span></strong>
+            <span class="muted small"><%= e.provider_name || '' %> · <%= e.visit_date %></span>
+            <span class="badge <%= e.status === 'answered' ? 'ok' : e.status === 'refused' ? 'danger' : 'info' %>"><%= e.status === 'answered' ? 'تم الرد' : e.status === 'refused' ? 'الرد مرفوض' : 'بانتظار الرد' %></span>
+          </header>
+
+          <div class="conv-step">
+            <span class="step-label">١. مساعد المشترك <%= e.from_name %> سأل</span>
+            <div class="msg msg-user"><div class="msg-bubble"><%= e.question %></div></div>
+          </div>
+
+          <div class="conv-step">
+            <span class="step-label">٢. مساعد الدكتور <%= e.to_name || 'مقدم الخدمة' %> رد بالبيانات المسموح بيها</span>
+            <% if (e.response_text) { %>
+            <div class="msg msg-assistant"><div class="msg-bubble" style="white-space:pre-line"><%= e.response_text %></div></div>
+            <% } else { %>
+            <div class="msg"><div class="msg-bubble muted">لسه مفيش رد. <% if (Number(e.to_user_id) === Number(user.id) || (user.role === 'provider' && Number(e.provider_id) === Number(user.provider_id))) { %>اضغط «خلّي مساعدك يرد» تحت.<% } %></div></div>
+            <% } %>
+          </div>
+
+          <% if (e.drug_note) { %>
+          <div class="conv-step">
+            <span class="step-label">٣. الدكتور كتب روشتة من نفس المحادثة</span>
+            <div class="msg msg-peer"><div class="msg-bubble"><%= e.drug_note %><% if (e.prescribed_service_name) { %> — أضيفت على الكشف كخدمة: <%= e.prescribed_service_name %><% } %></div></div>
+          </div>
+          <% } %>
+
+          <% if (Number(e.to_user_id) === Number(user.id) || (user.role === 'provider' && Number(e.provider_id) === Number(user.provider_id))) { %>
+          <div class="conv-actions">
+            <% if (e.status === 'pending') { %>
+            <form method="post" action="/assistant/exchanges/<%= e.id %>/answer">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn btn-primary btn-sm" type="submit">خلّي مساعدك يرد</button>
+            </form>
+            <% } %>
+            <% if (user.role === 'provider') { %>
+            <form method="post" action="/assistant/exchanges/<%= e.id %>/prescribe" class="conv-prescribe">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input name="drug_note" maxlength="500" required placeholder="الروشتة: الصنف، الجرعة، المدة">
+              <select name="service_id">
+                <% drugServices.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %> (<%= d.code %>)</option><% }) %>
+              </select>
+              <button class="btn btn-outline btn-sm" type="submit">اكتب روشتة على الكشف</button>
+            </form>
+            <% } %>
+          </div>
+          <% } %>
+        </article>
+        <% }) %>
+      </div>
+      <% } else { %>
+      <p class="muted">مفيش محادثات لسه. <% if (user.role === 'member') { %>اسأل مساعد الدكتور عن نتائج كشفك من الفورم فوق.<% } else { %>لما مشترك يسأل عن كشفك، السؤال يظهر هنا.<% } %></p>
+      <% } %>
     </div>
 
     <% if (user.role === 'member') { %>

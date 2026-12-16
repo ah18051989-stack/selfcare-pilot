@@ -1587,3 +1587,121 @@ test('الجلسات: نفس الحساب على جهازين في نفس الو
     assert.equal((await newPw.get('/member')).status, 200);
   } finally { await app.close(); }
 });
+
+// ===== v0.9.0: مساعد لكل حساب + محادثات المساعدين على كود الكشف =====
+async function visitFixture(app) {
+  const { createVisit, addServiceToVisit } = await import('../src/lib/visit.js');
+  const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+  const hospital = q.get(app.db, "SELECT * FROM providers WHERE name LIKE '%مستشفى%' LIMIT 1");
+  const doctor = q.get(app.db, "SELECT * FROM users WHERE email = 'hospital@demo.local'");
+  const lab = q.get(app.db, "SELECT * FROM services WHERE category = 'تحاليل' LIMIT 1");
+  const visit = createVisit(app.db, {
+    memberId: member.id, providerId: hospital.id, doctorId: doctor.id, visitDate: '2026-12-16',
+    complaint: 'صداع مستمر', diagnosis: 'صداع توتري', plan: 'تحاليل صورة دم', userId: doctor.id,
+  });
+  addServiceToVisit(app.db, {
+    visit: { ...visit, member_id: member.id, visit_no: visit.visitNo },
+    service: lab, providerId: hospital.id, userId: doctor.id,
+  });
+  return { visit, lab, member, doctor };
+}
+
+test('مساعد المشترك بيسأل مساعد الدكتور عن كشف، ومساعد الدكتور بيرد بالبيانات المسموح بيها', async () => {
+  const app = await boot();
+  try {
+    const { visit, lab } = await visitFixture(app);
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const asked = await member.post('/assistant/ask-results', {
+      visit_code: visit.visitNo, question: 'عايز نتائج التحاليل بتاعة الكشف ده',
+    });
+    assert.equal(asked.status, 303);
+    const ex = q.get(app.db, 'SELECT * FROM assistant_exchanges ORDER BY id DESC LIMIT 1');
+    assert.ok(ex, 'المحادثة اتسجلت');
+    assert.equal(ex.status, 'pending');
+    assert.equal(ex.visit_no, visit.visitNo);
+
+    const doctor = new Client(app.base);
+    await doctor.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const inbox = await doctor.get('/assistant');
+    assert.equal(inbox.status, 200);
+    assert.ok(inbox.text.includes('عايز نتائج التحاليل'), 'السؤال ظاهر عند مساعد الدكتور');
+
+    const answered = await doctor.post(`/assistant/exchanges/${ex.id}/answer`, {});
+    assert.equal(answered.status, 303);
+    const after = q.get(app.db, 'SELECT * FROM assistant_exchanges WHERE id = ?', ex.id);
+    assert.equal(after.status, 'answered');
+    assert.ok(after.response_text.includes(lab.name), 'الرد فيه اسم التحليل');
+    assert.ok(after.response_text.includes(visit.visitNo), 'الرد مربوط بكود الكشف');
+    assert.equal(after.engine, 'local');
+
+    const seen = await member.get('/assistant');
+    assert.equal(seen.status, 200);
+    assert.ok(seen.text.includes(lab.name), 'المشترك شايف الرد');
+  } finally { await app.close(); }
+});
+
+test('الدكتور بيكتب روشتة من نفس المحادثة فبتتضاف خدمة على الكشف', async () => {
+  const app = await boot();
+  try {
+    const { visit } = await visitFixture(app);
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    await member.post('/assistant/ask-results', { visit_code: visit.visitNo, question: 'محتاج روشتة للصداع' });
+    const ex = q.get(app.db, 'SELECT * FROM assistant_exchanges ORDER BY id DESC LIMIT 1');
+
+    const doctor = new Client(app.base);
+    await doctor.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const prescribed = await doctor.post(`/assistant/exchanges/${ex.id}/prescribe`, {
+      drug_note: 'باراسيتامول 500 مجم — قرص كل 8 ساعات لمدة 5 أيام',
+    });
+    assert.equal(prescribed.status, 303);
+    const after = q.get(app.db, 'SELECT * FROM assistant_exchanges WHERE id = ?', ex.id);
+    assert.ok(after.drug_note.includes('باراسيتامول'));
+    assert.ok(after.prescribed_service_id, 'خدمة الأدوية اتربطت بالمحادثة');
+    const svc = q.get(app.db, 'SELECT * FROM approval_requests WHERE visit_id = ? AND source = ?', visit.id, 'assistant');
+    assert.ok(svc, 'الروشتة اتضافت كخدمة على الكشف');
+    assert.ok(svc.service_code, 'الخدمة ليها كود SVC');
+  } finally { await app.close(); }
+});
+
+test('صلاحية المحادثة: كود غلط ميتقبلش، وغير صاحب الحساب ميردش، والمشترك ميشوفش سجل الإدارة', async () => {
+  const app = await boot();
+  try {
+    const { visit } = await visitFixture(app);
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const bad = await member.post('/assistant/ask-results', { visit_code: 'VIS-9999-9999', question: 'عايز النتائج' });
+    assert.equal(bad.status, 303);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM assistant_exchanges').c, 0, 'مفيش محادثة اتفتحت بكود غلط');
+
+    await member.post('/assistant/ask-results', { visit_code: visit.visitNo, question: 'عايز النتائج' });
+    const ex = q.get(app.db, 'SELECT * FROM assistant_exchanges ORDER BY id DESC LIMIT 1');
+    const wrong = await member.post(`/assistant/exchanges/${ex.id}/answer`, {});
+    assert.equal(wrong.status, 303);
+    assert.equal(q.get(app.db, 'SELECT status FROM assistant_exchanges WHERE id = ?', ex.id).status, 'pending', 'المشترك ميقدرش يرد بدل مساعد الدكتور');
+
+    const adminLogAsMember = await member.get('/admin/assistant-log');
+    assert.ok([403, 302].includes(adminLogAsMember.status), 'المشترك ميشوفش سجل الإدارة');
+
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const log = await admin.get('/admin/assistant-log');
+    assert.equal(log.status, 200);
+    assert.ok(log.text.includes(visit.visitNo), 'السجل فيه الكشف');
+    assert.ok(log.text.includes('سجل محادثات المساعدين'));
+  } finally { await app.close(); }
+});
+
+test('شخصية المساعد بتختلف بالدور ومحرك الرد قابل للتبديل', async () => {
+  const { personaFor, engineName } = await import('../src/lib/assistant.js');
+  const memberPersona = personaFor({ role: 'member', full_name: 'م' });
+  const claimsPersona = personaFor({ role: 'claims', full_name: 'ك' });
+  assert.notEqual(memberPersona.name, claimsPersona.name);
+  assert.ok(memberPersona.can.length >= 3);
+  assert.equal(engineName(), 'local');
+  process.env.ASSISTANT_LLM_KEY = 'test-key';
+  assert.equal(engineName(), 'llm');
+  delete process.env.ASSISTANT_LLM_KEY;
+  assert.equal(engineName(), 'local');
+});

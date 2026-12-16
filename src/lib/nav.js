@@ -108,6 +108,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'المستخدمون والصلاحيات', href: '/admin/users', icon: 'users' },
         { label: 'الوثائق', href: '/documents', icon: 'doc' },
         { label: 'سجل الحركات', href: '/admin/audit', icon: 'chart' },
+        { label: 'سجل محادثات المساعدين', href: '/admin/assistant-log', icon: 'spark' },
       ],
     });
     groups.push({
@@ -132,6 +133,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'كتالوج الخدمات', href: '/admin/services', icon: 'list' },
         { label: 'المستخدمون والصلاحيات', href: '/admin/users', icon: 'users' },
         { label: 'سجل الحركات', href: '/admin/audit', icon: 'chart' },
+        { label: 'سجل محادثات المساعدين', href: '/admin/assistant-log', icon: 'spark' },
       ],
     });
   }
@@ -166,6 +168,7 @@ export function buildNav(db, user, currentPath = '') {
     '/admin/prices': ['prices', 'view'],
     '/admin/services': ['catalog', 'view'],
     '/admin/audit': ['reports', 'view'],
+    '/admin/assistant-log': ['reports', 'view'],
   };
   for (const g of groups) {
     g.items = g.items.filter((item) => {
