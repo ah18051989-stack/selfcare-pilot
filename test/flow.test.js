@@ -1723,3 +1723,17 @@ test('كشف عرض المساعدين: الرد فيه نتائج تحاليل 
     assert.ok(!out.text.includes('مفيش تحاليل أو أشعة'), 'مش بيقول مفيش تحاليل');
   } finally { await app.close(); }
 });
+
+test('مسارات فورم المشترك بتفتح بـ GET من غير 404 (زي /member/requests)', async () => {
+  const app = await boot();
+  try {
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const list = await member.get('/member/requests');
+    assert.equal(list.status, 200, '/member/requests لازم يفتح');
+    assert.ok(list.text.includes('طلباتي'));
+    assert.ok(list.text.includes('REQ-'));
+    const neu = await member.get('/member/requests/new');
+    assert.equal(neu.status, 200);
+  } finally { await app.close(); }
+});

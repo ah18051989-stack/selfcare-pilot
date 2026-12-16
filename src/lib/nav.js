@@ -18,6 +18,7 @@ export function buildNav(db, user, currentPath = '') {
       items: [
         { label: 'طلباتي', href: '/member', icon: 'home', exact: true },
         { label: 'موافقاتي المسبقة', href: '/preauth', icon: 'shield', sub: true },
+        { label: 'كل طلباتي', href: '/member/requests', icon: 'clipboard', sub: true },
         { label: 'طلب موافقة جديد', href: '/member/requests/new', icon: 'plus' },
         { label: 'كشوفي', href: '/visits', icon: 'clipboard' },
         { label: 'مطالباتي', href: '/member/claims', icon: 'wallet' },

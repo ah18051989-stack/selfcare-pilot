@@ -89,6 +89,25 @@ export default function memberRoutes(db) {
     return { services, providers, matrix: priceMatrix(db), label: providerLabel };
   };
 
+  // قائمة الطلبات: نفس المسار اللي الفورم بيبعت عليه (كان بيرجع 404 لو اتفتح بـ GET)
+  r.get('/requests', (req, res) => {
+    const stats = q.get(db, `SELECT
+        SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+        SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
+        SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
+        SUM(CASE WHEN status = 'documents_requested' THEN 1 ELSE 0 END) AS docs,
+        COUNT(*) AS total
+      FROM approval_requests WHERE member_id = ?`, req.user.id);
+    const requests = q.all(db, `
+      SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, p.name AS provider_name
+      FROM approval_requests ar
+      JOIN services s ON s.id = ar.service_id
+      JOIN providers p ON p.id = ar.provider_id
+      WHERE ar.member_id = ?
+      ORDER BY ar.created_at DESC, ar.id DESC`, req.user.id);
+    res.render('member/requests', { title: 'طلباتي', stats: stats || {}, requests, STATUS_LABEL });
+  });
+
   r.get('/requests/new', (req, res) => {
     const data = formData();
     res.render('member/new-request', {

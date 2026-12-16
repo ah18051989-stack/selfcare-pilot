@@ -1,0 +1,55 @@
+<%
+  const tone = (s) => s === 'approved' ? 'ok' : s === 'rejected' ? 'bad' : s === 'documents_requested' ? 'warn' : 'info';
+%>
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>طلباتي</h1>
+    <p class="muted">كل طلبات الموافقة بتاعتك وحالتها. اضغط «تفاصيل» لأي طلب تشوف المستندات والقرار.</p>
+  </div>
+  <a class="btn btn-primary" href="/member/requests/new">+ طلب موافقة جديد</a>
+</div>
+
+<div class="grid cols-4" style="margin-bottom:1rem">
+  <div class="card stat"><span class="muted small">كل الطلبات</span><strong class="num"><%= stats.total || 0 %></strong></div>
+  <div class="card stat"><span class="muted small">بانتظار القرار</span><strong class="num"><%= stats.pending || 0 %></strong></div>
+  <div class="card stat"><span class="muted small">معتمدة</span><strong class="num"><%= stats.approved || 0 %></strong></div>
+  <div class="card stat"><span class="muted small">مطلوب مستندات</span><strong class="num"><%= stats.docs || 0 %></strong></div>
+</div>
+
+<div class="card">
+  <div class="section-title">
+    <h2>الطلبات</h2>
+    <span class="muted small">إجمالي <%= stats.total || 0 %> طلب</span>
+  </div>
+  <% if (!requests.length) { %>
+    <div class="empty">لسه مفيش طلبات. ابدأ بطلب موافقة جديد.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>رقم الطلب</th><th>كود الخدمة</th><th>الخدمة</th><th>مقدم الخدمة</th><th>المبلغ التقديري</th>
+          <th>تحمّلك التقديري</th><th>الحالة</th><th>التاريخ</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% requests.forEach((r) => { %>
+        <tr>
+          <td class="num"><%= r.request_no %></td>
+          <td class="num"><% if (r.svc_code) { %><a href="/s/<%= r.svc_code %>"><%= r.svc_code %></a><% } else { %>—<% } %></td>
+          <td><%= r.service_name %></td>
+          <td><%= r.provider_name %></td>
+          <td class="num"><%= formatEGP(r.estimated_amount_piasters) %></td>
+          <td class="num"><%= formatEGP(r.patient_share_estimate_piasters) %></td>
+          <td><span class="badge <%= tone(r.status) %>"><%= STATUS_LABEL[r.status] %></span></td>
+          <td class="num"><%= formatDate(r.created_at) %></td>
+          <td><a class="btn btn-outline btn-sm" href="/member/requests/<%= r.id %>">تفاصيل</a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>
