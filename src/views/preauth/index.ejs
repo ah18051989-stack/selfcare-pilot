@@ -38,7 +38,7 @@
           <td><%= services.map((s) => s.name).join('، ') %></td>
           <td><%= PREAUTH_KIND[row.kind] %><% if (row.kind === 'chronic' && row.monthly_count) { %><br><small class="muted"><%= row.monthly_count %> صرف/شهر</small><% } %></td>
           <td class="num"><%= row.valid_from %><br><small class="muted"><%= row.valid_to %></small></td>
-          <td class="num"><%= row.quantity_used %> / <%= row.quantity_limit %></td>
+          <td class="num"><%= row.quantity_used %> من <%= row.quantity_limit %></td>
           <td class="num"><%= row.amount_cap_piasters === null ? '—' : formatEGP(row.amount_cap_piasters) %></td>
           <td><%= row.provider_name || 'أي مقدم خدمة' %></td>
           <td><span class="badge <%= state === 'active' ? 'ok' : state === 'canceled' ? 'bad' : 'warn' %>"><%= authStateLabel(state) %></span></td>

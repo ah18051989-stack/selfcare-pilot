@@ -12,7 +12,7 @@
 
 <div class="grid cols-4">
   <div class="stat"><div class="label">المدة</div><div class="value sm num"><%= auth.valid_from %> ← <%= auth.valid_to %></div></div>
-  <div class="stat"><div class="label">الكمية المستخدمة</div><div class="value"><%= auth.quantity_used %> / <%= auth.quantity_limit %></div></div>
+  <div class="stat"><div class="label">الكمية المستخدمة</div><div class="value"><%= auth.quantity_used %> من <%= auth.quantity_limit %></div></div>
   <div class="stat"><div class="label">السقف المالي</div><div class="value sm num"><%= auth.amount_cap_piasters === null ? 'مفيش سقف' : formatEGP(auth.amount_cap_piasters) %></div></div>
   <div class="stat"><div class="label">المستهلك ماليًا</div><div class="value sm num"><%= formatEGP(auth.amount_used_piasters) %></div></div>
 </div>
