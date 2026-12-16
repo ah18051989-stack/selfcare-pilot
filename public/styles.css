@@ -297,7 +297,7 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 
 /* ===== الرسوم البيانية البسيطة ===== */
 .bars { display: flex; flex-direction: column; gap: .55rem; margin: .4rem 0; }
-.bar-row { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: .6rem; font-size: .86rem; }
+.bar-row { display: grid; grid-template-columns: 158px 1fr auto; align-items: center; gap: .6rem; font-size: .86rem; }
 .bar-label { color: #33454f; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-track { background: #eef3f5; border-radius: 999px; height: 12px; overflow: hidden; }
 .bar-fill { display: block; height: 100%; background: var(--brand-2); border-radius: 999px; min-width: 3px; }
@@ -337,3 +337,5 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 @media (max-width: 980px) {
   .assistant { grid-template-columns: 1fr; }
 }
+
+.bars-group-title { margin: .6rem 0 .2rem; font-size: .78rem; color: var(--muted); font-weight: 700; }

@@ -104,7 +104,7 @@
     <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>الدفعة</th><th>مقدم الخدمة</th><th>مطالبات</th><th>الإجمالي</th><th>الطريقة</th><th></th></tr></thead>
+        <thead><tr><th>الدفعة</th><th>مقدم الخدمة</th><th>مطالبات</th><th>الإجمالي</th><th>التاريخ</th></tr></thead>
         <tbody>
           <% batches.forEach((b) => { %>
           <tr>
@@ -112,7 +112,6 @@
             <td><%= b.provider_name %></td>
             <td class="num"><%= b.claims_count %></td>
             <td class="num"><%= formatEGP(b.total_piasters) %></td>
-            <td><%= METHODS[b.method] || b.method %></td>
             <td class="num"><%= formatDate(b.created_at) %></td>
           </tr>
           <% }) %>

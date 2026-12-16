@@ -90,6 +90,7 @@
 
   <div class="card">
     <h2>حالة الموافقات والمستندات</h2>
+    <p class="bars-group-title">الطلبات</p>
     <div class="bars">
       <div class="bar-row">
         <span class="bar-label">طلبات مفتوحة</span>
@@ -106,6 +107,9 @@
         <span class="bar-track"><span class="bar-fill bad" style="width:<%= (Number(decisions.rejected || 0) / totalReqs * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= decisions.rejected || 0 %></span>
       </div>
+    </div>
+    <p class="bars-group-title">الوثائق</p>
+    <div class="bars">
       <div class="bar-row">
         <span class="bar-label">وثائق مطلوبة</span>
         <span class="bar-track"><span class="bar-fill warn" style="width:<%= (Number(docStats.requested || 0) / Math.max(1, Number(docStats.total || 0)) * 100).toFixed(1) %>%"></span></span>

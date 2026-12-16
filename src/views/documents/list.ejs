@@ -39,10 +39,22 @@
           </td>
           <td><%= DOC_TYPES[d.doc_type] || d.doc_type %></td>
           <td class="num">
-            <% if (d.entity_type === 'request') { %>
-              <a href="/approvals/<%= d.entity_id %>"><%= d.entity_no %></a>
+            <%
+              let entityHref = null;
+              if (d.entity_type === 'request') {
+                if (user.role === 'member') entityHref = '/member/requests/' + d.entity_id;
+                else if (user.role === 'provider') entityHref = '/portal/requests/' + d.entity_id;
+                else if (user.role === 'approvals') entityHref = '/approvals/' + d.entity_id;
+              } else {
+                if (user.role === 'member') entityHref = '/member/claims';
+                else if (user.role === 'provider') entityHref = '/portal/claims/' + d.entity_id;
+                else if (user.role === 'claims') entityHref = '/claims/' + d.entity_id;
+              }
+            %>
+            <% if (entityHref) { %>
+              <a href="<%= entityHref %>"><%= d.entity_no %></a>
             <% } else { %>
-              <a href="/claims/<%= d.entity_id %>"><%= d.entity_no %></a>
+              <span class="num"><%= d.entity_no %></span>
             <% } %>
           </td>
           <td><%= d.member_name || '—' %></td>
