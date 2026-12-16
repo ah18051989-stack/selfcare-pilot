@@ -38,7 +38,7 @@
     </p>
     <div class="actions-row">
       <a class="btn btn-outline" href="/visits">كل الكشوف</a>
-      <% if (isStaff) { %><a class="btn btn-outline" href="/claims">الكليمز</a><% } %>
+      <% if (isStaff && can('claims', 'view')) { %><a class="btn btn-outline" href="/claims">الكليمز</a><% } else if (user.role === 'member') { %><a class="btn btn-outline" href="/member/claims">مطالباتي</a><% } %>
       <% if (visit.status === 'open' && canOrder) { %>
       <form method="post" action="/visits/<%= visit.id %>/close" style="display:inline">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -69,7 +69,7 @@
           <td><span class="badge <%= tone(s.status) %>"><%= REQUEST_STATUS[s.status] %></span></td>
           <td class="num"><%= formatEGP(s.estimated_amount_piasters) %></td>
           <td class="num"><a href="/s/<%= s.request_no %>"><%= s.request_no %></a></td>
-          <td class="num"><% if (s.claim_no) { %><a href="/claims/<%= s.claim_id %>"><%= s.claim_no %></a><% } else { %>—<% } %></td>
+          <td class="num"><% if (s.claim_no && claimHref(s.claim_id)) { %><a href="<%= claimHref(s.claim_id) %>"><%= s.claim_no %></a><% } else if (s.claim_no) { %><%= s.claim_no %><% } else { %>—<% } %></td>
           <td class="num"><%= s.invoice_no || '—' %></td>
           <td class="num"><%= s.batch_no || '—' %></td>
         </tr>

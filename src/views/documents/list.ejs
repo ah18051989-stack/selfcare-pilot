@@ -5,7 +5,7 @@
     <p class="muted">مستندات الطلبات والمطالبات: مطلوبة، مستلمة، مقبولة أو مرفوضة — مع سجل مين طلبها ومين رفعها.</p>
   </div>
   <% if (user.role === 'approvals' || user.role === 'claims' || user.role === 'admin') { %>
-  <a class="btn btn-outline" href="/approvals">طلبات الموافقة</a>
+  <% if (can('requests', 'view')) { %><a class="btn btn-outline" href="/approvals">طلبات الموافقة</a><% } %>
   <% } %>
 </div>
 

@@ -114,7 +114,7 @@
           <td><%= a.service_names %></td>
           <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
           <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> من <%= a.quantity_limit %></td>
-          <td><a class="btn btn-outline btn-sm" href="/preauth/<%= a.id %>">التفاصيل</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/preauth">التفاصيل</a></td>
         </tr>
         <% }) %>
       </tbody>

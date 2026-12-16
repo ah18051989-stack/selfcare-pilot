@@ -26,8 +26,8 @@
       <dt>الصيدلي</dt><dd><%= row.pharmacist_name || '—' %></dd>
       <dt>كود الخدمة</dt><dd class="num"><% if (row.service_code) { %><a href="/s/<%= row.service_code %>"><%= row.service_code %></a><% } else { %>—<% } %></dd>
       <dt>الطلب</dt><dd class="num"><% if (row.request_no) { %><a href="/s/<%= row.request_no %>"><%= row.request_no %></a><% } else { %>—<% } %></dd>
-      <dt>المطالبة</dt><dd class="num"><% if (row.claim_no) { %><a href="/claims/<%= row.claim_id %>"><%= row.claim_no %></a><% } else { %>—<% } %></dd>
-      <dt>الموافقة المسبقة</dt><dd class="num"><% if (row.auth_no) { %><a href="/preauth/<%= row.pre_auth_id %>"><%= row.auth_no %></a><% } else { %>بدون موافقة<% } %></dd>
+      <dt>المطالبة</dt><dd class="num"><% if (row.claim_no && claimHref(row.claim_id)) { %><a href="<%= claimHref(row.claim_id) %>"><%= row.claim_no %></a><% } else if (row.claim_no) { %><%= row.claim_no %><% } else { %>—<% } %></dd>
+      <dt>الموافقة المسبقة</dt><dd class="num"><% if (row.auth_no && authHref(row.pre_auth_id)) { %><a href="<%= authHref(row.pre_auth_id) %>"><%= row.auth_no %></a><% } else if (row.auth_no) { %><%= row.auth_no %><% } else { %>بدون موافقة<% } %></dd>
       <% if (row.note) { %><dt>ملاحظة</dt><dd><%= row.note %></dd><% } %>
     </dl>
   </div>
@@ -40,7 +40,7 @@
       <dt>المسدّد</dt><dd class="num"><%= formatEGP(row.paid_piasters || 0) %></dd>
     </dl>
     <% if (canOpenClaim && row.claim_id) { %>
-    <div class="actions-row"><a class="btn btn-outline" href="/claims/<%= row.claim_id %>">فتح المطالبة</a></div>
+    <% if (claimHref(row.claim_id)) { %><div class="actions-row"><a class="btn btn-outline" href="<%= claimHref(row.claim_id) %>">فتح المطالبة</a></div><% } %>
     <% } %>
     <p class="hint">الصرف بيتسجل في سجل المشترك، والمطالبة بتوصل لقسم الكليمز تلقائيًا.</p>
   </div>

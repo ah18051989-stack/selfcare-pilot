@@ -4,7 +4,7 @@
     <h1>الدفع</h1>
     <p class="muted">سداد مستحقات مقدمي الخدمة: دفعة واحدة تقدر تسدد بيها كل المطالبات المحسوبة لمقدم خدمة، أو سداد مطالبة لوحدها من شاشتها.</p>
   </div>
-  <a class="btn btn-outline" href="/claims">الكليمز</a>
+  <% if (can('claims', 'view')) { %><a class="btn btn-outline" href="/claims">الكليمز</a><% } %>
 </div>
 
 <div class="grid cols-4">

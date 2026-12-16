@@ -13,8 +13,8 @@
     <p class="muted">صورة سريعة على الاستهلاك والموافقات والمطالبات والسداد، وعلى الشبكة الطبية والتسعير.</p>
   </div>
   <div class="actions-row">
-    <a class="btn btn-outline" href="/admin/providers">الشبكة الطبية</a>
-    <a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a>
+    <% if (can('network', 'view')) { %><a class="btn btn-outline" href="/admin/providers">الشبكة الطبية</a><% } %>
+    <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a><% } %>
   </div>
 </div>
 
@@ -129,7 +129,7 @@
   <div class="card">
     <div class="section-title">
       <h2>أحدث الطلبات</h2>
-      <a class="btn btn-outline btn-sm" href="/admin/users">المستخدمون</a>
+      <% if (can('users', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/users">المستخدمون</a><% } %>
     </div>
     <% if (!recentRequests.length) { %>
       <div class="empty">مفيش طلبات لسه.</div>
@@ -156,7 +156,7 @@
   <div class="card">
     <div class="section-title">
       <h2>الشبكة الطبية</h2>
-      <a class="btn btn-outline btn-sm" href="/admin/providers">إدارة الشبكة</a>
+      <% if (can('network', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/providers">إدارة الشبكة</a><% } %>
     </div>
     <div class="table-wrap">
       <table>

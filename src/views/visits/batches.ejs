@@ -26,7 +26,7 @@
           <% pending.forEach((c) => { %>
           <tr>
             <td><input type="checkbox" name="claim_ids" value="<%= c.id %>" checked></td>
-            <td class="num"><a href="/claims/<%= c.id %>"><%= c.claim_no %></a></td>
+            <td class="num"><% if (claimHref(c.id)) { %><a href="<%= claimHref(c.id) %>"><%= c.claim_no %></a><% } else { %><%= c.claim_no %><% } %></td>
             <td class="num"><% if (c.service_code) { %><a href="/s/<%= c.service_code %>"><%= c.service_code %></a><% } else { %>—<% } %></td>
             <td class="num"><% if (c.visit_no) { %><a href="/visits/<%= c.visit_id %>"><%= c.visit_no %></a><% } else { %>—<% } %></td>
             <td><%= c.service_name %></td>

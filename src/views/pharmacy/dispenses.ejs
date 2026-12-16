@@ -37,8 +37,8 @@
           <td class="num"><%= formatEGP(d.total_contract_piasters) %></td>
           <td class="num"><%= formatEGP(d.patient_share_piasters) %></td>
           <td class="num"><%= formatEGP(d.net_payable_piasters) %></td>
-          <td class="num"><% if (d.claim_no) { %><a href="/claims/<%= d.claim_id %>"><%= d.claim_no %></a><% } else { %>—<% } %></td>
-          <td class="num"><% if (d.auth_no) { %><a href="/preauth/<%= d.pre_auth_id %>"><%= d.auth_no %></a><% } else { %>—<% } %></td>
+          <td class="num"><% if (d.claim_no && claimHref(d.claim_id)) { %><a href="<%= claimHref(d.claim_id) %>"><%= d.claim_no %></a><% } else if (d.claim_no) { %><%= d.claim_no %><% } else { %>—<% } %></td>
+          <td class="num"><% if (d.auth_no && authHref(d.pre_auth_id)) { %><a href="<%= authHref(d.pre_auth_id) %>"><%= d.auth_no %></a><% } else if (d.auth_no) { %><%= d.auth_no %><% } else { %>—<% } %></td>
           <td class="num"><%= formatDateTime(d.created_at) %></td>
         </tr>
         <% }) %>

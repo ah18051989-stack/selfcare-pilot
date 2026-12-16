@@ -62,6 +62,11 @@ export function createApp({ db, config }) {
     res.locals.PERM_MODULES = MODULES;
     res.locals.PERM_LEVEL_LABEL = LEVEL_LABEL;
     res.locals.myPerms = req.user ? permsOf(req.user) : {};
+    // لينكات الكود بتظهر بس لو الحساب يقدر يفتح الصفحة اللي وراها
+    res.locals.claimHref = (cid) => (req.user && can(req.user, 'claims', 'view') ? `/claims/${cid}` : null);
+    res.locals.authHref = (aid) => (req.user && can(req.user, 'preauth', 'view') && req.user.role !== 'provider'
+      ? `/preauth/${aid}` : null);
+    res.locals.approvalHref = (rid) => (req.user && can(req.user, 'requests', 'view') ? `/approvals/${rid}` : null);
     res.locals.PERM_PRESETS = PRESETS;
     res.locals.PROVIDER_TYPES = PROVIDER_TYPES;
     res.locals.DOC_TYPES = DOC_TYPES;

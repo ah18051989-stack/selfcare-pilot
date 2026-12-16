@@ -6,7 +6,7 @@
   </div>
   <div class="actions-row">
     <a class="btn btn-outline" href="/catalog">عرض الكتالوج</a>
-    <a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a>
+    <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a><% } %>
   </div>
 </div>
 

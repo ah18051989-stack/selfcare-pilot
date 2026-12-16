@@ -9,7 +9,7 @@
     <h1>الشبكة الطبية</h1>
     <p class="muted">المستشفيات والعيادات والمعامل ومراكز الأشعة، والأطباء التابعين لكل مستشفى أو عيادة، مع حسابات الدخول بتاعتهم.</p>
   </div>
-  <a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a>
+  <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a><% } %>
 </div>
 
 <div class="grid cols-4">
