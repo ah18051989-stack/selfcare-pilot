@@ -235,6 +235,15 @@ legend { font-weight: 700; font-size: .88rem; padding: 0 .4rem; }
   display: flex; align-items: center; gap: .55rem; padding: .5rem .55rem;
   border-radius: 10px; color: #2b3d46; font-size: .92rem; font-weight: 600;
 }
+.side-link.sub {
+  padding-inline-start: 2.1rem; font-size: .85rem; font-weight: 500;
+  position: relative;
+}
+.side-link.sub::before {
+  content: ''; position: absolute; inset-inline-start: 1.15rem; top: 50%;
+  width: .5rem; height: 1px; background: #cbd8dd;
+}
+.side-link.sub .side-ico { display: none; }
 .side-link:hover { background: #f1f7f8; text-decoration: none; }
 .side-link.active { background: var(--brand); color: #fff; }
 .side-link.active .side-ico { color: #fff; }

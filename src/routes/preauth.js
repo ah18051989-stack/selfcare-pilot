@@ -71,6 +71,11 @@ export default function preAuthRoutes(db) {
       PREAUTH_KIND, PREAUTH_STATUS, authStateLabel,
       canIssue: canIssue(user),
       today: todayIso(),
+      tabLinks: {
+        requests: user.role === 'member' ? '/member' : user.role === 'provider' ? '/portal/requests' : '/approvals',
+        preauth: '/preauth',
+      },
+      activeTab: 'preauth',
     });
   });
 

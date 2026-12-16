@@ -291,6 +291,7 @@ export default function portalRoutes(db) {
         FROM approval_requests WHERE provider_id IN (${m})`, ...scope);
     res.render('portal/requests', {
       title: 'طلبات الموافقة', provider, rows, tab, counts: counts || {}, STATUS_LABEL,
+      tabLinks: { requests: '/portal/requests', preauth: '/preauth' }, activeTab: 'requests',
     });
   });
 

@@ -7,6 +7,8 @@
   <a class="btn btn-primary" href="/portal/requests/new">+ طلب موافقة جديد</a>
 </div>
 
+<%- include('../partials/approvals-tabs') %>
+
 <div class="grid cols-3">
   <div class="stat"><div class="label">مفتوحة</div><div class="value"><%= counts.open_count || 0 %></div></div>
   <div class="stat"><div class="label">معتمدة</div><div class="value"><%= counts.approved || 0 %></div></div>

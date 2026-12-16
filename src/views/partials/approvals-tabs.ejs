@@ -1,0 +1,9 @@
+<%
+  // تبويبات منصة الموافقات: طلبات الموافقة | الموافقات المسبقة
+  const tabLinks = locals.tabLinks || {};
+  const activeTab = locals.activeTab || 'requests';
+%>
+<div class="tabs module-tabs">
+  <a href="<%= tabLinks.requests || '/approvals' %>" class="<%= activeTab === 'requests' ? 'active' : '' %>">طلبات الموافقة</a>
+  <a href="<%= tabLinks.preauth || '/preauth' %>" class="<%= activeTab === 'preauth' ? 'active' : '' %>">الموافقات المسبقة</a>
+</div>

@@ -6,9 +6,10 @@
   </div>
   <div class="actions-row">
     <a class="btn btn-primary" href="/preauth#issue-form">+ إصدار موافقة مسبقة</a>
-    <a class="btn btn-outline" href="/preauth">الموافقات المسبقة</a>
   </div>
 </div>
+
+<%- include('../partials/approvals-tabs') %>
 
 <div class="grid cols-3">
   <div class="stat"><div class="label">مفتوحة (تحتاج قرار)</div><div class="value"><%= counts.open_count || 0 %></div></div>

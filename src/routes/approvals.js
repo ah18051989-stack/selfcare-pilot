@@ -44,7 +44,7 @@ const loadRequest = (db, rid) => q.get(db, `
 
 export default function approvalsRoutes(db) {
   const r = express.Router();
-  r.use(requireRole('approvals'));
+  r.use(requireRole('approvals', 'admin'));
 
   r.get('/', (req, res) => {
     const tab = ['pending', 'decided', 'all'].includes(String(req.query.tab)) ? String(req.query.tab) : 'pending';
@@ -67,7 +67,8 @@ export default function approvalsRoutes(db) {
         SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
       FROM approval_requests`);
-    res.render('approvals/list', { title: 'طلبات الموافقة', rows, tab, counts: counts || {}, STATUS_LABEL });
+    res.render('approvals/list', { title: 'الموافقات', rows, tab, counts: counts || {}, STATUS_LABEL,
+      tabLinks: { requests: '/approvals', preauth: '/preauth' }, activeTab: 'requests' });
   });
 
   r.get('/:id', (req, res) => {

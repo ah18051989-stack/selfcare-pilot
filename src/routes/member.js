@@ -63,6 +63,8 @@ export default function memberRoutes(db) {
       appointments,
       preAuths: auths.map((a) => ({ ...a, state: authState(a) })),
       authStateLabel,
+      tabLinks: { requests: '/member', preauth: '/preauth' },
+      activeTab: 'requests',
       STATUS_LABEL,
     });
   });

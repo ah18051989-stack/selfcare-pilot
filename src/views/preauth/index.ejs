@@ -10,6 +10,8 @@
   <% if (canIssue) { %><a class="btn btn-primary" href="#issue-form">+ إصدار موافقة مسبقة</a><% } %>
 </div>
 
+<%- include('../partials/approvals-tabs') %>
+
 <div class="grid cols-4">
   <div class="stat"><div class="label">سارية</div><div class="value"><%= counts.active || 0 %></div></div>
   <div class="stat"><div class="label">ملغية</div><div class="value"><%= counts.canceled || 0 %></div></div>
