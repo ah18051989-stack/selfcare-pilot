@@ -8,6 +8,7 @@ import { nowIso } from '../lib/dates.js';
 import { notify, notifyRole, audit } from '../lib/notify.js';
 import crypto from 'node:crypto';
 import { docsFor } from './documents.js';
+import { findApplicable, consumeAuth, activeAuthMatrix, authState, authStateLabel } from '../lib/preauth.js';
 
 const STATUS_LABEL = {
   pending: 'قيد المراجعة',
@@ -102,6 +103,14 @@ export default function portalRoutes(db) {
                               WHERE c.provider_id IN (${m})
                               ORDER BY c.created_at DESC, c.id DESC LIMIT 6`, ...scope);
     const prices = priceListFor(db, provider.id);
+    const auths = q.all(db, `SELECT pa.*, u.full_name AS member_name, u.employee_no,
+                                    GROUP_CONCAT(s.name, '، ') AS service_names
+                             FROM pre_authorizations pa
+                             JOIN users u ON u.id = pa.member_id
+                             LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
+                             LEFT JOIN services s ON s.id = ps.service_id
+                             WHERE pa.status = 'active' AND (pa.provider_id IN (${m}) OR pa.provider_id IS NULL)
+                             GROUP BY pa.id ORDER BY pa.valid_to ASC LIMIT 8`, ...scope);
     const appointments = q.all(db, `SELECT a.*, u.full_name AS member_name, s.name AS service_name
                                     FROM appointments a
                                     JOIN users u ON u.id = a.member_id
@@ -111,7 +120,8 @@ export default function portalRoutes(db) {
     res.render('portal/dashboard', {
       title: 'بوابة مقدم الخدمة',
       provider, parent, children, stats: stats || {}, requests, claims, prices, appointments,
-      STATUS_LABEL, CLAIM_LABEL, PROVIDER_TYPES,
+      auths: auths.map((a) => ({ ...a, state: authState(a) })),
+      STATUS_LABEL, CLAIM_LABEL, PROVIDER_TYPES, authStateLabel,
       ownPriceCount: prices.filter((p) => p.own).length,
     });
   });
@@ -126,6 +136,7 @@ export default function portalRoutes(db) {
       title: 'طلب موافقة جديد',
       provider, members, prices,
       usage: usageMatrix(db, members),
+      authMatrix: activeAuthMatrix(db, { memberIds: members.map((m) => m.id), providerId: provider.id }),
       restrictedToLinked: provider.type === 'doctor',
       form: {},
       error: null,
@@ -140,6 +151,7 @@ export default function portalRoutes(db) {
       title: 'طلب موافقة جديد',
       provider, members, prices,
       usage: usageMatrix(db, members),
+      authMatrix: activeAuthMatrix(db, { memberIds: members.map((m) => m.id), providerId: provider.id }),
       restrictedToLinked: provider.type === 'doctor',
       form: req.body,
       error,
@@ -178,7 +190,10 @@ export default function portalRoutes(db) {
     const used = usedThisYear(db, memberId, serviceId);
     const limit = service.annual_limit_count ? Number(service.annual_limit_count) : null;
     const overLimit = limit !== null && used >= limit;
-    const autoApprove = !service.requires_preapproval;
+    const preAuth = findApplicable(db, {
+      memberId, serviceId, providerId: provider.id, amountPiasters: amount,
+    });
+    const autoApprove = !service.requires_preapproval || Boolean(preAuth);
     const notes = String(req.body.notes || '').trim().slice(0, 400);
 
     let recommendation = diagnosis;
@@ -195,12 +210,17 @@ export default function portalRoutes(db) {
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       placeholder, memberId, serviceId, provider.id, recommendation, amount, priceInfo.price, estimate.patientShare,
       autoApprove ? 'approved' : 'pending',
-      autoApprove ? null : null,
+      null,
       autoApprove ? now : null,
-      autoApprove ? 'موافقة تلقائية — الخدمة مش محتاجة موافقة مسبقة.' : null,
+      preAuth ? `موافقة مسبقة سارية رقم ${preAuth.auth_no}.`
+        : autoApprove ? 'موافقة تلقائية — الخدمة مش محتاجة موافقة مسبقة.' : null,
       req.user.id, 'provider', now, now);
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
       q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
+      if (preAuth) {
+        q.run(db, 'UPDATE approval_requests SET pre_auth_id = ? WHERE id = ?', preAuth.id, ins.lastId);
+        consumeAuth(db, preAuth, amount);
+      }
 
       let claimNo = null;
       if (autoApprove) {
@@ -211,7 +231,7 @@ export default function portalRoutes(db) {
         claimNo = `CLM-${new Date().getFullYear()}-${String(claimIns.lastId).padStart(4, '0')}`;
         q.run(db, 'UPDATE claims SET claim_no = ? WHERE id = ?', claimNo, claimIns.lastId);
         notifyRole(db, 'claims', {
-          title: 'مطالبة جديدة من موافقة تلقائية',
+          title: preAuth ? 'مطالبة جديدة من موافقة مسبقة' : 'مطالبة جديدة من موافقة تلقائية',
           body: `المطالبة ${claimNo} من الطلب ${no} — ${service.name} / ${provider.name}.`,
           link: `/claims/${claimIns.lastId}`,
         });
@@ -226,18 +246,21 @@ export default function portalRoutes(db) {
       notify(db, memberId, {
         title: autoApprove ? `تمت الموافقة على طلب ${no}` : `طلب موافقة جديد ${no}`,
         body: autoApprove
-          ? `${provider.name} قدّم طلب ${service.name} واتوافق عليه تلقائيًا (الخدمة مش محتاجة موافقة مسبقة). تحمّلك التقديري ${formatEGP(estimate.patientShare)}.`
+          ? preAuth
+            ? `${provider.name} قدّم طلب ${service.name} واتوافق عليه بموجب الموافقة المسبقة ${preAuth.auth_no}. تحمّلك التقديري ${formatEGP(estimate.patientShare)}.`
+            : `${provider.name} قدّم طلب ${service.name} واتوافق عليه تلقائيًا (الخدمة مش محتاجة موافقة مسبقة). تحمّلك التقديري ${formatEGP(estimate.patientShare)}.`
           : `${provider.name} قدّم طلب ${service.name}. تحمّلك التقديري ${formatEGP(estimate.patientShare)}. الطلب بانتظار قرار الموافقات.`,
         link: `/member/requests/${ins.lastId}`,
       });
 
       audit(db, req.user.id, 'request.created', 'approval_request', ins.lastId,
-        { request_no: no, viaProvider: true, memberId, serviceId, overLimit, autoApprove });
+        { request_no: no, viaProvider: true, memberId, serviceId, overLimit, autoApprove,
+          preAuth: preAuth ? preAuth.auth_no : null });
       return { id: ins.lastId, no, claimNo };
     });
 
     setFlash(db, req, created.claimNo
-      ? `تم تسجيل الطلب ${created.no} واتوافق عليه تلقائيًا، واتولّدت المطالبة ${created.claimNo}.`
+      ? `تم تسجيل الطلب ${created.no} واتوافق عليه${preAuth ? ` بموجب الموافقة ${preAuth.auth_no}` : ' تلقائيًا'}، واتولّدت المطالبة ${created.claimNo}.`
       : `تم تسجيل الطلب ${created.no} واتبعت لقسم الموافقات.`);
     res.redirect(303, `/portal/requests/${created.id}`);
   });

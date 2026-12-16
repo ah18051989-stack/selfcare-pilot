@@ -97,6 +97,33 @@
   </div>
 </div>
 
+<% if (auths && auths.length) { %>
+<div class="card">
+  <div class="section-title">
+    <h2>موافقات مسبقة سارية للمشتركين</h2>
+    <a class="btn btn-outline btn-sm" href="/preauth">الكل</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الرقم</th><th>المشترك</th><th>الخدمات</th><th>المدة</th><th>المتبقي</th><th></th></tr></thead>
+      <tbody>
+        <% auths.forEach((a) => { %>
+        <tr>
+          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info">مزمنة</span><% } %></td>
+          <td><%= a.member_name %><% if (a.employee_no) { %> <span class="muted small">(<%= a.employee_no %>)</span><% } %></td>
+          <td><%= a.service_names %></td>
+          <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
+          <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> من <%= a.quantity_limit %></td>
+          <td><a class="btn btn-outline btn-sm" href="/preauth/<%= a.id %>">التفاصيل</a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">الطلب على خدمة متغطية بموافقة سارية بيتوافق فورًا من صفحة «طلب موافقة جديد».</p>
+</div>
+<% } %>
+
 <div class="card">
   <div class="section-title">
     <h2>ملخص قائمة الأسعار</h2>

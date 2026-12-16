@@ -19,6 +19,32 @@
   <div class="stat"><div class="label">المسدّد لمقدمي الخدمة</div><div class="value sm num"><%= formatEGP(totals.paid || 0) %></div></div>
 </div>
 
+<% if (preAuths && preAuths.length) { %>
+<div class="card">
+  <div class="section-title">
+    <h2>موافقاتي المسبقة السارية</h2>
+    <a class="btn btn-outline btn-sm" href="/preauth">الكل</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الرقم</th><th>الخدمات</th><th>مقدم الخدمة</th><th>المدة</th><th>المتبقي</th><th></th></tr></thead>
+      <tbody>
+        <% preAuths.forEach((a) => { %>
+        <tr>
+          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info">مزمنة</span><% } %></td>
+          <td><%= a.service_names %></td>
+          <td><%= a.provider_name || 'أي مقدم خدمة' %></td>
+          <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
+          <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> من <%= a.quantity_limit %></td>
+          <td><a class="btn btn-outline btn-sm" href="/preauth/<%= a.id %>">التفاصيل</a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+
 <div class="card">
   <div class="section-title">
     <h2>طلباتي</h2>

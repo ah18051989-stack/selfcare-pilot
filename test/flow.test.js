@@ -751,3 +751,225 @@ test('مقدم الخدمة: تجاوز الحد السنوي بيتسجل كت�
     assert.equal(created.status, 'pending');
   } finally { await app.close(); }
 });
+
+
+// ===== الموافقات المسبقة =====
+const isoDay = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+
+const issueAuth = (client, {
+  memberId, serviceIds, providerId = '', kind = 'standard',
+  from = isoDay(-1), to = isoDay(60), quantity = '4', monthly = '1', cap = '2000',
+  reason = 'موافقة تجريبية: حالة محتاجة متابعة.',
+}) => client.post('/preauth', {
+  member_id: String(memberId),
+  service_ids: serviceIds.map(String),
+  provider_id: providerId ? String(providerId) : '',
+  kind,
+  valid_from: from,
+  valid_to: to,
+  quantity_limit: quantity,
+  monthly_count: monthly,
+  amount_cap: cap,
+  reason,
+  notes: '',
+});
+
+test('موافقة مسبقة: بتتصدر من الموافقات وبتظهر للمشترك ومقدم الخدمة', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'LAB-CBC'");
+    const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+
+    // القائمة بيفتح
+    const list = await approvals.get('/preauth');
+    assert.equal(list.status, 200);
+    assert.ok(list.text.includes('الموافقات المسبقة'));
+
+    // إصدار
+    const made = await issueAuth(approvals, { memberId: member.id, serviceIds: [service.id], providerId: clinic.id });
+    assert.equal(made.status, 303);
+    const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
+    assert.match(auth.auth_no, /^PA-\d{4}-\d{4}$/);
+    assert.equal(auth.status, 'active');
+    assert.equal(Number(auth.quantity_limit), 4);
+    assert.equal(Number(auth.amount_cap_piasters), 200000);
+    assert.equal(Number(auth.created_by), q.get(app.db, "SELECT id FROM users WHERE email = 'approvals@demo.local'").id);
+    const linked = q.all(app.db, 'SELECT * FROM pre_authorization_services WHERE auth_id = ?', auth.id);
+    assert.equal(linked.length, 1);
+
+    // المشترك بيشوفها
+    const memberClient = new Client(app.base);
+    await memberClient.login('member@demo.local');
+    const memberList = await memberClient.get('/preauth');
+    assert.equal(memberList.status, 200);
+    assert.ok(memberList.text.includes(auth.auth_no));
+    const detail = await memberClient.get('/preauth/' + auth.id);
+    assert.equal(detail.status, 200);
+    assert.ok(detail.text.includes(service.name));
+
+    // مقدم الخدمة بيشوفها
+    const clinicAccount = new Client(app.base);
+    await clinicAccount.login('admin@demo.local');
+    await clinicAccount.post('/admin/providers/' + clinic.id + '/account', {
+      full_name: 'إدارة عيادات الشفاء', email: 'clinic2@demo.local', password: 'Clinic@2026',
+    });
+    const clinicClient = new Client(app.base);
+    await clinicClient.login('clinic2@demo.local', 'Clinic@2026');
+    const portalList = await clinicClient.get('/preauth');
+    assert.equal(portalList.status, 200);
+    assert.ok(portalList.text.includes(auth.auth_no));
+
+    // المشترك ما يقدرش يصدر
+    const refused = await issueAuth(memberClient, { memberId: member.id, serviceIds: [service.id] });
+    assert.equal(refused.status, 403);
+  } finally { await app.close(); }
+});
+
+test('موافقة مسبقة: الطلب المتغطي بيتوافق فورًا وبيتخصم من الكمية والسقف', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
+    const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
+    const before = q.get(app.db, 'SELECT COUNT(*) AS n FROM approval_requests').n;
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    const made = await issueAuth(approvals, {
+      memberId: member.id, serviceIds: [service.id], providerId: clinic.id, quantity: '3', cap: '1000',
+    });
+    assert.equal(made.status, 303);
+    const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
+
+    const memberClient = new Client(app.base);
+    await memberClient.login('member@demo.local');
+    const created = await newRequest(memberClient, { serviceId: service.id, providerId: clinic.id, amount: 420 });
+    assert.equal(created.status, 303);
+
+    const req = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS n FROM approval_requests').n, before + 1);
+    assert.equal(req.status, 'approved');
+    assert.equal(Number(req.pre_auth_id), auth.id);
+    assert.match(req.decision_reason, /موافقة مسبقة/);
+
+    const claim = q.get(app.db, 'SELECT * FROM claims WHERE approval_request_id = ?', req.id);
+    assert.ok(claim, 'لازم تتولّد مطالبة');
+    assert.equal(claim.status, 'received');
+
+    const after = q.get(app.db, 'SELECT * FROM pre_authorizations WHERE id = ?', auth.id);
+    assert.equal(Number(after.quantity_used), 1);
+    assert.ok(Number(after.amount_used_piasters) > 0, 'السقف المستهلك لازم يزيد');
+
+    // الاستهلاك بيظهر في صفحة الموافقة
+    const detail = await memberClient.get('/preauth/' + auth.id);
+    assert.ok(detail.text.includes(req.request_no));
+  } finally { await app.close(); }
+});
+
+test('موافقة مسبقة: الطلب اللي بره السقف المالي بيرجع للمراجعة العادية', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
+    const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    await issueAuth(approvals, {
+      memberId: member.id, serviceIds: [service.id], providerId: clinic.id, quantity: '3', cap: '100',
+    });
+    const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
+
+    const memberClient = new Client(app.base);
+    await memberClient.login('member@demo.local');
+    await newRequest(memberClient, { serviceId: service.id, providerId: clinic.id, amount: 420 });
+    const req = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
+    assert.equal(req.status, 'pending');
+    assert.equal(req.pre_auth_id, null);
+    const after = q.get(app.db, 'SELECT * FROM pre_authorizations WHERE id = ?', auth.id);
+    assert.equal(Number(after.quantity_used), 0);
+  } finally { await app.close(); }
+});
+
+test('موافقة مزمنة: الكمية = عدد الشهور × عدد الصرف في الشهر', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const drug = q.get(app.db, "SELECT * FROM services WHERE code = 'DRUG-30'");
+    const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    const made = await issueAuth(approvals, {
+      memberId: member.id, serviceIds: [drug.id], providerId: clinic.id, kind: 'chronic',
+      from: isoDay(0), to: isoDay(182), monthly: '1', cap: '6000',
+      reason: 'علاج مزمن: صرف شهري لمدة 6 شهور.',
+    });
+    assert.equal(made.status, 303);
+    const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
+    assert.equal(auth.kind, 'chronic');
+    assert.equal(Number(auth.monthly_count), 1);
+    assert.ok(Number(auth.quantity_limit) >= 6, 'الكمية لازم تكون 6 على الأقل');
+    assert.ok(Number(auth.quantity_limit) <= 7, 'الكمية لازم تكون حوالي 6');
+  } finally { await app.close(); }
+});
+
+test('موافقة مسبقة: الإلغاء بيوقف الاستخدام وبيتسجل مين لغاها وليه', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'LAB-CBC'");
+    const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    await issueAuth(approvals, { memberId: member.id, serviceIds: [service.id], providerId: clinic.id });
+    const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
+
+    const canceled = await approvals.post('/preauth/' + auth.id + '/cancel', {
+      cancel_reason: 'تغيّرت الخطة العلاجية للمشترك.',
+    });
+    assert.equal(canceled.status, 303);
+    const after = q.get(app.db, 'SELECT * FROM pre_authorizations WHERE id = ?', auth.id);
+    assert.equal(after.status, 'canceled');
+    assert.ok(after.canceled_at);
+    assert.equal(after.cancel_reason, 'تغيّرت الخطة العلاجية للمشترك.');
+    assert.equal(Number(after.canceled_by), q.get(app.db, "SELECT id FROM users WHERE email = 'approvals@demo.local'").id);
+
+    // طلب بعد الإلغاء مش بيتغطى
+    const memberClient = new Client(app.base);
+    await memberClient.login('member@demo.local');
+    await newRequest(memberClient, { serviceId: service.id, providerId: clinic.id, amount: 150 });
+    const req = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
+    assert.equal(req.status, 'pending');
+  } finally { await app.close(); }
+});
+
+test('موافقة مسبقة: تعديل المدة والعدد بيتسجل في سجل الموافقة', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'PHYSIO-06'");
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    await issueAuth(approvals, {
+      memberId: member.id, serviceIds: [service.id], quantity: '6', cap: '',
+      reason: 'جلسات علاج طبيعي بعد إصابة.',
+    });
+    const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
+    const updated = await approvals.post('/preauth/' + auth.id + '/update', {
+      valid_to: isoDay(90), quantity_limit: '8', amount_cap: '1500',
+      reason: 'جلسات علاج طبيعي بعد إصابة — زيادة الجلسات.', notes: 'بقرار الطبيب المعالج.',
+    });
+    assert.equal(updated.status, 303);
+    const after = q.get(app.db, 'SELECT * FROM pre_authorizations WHERE id = ?', auth.id);
+    assert.equal(Number(after.quantity_limit), 8);
+    assert.equal(Number(after.amount_cap_piasters), 150000);
+    assert.ok(after.reason.includes('زيادة الجلسات'));
+  } finally { await app.close(); }
+});

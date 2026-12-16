@@ -6,6 +6,7 @@ import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim, formatEGP } from '../lib/money.js';
 import { effectivePrice, providerScope, PROVIDER_TYPES } from '../lib/pricing.js';
 import { DOC_TYPES } from './documents.js';
+import { findApplicable, consumeAuth, createClaimForRequest } from '../lib/preauth.js';
 import { text, id, HttpError } from '../lib/validate.js';
 
 const SELF_TITLE = 'مساعدك';
@@ -304,34 +305,63 @@ export default function assistantRoutes(db) {
       patientShareCapPiasters: service.patient_share_cap_piasters,
       adminFeeBps: service.admin_fee_bps,
     });
+    const preAuth = findApplicable(db, {
+      memberId: user.id, serviceId: service.id, providerId: provider.id, amountPiasters: amount,
+    });
     const created = tx(db, () => {
       const placeholder = 'TMP-' + Date.now();
+      const now = nowIso();
       const ins = q.run(db, `INSERT INTO approval_requests
         (request_no, member_id, service_id, provider_id, medical_recommendation,
-         estimated_amount_piasters, unit_price_piasters, patient_share_estimate_piasters, status, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,'pending',?,?)`,
+         estimated_amount_piasters, unit_price_piasters, patient_share_estimate_piasters, status,
+         decided_at, decision_reason, pre_auth_id, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       placeholder, user.id, service.id, provider.id, recommendation,
-      amount, price.price, estimate.patientShare, nowIso(), nowIso());
+      amount, price.price, estimate.patientShare,
+      preAuth ? 'approved' : 'pending',
+      preAuth ? now : null,
+      preAuth ? `موافقة مسبقة سارية رقم ${preAuth.auth_no}.` : null,
+      preAuth ? preAuth.id : null, now, now);
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
       q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
-      audit(db, user.id, 'request.created', 'approval_request', ins.lastId, { request_no: no, viaAssistant: true });
-      notifyRole(db, 'approvals', {
-        title: 'طلب موافقة جديد',
-        body: `${user.full_name} قدّم طلب ${no} — ${service.name} عند ${provider.name} (عن طريق المساعد).`,
-        link: `/approvals/${ins.lastId}`,
-      });
+      audit(db, user.id, 'request.created', 'approval_request', ins.lastId,
+        { request_no: no, viaAssistant: true, preAuth: preAuth ? preAuth.auth_no : null });
+      let claimNo = null;
+      if (preAuth) {
+        consumeAuth(db, preAuth, amount);
+        const claim = createClaimForRequest(db, {
+          requestId: ins.lastId, memberId: user.id, providerId: provider.id, serviceId: service.id, unitPrice: price.price,
+        });
+        claimNo = claim.claimNo;
+        notifyRole(db, 'claims', {
+          title: 'مطالبة جديدة من موافقة مسبقة',
+          body: `المطالبة ${claimNo} من الطلب ${no} — ${service.name} / ${provider.name}.`,
+          link: `/claims/${claim.id}`,
+        });
+      } else {
+        notifyRole(db, 'approvals', {
+          title: 'طلب موافقة جديد',
+          body: `${user.full_name} قدّم طلب ${no} — ${service.name} عند ${provider.name} (عن طريق المساعد).`,
+          link: `/approvals/${ins.lastId}`,
+        });
+      }
       notifyProvider(db, provider.id, {
-        title: 'طلب موافقة جديد لمقدم الخدمة',
-        body: `طلب ${no} — ${service.name} للمشترك ${user.full_name}.`,
+        title: preAuth ? `طلب معتمد بموافقة مسبقة ${no}` : 'طلب موافقة جديد لمقدم الخدمة',
+        body: preAuth
+          ? `طلب ${no} — ${service.name} للمشترك ${user.full_name} معتمد بموجب الموافقة ${preAuth.auth_no}.`
+          : `طلب ${no} — ${service.name} للمشترك ${user.full_name}.`,
         link: `/portal/requests/${ins.lastId}`,
       });
-      return { id: ins.lastId, no };
+      return { id: ins.lastId, no, claimNo };
     });
     return {
       id: created.id,
+      no: created.no,
       message: `عملت الطلب ${created.no}: ${service.name} عند ${provider.name} بمبلغ تقديري ${formatEGP(amount)}. `
         + `سعر مقدم الخدمة ${formatEGP(price.price)}، وتحمّلك التقديري ${formatEGP(estimate.patientShare)}. `
-        + `${rulesFor(service, provider.id)} الطلب اتحوّل لقسم الموافقات.`,
+        + (preAuth
+          ? `الطلب اتغطّى بالموافقة المسبقة ${preAuth.auth_no} واتولّدت المطالبة ${created.claimNo} من غير انتظار مراجعة. `
+          : `${rulesFor(service, provider.id)} الطلب اتحوّل لقسم الموافقات. `),
     };
   };
 

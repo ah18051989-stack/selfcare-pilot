@@ -89,11 +89,15 @@
 </div>
 
 <script id="usage-matrix" type="application/json"><%- JSON.stringify(usage) %></script>
+<script id="auth-matrix" type="application/json"><%- JSON.stringify(authMatrix || {}) %></script>
 <script>
   (function () {
     var usageEl = document.getElementById('usage-matrix');
     var usage = {};
     if (usageEl) { try { usage = JSON.parse(usageEl.textContent || '{}'); } catch (e) { usage = {}; } }
+    var authEl = document.getElementById('auth-matrix');
+    var auths = {};
+    if (authEl) { try { auths = JSON.parse(authEl.textContent || '{}'); } catch (e) { auths = {}; } }
     var member = document.getElementById('member_id');
     var service = document.getElementById('service_id');
     var amount = document.getElementById('amount');
@@ -124,13 +128,19 @@
       var rows = [];
       rows.push(['سعر الخدمة عندك', fmt(price) + (source === 'provider' ? ' (سعر خاص)' : source === 'parent' ? ' (سعر المستشفى)' : ' (سعر التعاقد)')]);
       rows.push(['تحمّل المريض', (share * 100).toFixed(1) + '%' + (cap !== null ? ' بحد أقصى ' + fmt(cap) : '')]);
-      rows.push(['موافقة مسبقة', preapproval ? 'مطلوبة — الطلب بيروح لقسم الموافقات' : 'مش مطلوبة — بيتوافق تلقائيًا وبتتولّد مطالبة']);
+      var authNo = member.value && auths[member.value] ? auths[member.value][opt.value] : null;
+      rows.push(['موافقة مسبقة', authNo
+        ? 'متغطية بالموافقة ' + authNo + ' — بيتوافق فورًا وبتتولّد مطالبة'
+        : preapproval ? 'مطلوبة — الطلب بيروح لقسم الموافقات' : 'مش مطلوبة — بيتوافق تلقائيًا وبتتولّد مطالبة']);
       rows.push(['الحد السنوي', limit ? limit + ' مرة — استُهلك ' + used : 'مفيش حد محدد']);
       if (shareAmount) rows.push(['التحمّل التقديري للمريض', fmt(shareAmount)]);
 
       var html = '<table class="breakdown"><tbody>';
       rows.forEach(function (r) { html += '<tr><td>' + r[0] + '</td><td class="num">' + r[1] + '</td></tr>'; });
       html += '</tbody></table>';
+      if (authNo) {
+        html += '<div class="flash flash-ok" style="margin-top:.7rem">المشترك عنده موافقة مسبقة سارية (' + authNo + ') بتغطي الخدمة دي — الطلب هيتوافق فورًا وبيتخصم منها.</div>';
+      }
       if (limit && used >= limit) {
         html += '<div class="flash flash-warn" style="margin-top:.7rem">المشترك استهلك الحد السنوي للخدمة دي (' + used + ' من ' + limit + '). الطلب هيتسجل بتنبيه لقسم الموافقات.</div>';
       }

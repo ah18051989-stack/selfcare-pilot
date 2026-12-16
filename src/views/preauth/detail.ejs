@@ -1,0 +1,94 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الموافقة <span class="num"><%= auth.auth_no %></span></h1>
+    <p class="muted">
+      <%= PREAUTH_KIND[auth.kind] %> — <%= auth.member_name %><% if (auth.employee_no) { %> (رقم وظيفي <span class="num"><%= auth.employee_no %></span>)<% } %>
+      — <%= auth.provider_name || 'أي مقدم خدمة' %>
+    </p>
+  </div>
+  <span class="badge <%= state === 'active' ? 'ok' : state === 'canceled' ? 'bad' : 'warn' %>"><%= authStateLabel(state) %></span>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">المدة</div><div class="value sm num"><%= auth.valid_from %> ← <%= auth.valid_to %></div></div>
+  <div class="stat"><div class="label">الكمية المستخدمة</div><div class="value"><%= auth.quantity_used %> / <%= auth.quantity_limit %></div></div>
+  <div class="stat"><div class="label">السقف المالي</div><div class="value sm num"><%= auth.amount_cap_piasters === null ? 'مفيش سقف' : formatEGP(auth.amount_cap_piasters) %></div></div>
+  <div class="stat"><div class="label">المستهلك ماليًا</div><div class="value sm num"><%= formatEGP(auth.amount_used_piasters) %></div></div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>بيانات الموافقة</h2>
+    <dl class="kv">
+      <dt>النوع</dt><dd><%= PREAUTH_KIND[auth.kind] %><% if (auth.kind === 'chronic' && auth.monthly_count) { %> — <%= auth.monthly_count %> صرف في الشهر<% } %></dd>
+      <dt>الخدمات</dt><dd><%= services.map((s) => s.name).join('، ') %></dd>
+      <dt>السبب/التشخيص</dt><dd style="font-weight:400"><%= auth.reason %></dd>
+      <% if (auth.notes) { %><dt>ملاحظات</dt><dd style="font-weight:400"><%= auth.notes %></dd><% } %>
+      <dt>أصدرها</dt><dd><%= auth.created_by_name || '—' %> — <span class="num"><%= formatDateTime(auth.created_at) %></span></dd>
+      <% if (auth.canceled_at) { %>
+        <dt>ألغاها</dt><dd><%= auth.canceled_by_name || '—' %> — <span class="num"><%= formatDateTime(auth.canceled_at) %></span></dd>
+        <dt>سبب الإلغاء</dt><dd><%= auth.cancel_reason %></dd>
+      <% } %>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>الاستخدام</h2>
+    <% if (!usage.length) { %>
+      <div class="empty">لسه ما استُخدمتش في أي طلب.</div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>الطلب</th><th>الخدمة</th><th>مقدم الخدمة</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+        <tbody>
+          <% usage.forEach((u) => { %>
+          <tr>
+            <td class="num"><%= u.request_no %></td>
+            <td><%= u.service_name %></td>
+            <td><%= u.provider_name %></td>
+            <td><span class="badge <%= tone(u.status) %>"><%= u.status === 'approved' ? 'موافقة' : u.status === 'rejected' ? 'مرفوض' : u.status === 'documents_requested' ? 'مطلوب مستندات' : 'قيد المراجعة' %></span></td>
+            <td class="num"><%= formatDate(u.created_at) %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+    <p class="hint">كل طلب بيستخدم الموافقة بيخصم مرة من الكمية وقيمته من السقف المالي.</p>
+  </div>
+</div>
+
+<% if (canIssue && auth.status === 'active') { %>
+<div class="grid cols-2">
+  <div class="card">
+    <h2>تعديل الموافقة</h2>
+    <form method="post" action="/preauth/<%= auth.id %>/update" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="form-grid">
+        <label><span>إلى تاريخ</span><input type="date" name="valid_to" dir="ltr" required value="<%= auth.valid_to %>"></label>
+        <label><span>عدد المرات</span><input name="quantity_limit" dir="ltr" inputmode="numeric" value="<%= auth.quantity_limit %>" required></label>
+        <label><span>السقف المالي (ج.م)</span><input name="amount_cap" dir="ltr" inputmode="decimal" value="<%= auth.amount_cap_piasters === null ? '' : (auth.amount_cap_piasters / 100).toFixed(2) %>"></label>
+      </div>
+      <label><span>السبب/التشخيص</span><input name="reason" maxlength="500" required value="<%= auth.reason %>"></label>
+      <label><span>ملاحظات</span><input name="notes" maxlength="500" value="<%= auth.notes || '' %>"></label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">حفظ التعديل</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>إلغاء الموافقة</h2>
+    <form method="post" action="/preauth/<%= auth.id %>/cancel" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label><span>سبب الإلغاء</span>
+        <textarea name="cancel_reason" maxlength="400" required placeholder="مثال: تغيّر الخطة العلاجية للمشترك"></textarea>
+      </label>
+      <div class="form-actions"><button class="btn btn-danger" type="submit">إلغاء الموافقة</button></div>
+      <p class="hint">الإلغاء بيوقف استخدامها فورًا وبيوصل إشعار للمشترك ومقدم الخدمة.</p>
+    </form>
+  </div>
+</div>
+<% } %>
+
+<div class="form-actions"><a class="btn btn-outline" href="/preauth">رجوع للموافقات المسبقة</a></div>
+<%- include('../partials/footer') %>

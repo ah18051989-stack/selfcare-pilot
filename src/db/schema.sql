@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   unit_price_piasters         INTEGER,
   created_by                  INTEGER REFERENCES users(id),
   source                      TEXT NOT NULL DEFAULT 'member',
+  pre_auth_id                 INTEGER REFERENCES pre_authorizations(id),
   patient_share_estimate_piasters INTEGER NOT NULL DEFAULT 0,
   status                      TEXT NOT NULL CHECK (status IN ('pending','approved','rejected','documents_requested')),
   decided_by                  INTEGER REFERENCES users(id),
@@ -191,6 +192,37 @@ CREATE TABLE IF NOT EXISTS appointments (
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
+-- الموافقات المسبقة: بتصدرها منصة الموافقات من غير طلب مقدم الخدمة
+CREATE TABLE IF NOT EXISTS pre_authorizations (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  auth_no       TEXT NOT NULL UNIQUE,
+  member_id     INTEGER NOT NULL REFERENCES users(id),
+  provider_id   INTEGER REFERENCES providers(id),
+  kind          TEXT NOT NULL CHECK (kind IN ('standard','chronic')),
+  status        TEXT NOT NULL CHECK (status IN ('active','canceled')),
+  valid_from    TEXT NOT NULL,
+  valid_to      TEXT NOT NULL,
+  quantity_limit INTEGER NOT NULL DEFAULT 1,
+  quantity_used INTEGER NOT NULL DEFAULT 0,
+  monthly_count INTEGER,
+  amount_cap_piasters INTEGER,
+  amount_used_piasters INTEGER NOT NULL DEFAULT 0,
+  reason        TEXT NOT NULL,
+  notes         TEXT,
+  created_by    INTEGER REFERENCES users(id),
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  canceled_by   INTEGER REFERENCES users(id),
+  canceled_at   TEXT,
+  cancel_reason TEXT
+);
+
+CREATE TABLE IF NOT EXISTS pre_authorization_services (
+  auth_id    INTEGER NOT NULL REFERENCES pre_authorizations(id) ON DELETE CASCADE,
+  service_id INTEGER NOT NULL REFERENCES services(id),
+  PRIMARY KEY (auth_id, service_id)
+);
+
 CREATE TABLE IF NOT EXISTS notifications (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -228,3 +260,6 @@ CREATE INDEX IF NOT EXISTS idx_assistant_threads ON assistant_threads(owner_user
 CREATE INDEX IF NOT EXISTS idx_assistant_messages ON assistant_messages(thread_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_appointments_member ON appointments(member_id, scheduled_at DESC);
 CREATE INDEX IF NOT EXISTS idx_appointments_provider ON appointments(provider_id, scheduled_at DESC);
+CREATE INDEX IF NOT EXISTS idx_preauth_member ON pre_authorizations(member_id, valid_to DESC);
+CREATE INDEX IF NOT EXISTS idx_preauth_status ON pre_authorizations(status, valid_to);
+CREATE INDEX IF NOT EXISTS idx_preauth_services ON pre_authorization_services(service_id);

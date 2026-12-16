@@ -7,6 +7,13 @@
   <a class="btn btn-outline" href="/member">رجوع</a>
 </div>
 
+<% if (preAuths && preAuths.length) { %>
+<div class="flash flash-ok" style="margin-bottom:1rem">
+  عندك موافقة مسبقة سارية بتغطي:
+  <% preAuths.forEach((a, i) => { %><%= i ? ' — ' : '' %><strong><%= a.service_names %></strong> (حتى <%= a.valid_to %>، متبقي <%= Math.max(0, a.quantity_limit - a.quantity_used) %> من <%= a.quantity_limit %>)<% }) %>.
+  لو طلبت خدمة من دول، الطلب بيتوافق فورًا وبيتخصم من الموافقة.
+</div>
+<% } %>
 <div class="card">
   <% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
   <form method="post" action="/member/requests" class="stack">

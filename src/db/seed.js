@@ -173,6 +173,42 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       amount, unitPrice, est.patientShare, uid['doctor.ortho@demo.local'], 'provider', daysAgo(1, 10), daysAgo(1, 10));
     }
 
+    // ===== الموافقات المسبقة =====
+    const dayStr = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+    const chronicReq = requestIds.find((r) => r.code === 'DRUG-30');
+    {
+      // 1) موافقة مسبقة عادية: علاج طبيعي + استشارة متابعة عند العيادة
+      const ins = q.run(db, `INSERT INTO pre_authorizations
+        (auth_no, member_id, provider_id, kind, status, valid_from, valid_to, quantity_limit, quantity_used,
+         monthly_count, amount_cap_piasters, amount_used_piasters, reason, notes, created_by, created_at, updated_at)
+        VALUES (?,?,?,?,'active',?,?,?,0,NULL,?,0,?,?,?,?,?)`,
+      'TMP-1', uid.member, pid.hospital, 'standard', dayStr(10), dayStr(-80), 6, 700000,
+      'تأهيل بعد إصابة الكتف اليمين — 6 جلسات علاج طبيعي مع استشارة متابعة.',
+      'الجلسات مرتين في الأسبوع، والاستشارة بعد الجلسة الرابعة.',
+      uid.approvals, daysAgo(10, 11), daysAgo(10, 11));
+      q.run(db, 'UPDATE pre_authorizations SET auth_no = ? WHERE id = ?', `PA-${year}-0001`, ins.lastId);
+      for (const code of ['PHYSIO-06', 'CONSULT-01']) {
+        q.run(db, 'INSERT INTO pre_authorization_services (auth_id, service_id) VALUES (?,?)', ins.lastId, sid[code]);
+      }
+    }
+    {
+      // 2) موافقة مزمنة متكررة: صرف دواء الضغط شهريًا لمدة 6 شهور
+      const ins = q.run(db, `INSERT INTO pre_authorizations
+        (auth_no, member_id, provider_id, kind, status, valid_from, valid_to, quantity_limit, quantity_used,
+         monthly_count, amount_cap_piasters, amount_used_piasters, reason, notes, created_by, created_at, updated_at)
+        VALUES (?,?,?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?)`,
+      'TMP-2', uid.member, pid.clinic, 'chronic', dayStr(30), dayStr(-150), 6, 1, 1, 570000, 95000,
+      'علاج مزمن لارتفاع ضغط الدم — صرف شهري منتظم لمدة 6 شهور.',
+      'الجرعة ثابتة، ومراجعة الطبيب بعد الصرف الثالث.',
+      uid.approvals, daysAgo(30, 10), daysAgo(2, 10));
+      q.run(db, 'UPDATE pre_authorizations SET auth_no = ? WHERE id = ?', `PA-${year}-0002`, ins.lastId);
+      q.run(db, 'INSERT INTO pre_authorization_services (auth_id, service_id) VALUES (?,?)', ins.lastId, sid['DRUG-30']);
+      // ربط صرف الشهر الأول بالطلب المعتمد الموجود
+      if (chronicReq) {
+        q.run(db, 'UPDATE approval_requests SET pre_auth_id = ? WHERE id = ?', ins.lastId, chronicReq.id);
+      }
+    }
+
     // ===== المطالبات الناتجة عن الطلبات المعتمدة =====
     const approved = requestIds.filter((x) => x.status === 'approved');
     const claimsSeed = [
@@ -313,10 +349,10 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
 
 export function wipe(db) {
   tx(db, () => {
-    for (const t of ['appointments', 'assistant_messages', 'assistant_threads', 'documents', 'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'price_list_items', 'services', 'users', 'providers']) {
+    for (const t of ['pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents', 'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'price_list_items', 'services', 'users', 'providers']) {
       db.exec(`DELETE FROM ${t};`);
     }
-    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('appointments','assistant_messages','assistant_threads','documents','payments','payment_batches','claims','approval_requests','notifications','sessions','audit_events','price_list_items','services','users','providers');");
+    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('pre_authorization_services','pre_authorizations','appointments','assistant_messages','assistant_threads','documents','payments','payment_batches','claims','approval_requests','notifications','sessions','audit_events','price_list_items','services','users','providers');");
   });
 }
 

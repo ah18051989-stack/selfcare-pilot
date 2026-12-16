@@ -7,6 +7,7 @@ import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
 import { effectivePrice, priceMatrix, providerLabel } from '../lib/pricing.js';
 import { docsFor } from './documents.js';
+import { findApplicable, consumeAuth, createClaimForRequest, authState, authStateLabel } from '../lib/preauth.js';
 import { text, id, HttpError } from '../lib/validate.js';
 
 const STATUS_LABEL = {
@@ -41,6 +42,13 @@ export default function memberRoutes(db) {
         COALESCE(SUM(c.patient_share_piasters), 0) AS my_share,
         COALESCE(SUM(c.paid_piasters), 0) AS paid
       FROM claims c WHERE c.member_id = ?`, req.user.id);
+    const auths = q.all(db, `SELECT pa.*, p.name AS provider_name, GROUP_CONCAT(s.name, '، ') AS service_names
+                             FROM pre_authorizations pa
+                             LEFT JOIN providers p ON p.id = pa.provider_id
+                             LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
+                             LEFT JOIN services s ON s.id = ps.service_id
+                             WHERE pa.member_id = ?
+                             GROUP BY pa.id ORDER BY pa.valid_to DESC LIMIT 10`, req.user.id);
     const appointments = q.all(db, `SELECT a.*, p.name AS provider_name, s.name AS service_name
                                     FROM appointments a
                                     JOIN providers p ON p.id = a.provider_id
@@ -52,9 +60,22 @@ export default function memberRoutes(db) {
       totals: totals || {},
       requests,
       appointments,
+      preAuths: auths.map((a) => ({ ...a, state: authState(a) })),
+      authStateLabel,
       STATUS_LABEL,
     });
   });
+
+  const myAuths = (memberId) => q.all(db, `SELECT pa.*, p.name AS provider_name,
+                                                 GROUP_CONCAT(s.name, '، ') AS service_names
+                                          FROM pre_authorizations pa
+                                          LEFT JOIN providers p ON p.id = pa.provider_id
+                                          LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
+                                          LEFT JOIN services s ON s.id = ps.service_id
+                                          WHERE pa.member_id = ? AND pa.status = 'active'
+                                          GROUP BY pa.id ORDER BY pa.valid_to ASC`, memberId)
+    .map((a) => ({ ...a, state: authState(a) }))
+    .filter((a) => a.state === 'active');
 
   const formData = () => {
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
@@ -68,6 +89,7 @@ export default function memberRoutes(db) {
     res.render('member/new-request', {
       title: 'طلب موافقة جديد',
       ...data,
+      preAuths: myAuths(req.user.id),
       error: null,
       form: {},
     });
@@ -77,6 +99,7 @@ export default function memberRoutes(db) {
     const render = (error) => res.status(400).render('member/new-request', {
       title: 'طلب موافقة جديد',
       ...formData(),
+      preAuths: myAuths(req.user.id),
       error,
       form: req.body,
     });
@@ -107,31 +130,63 @@ export default function memberRoutes(db) {
       adminFeeBps: service.admin_fee_bps,
     });
 
-    const created = tx(db, () => {
-      const placeholder = 'TMP-' + crypto.randomUUID();
-      const ins = q.run(db, `INSERT INTO approval_requests
-        (request_no, member_id, service_id, provider_id, medical_recommendation,
-         estimated_amount_piasters, unit_price_piasters, patient_share_estimate_piasters, status, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,'pending',?,?)`,
-      placeholder, req.user.id, serviceId, providerId, recommendation,
-      estimated, priceInfo.price, estimate.patientShare, nowIso(), nowIso());
-      const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
-      q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
-      audit(db, req.user.id, 'request.created', 'approval_request', ins.lastId, { request_no: no, estimated, unitPrice: priceInfo.price });
-      notifyRole(db, 'approvals', {
-        title: 'طلب موافقة جديد',
-        body: `${req.user.full_name} قدّم طلب ${no} — ${service.name} عند ${provider.name}.`,
-        link: `/approvals/${ins.lastId}`,
-      });
-      notifyProvider(db, providerId, {
-        title: 'طلب موافقة جديد لمقدم الخدمة',
-        body: `طلب ${no} — ${service.name} للمشترك ${req.user.full_name}. بانتظار قرار قسم الموافقات.`,
-        link: `/portal/requests/${ins.lastId}`,
-      });
-      return { id: ins.lastId, no };
+    // موافقة مسبقة سارية تغطي الخدمة دي؟ لو موجودة الطلب بيتوافق فورًا وبيتخصم منها
+    const preAuth = findApplicable(db, {
+      memberId: req.user.id, serviceId, providerId, amountPiasters: estimated,
     });
 
-    setFlash(db, req, `تم إرسال الطلب ${created.no} للمراجعة.`);
+    const created = tx(db, () => {
+      const placeholder = 'TMP-' + crypto.randomUUID();
+      const now = nowIso();
+      const ins = q.run(db, `INSERT INTO approval_requests
+        (request_no, member_id, service_id, provider_id, medical_recommendation,
+         estimated_amount_piasters, unit_price_piasters, patient_share_estimate_piasters, status,
+         decided_at, decision_reason, pre_auth_id, created_by, source, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'member',?,?)`,
+      placeholder, req.user.id, serviceId, providerId, recommendation,
+      estimated, priceInfo.price, estimate.patientShare,
+      preAuth ? 'approved' : 'pending',
+      preAuth ? now : null,
+      preAuth ? `موافقة مسبقة سارية رقم ${preAuth.auth_no}.` : null,
+      preAuth ? preAuth.id : null,
+      req.user.id, now, now);
+      const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
+      q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
+      audit(db, req.user.id, 'request.created', 'approval_request', ins.lastId,
+        { request_no: no, estimated, unitPrice: priceInfo.price, preAuth: preAuth ? preAuth.auth_no : null });
+
+      let claimNo = null;
+      if (preAuth) {
+        consumeAuth(db, preAuth, estimated);
+        const claim = createClaimForRequest(db, {
+          requestId: ins.lastId, memberId: req.user.id, providerId, serviceId, unitPrice: priceInfo.price,
+        });
+        claimNo = claim.claimNo;
+        notifyRole(db, 'claims', {
+          title: 'مطالبة جديدة من موافقة مسبقة',
+          body: `المطالبة ${claimNo} من الطلب ${no} — ${service.name} / ${provider.name}.`,
+          link: `/claims/${claim.id}`,
+        });
+      } else {
+        notifyRole(db, 'approvals', {
+          title: 'طلب موافقة جديد',
+          body: `${req.user.full_name} قدّم طلب ${no} — ${service.name} عند ${provider.name}.`,
+          link: `/approvals/${ins.lastId}`,
+        });
+      }
+      notifyProvider(db, providerId, {
+        title: preAuth ? `طلب معتمد بموافقة مسبقة ${no}` : 'طلب موافقة جديد لمقدم الخدمة',
+        body: preAuth
+          ? `طلب ${no} — ${service.name} للمشترك ${req.user.full_name} معتمد بموجب الموافقة ${preAuth.auth_no}.`
+          : `طلب ${no} — ${service.name} للمشترك ${req.user.full_name}. بانتظار قرار قسم الموافقات.`,
+        link: `/portal/requests/${ins.lastId}`,
+      });
+      return { id: ins.lastId, no, claimNo };
+    });
+
+    setFlash(db, req, created.claimNo
+      ? `تم تسجيل الطلب ${created.no} بموجب الموافقة المسبقة، واتولّدت المطالبة ${created.claimNo}.`
+      : `تم إرسال الطلب ${created.no} للمراجعة.`);
     res.redirect(303, `/member/requests/${created.id}`);
   });
 

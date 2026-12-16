@@ -1,0 +1,125 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الموافقات المسبقة</h1>
+    <p class="muted">
+      موافقات بتصدرها منصة الموافقات من غير طلب مقدم الخدمة: بتحدد المشترك والخدمات والمدة والكمية والسقف المالي،
+      وبتظهر للمشترك ومقدم الخدمة، وبتتخصم تلقائيًا وقت استخدامها.
+    </p>
+  </div>
+  <% if (canIssue) { %><a class="btn btn-primary" href="#issue-form">+ إصدار موافقة مسبقة</a><% } %>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">سارية</div><div class="value"><%= counts.active || 0 %></div></div>
+  <div class="stat"><div class="label">ملغية</div><div class="value"><%= counts.canceled || 0 %></div></div>
+  <div class="stat"><div class="label">الإجمالي</div><div class="value"><%= counts.total || 0 %></div></div>
+  <div class="stat"><div class="label">النهاردة</div><div class="value sm num"><%= today %></div></div>
+</div>
+
+<div class="tabs">
+  <a href="/preauth" class="<%= status ? '' : 'active' %>">الكل</a>
+  <a href="/preauth?status=active" class="<%= status === 'active' ? 'active' : '' %>">سارية</a>
+  <a href="/preauth?status=canceled" class="<%= status === 'canceled' ? 'active' : '' %>">ملغية</a>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty">مفيش موافقات مسبقة في القسم ده.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الرقم</th><th>المشترك</th><th>الخدمات</th><th>النوع</th><th>المدة</th><th>الكمية</th><th>السقف المالي</th><th>مقدم الخدمة</th><th>الحالة</th><th>أصدرها</th><th></th></tr></thead>
+      <tbody>
+        <% rows.forEach(({ row, state, services }) => { %>
+        <tr>
+          <td class="num"><%= row.auth_no %></td>
+          <td><%= row.member_name %><% if (row.employee_no) { %><br><small class="muted num"><%= row.employee_no %></small><% } %></td>
+          <td><%= services.map((s) => s.name).join('، ') %></td>
+          <td><%= PREAUTH_KIND[row.kind] %><% if (row.kind === 'chronic' && row.monthly_count) { %><br><small class="muted"><%= row.monthly_count %> صرف/شهر</small><% } %></td>
+          <td class="num"><%= row.valid_from %><br><small class="muted"><%= row.valid_to %></small></td>
+          <td class="num"><%= row.quantity_used %> / <%= row.quantity_limit %></td>
+          <td class="num"><%= row.amount_cap_piasters === null ? '—' : formatEGP(row.amount_cap_piasters) %></td>
+          <td><%= row.provider_name || 'أي مقدم خدمة' %></td>
+          <td><span class="badge <%= state === 'active' ? 'ok' : state === 'canceled' ? 'bad' : 'warn' %>"><%= authStateLabel(state) %></span></td>
+          <td><%= row.created_by_name || '—' %><br><small class="muted num"><%= formatDate(row.created_at) %></small></td>
+          <td><a class="btn btn-outline btn-sm" href="/preauth/<%= row.id %>">تفاصيل</a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<% if (canIssue) { %>
+<div class="card" id="issue-form">
+  <h2>إصدار موافقة مسبقة</h2>
+  <form method="post" action="/preauth" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-grid">
+      <label><span>المشترك</span>
+        <select name="member_id" required>
+          <option value="">— اختار —</option>
+          <% members.forEach((m) => { %>
+            <option value="<%= m.id %>"><%= m.full_name %><%= m.employee_no ? ' — ' + m.employee_no : '' %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label><span>مقدم الخدمة (اختياري — فاضي = أي مقدم)</span>
+        <select name="provider_id">
+          <option value="">أي مقدم خدمة</option>
+          <% providers.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
+        </select>
+      </label>
+      <label><span>نوع الموافقة</span>
+        <select name="kind" id="pa-kind" required>
+          <% Object.entries(PREAUTH_KIND).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %>
+        </select>
+      </label>
+      <label><span>من تاريخ</span><input type="date" name="valid_from" dir="ltr" required value="<%= today %>"></label>
+      <label><span>إلى تاريخ</span><input type="date" name="valid_to" dir="ltr" required></label>
+      <label id="pa-quantity-wrap"><span>عدد المرات المسموح</span><input name="quantity_limit" dir="ltr" inputmode="numeric" value="1"></label>
+      <label id="pa-monthly-wrap" style="display:none"><span>عدد الصرف في الشهر</span><input name="monthly_count" dir="ltr" inputmode="numeric" value="1"></label>
+      <label><span>السقف المالي (ج.م، اختياري)</span><input name="amount_cap" dir="ltr" inputmode="decimal" placeholder="5000"></label>
+    </div>
+
+    <label><span>الخدمات (اختار واحدة أو أكتر بـ Ctrl)</span>
+      <select name="service_ids" multiple size="7" required>
+        <% services.forEach((s) => { %>
+          <option value="<%= s.id %>"><%= s.name %> — <%= s.category %></option>
+        <% }) %>
+      </select>
+      <small class="hint">الموافقة بتغطي كل الخدمات المختارة، وبتتخصم منها مرة لكل استخدام.</small>
+    </label>
+
+    <label><span>السبب / التشخيص</span>
+      <textarea name="reason" maxlength="500" required placeholder="مثال: مريض ضغط مزمن — روشتة شهرية لمدة 6 شهور"></textarea>
+    </label>
+    <label><span>ملاحظات (اختياري)</span><input name="notes" maxlength="500" placeholder="مثال: بموافقة مدير القسم"></label>
+
+    <div class="form-actions"><button class="btn btn-primary" type="submit">إصدار الموافقة</button></div>
+    <p class="hint">
+      الموافقة المزمنة المتكررة: بتحدد عدد الصرف في الشهر، والنظام بيحسب إجمالي الكمية من مدة الموافقة
+      (عدد الشهور × عدد الصرف). مثال: 6 شهور × صرف واحد شهريًا = 6 صرفات.
+    </p>
+  </form>
+</div>
+<% } %>
+
+<script>
+  (function () {
+    var kind = document.getElementById('pa-kind');
+    var qtyWrap = document.getElementById('pa-quantity-wrap');
+    var monthlyWrap = document.getElementById('pa-monthly-wrap');
+    if (!kind) return;
+    function toggle() {
+      var chronic = kind.value === 'chronic';
+      if (qtyWrap) qtyWrap.style.display = chronic ? 'none' : '';
+      if (monthlyWrap) monthlyWrap.style.display = chronic ? '' : 'none';
+    }
+    kind.addEventListener('change', toggle);
+    toggle();
+  })();
+</script>
+<%- include('../partials/footer') %>
