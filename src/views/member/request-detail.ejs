@@ -1,0 +1,80 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الطلب <span class="num"><%= request.request_no %></span></h1>
+    <p class="muted">قدّمته في <%= formatDateTime(request.created_at) %></p>
+  </div>
+  <span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>بيانات الطلب</h2>
+    <dl class="kv">
+      <dt>الخدمة</dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
+      <dt>مقدم الخدمة</dt><dd><%= request.provider_name %></dd>
+      <dt>المبلغ التقديري</dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
+      <dt>سعر التعاقد</dt><dd class="num"><%= formatEGP(request.contract_price_piasters) %></dd>
+      <dt>نسبة التحمل</dt><dd><%= formatPct(request.patient_share_bps) %></dd>
+      <dt>سقف التحمل</dt><dd><%= request.patient_share_cap_piasters === null ? 'مفيش سقف' : formatEGP(request.patient_share_cap_piasters) %></dd>
+      <dt>تحمّلك التقديري</dt><dd class="num"><%= formatEGP(request.patient_share_estimate_piasters) %></dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>التوصية الطبية</h2>
+    <p><%= request.medical_recommendation %></p>
+
+    <% if (request.decided_at) { %>
+      <h3 style="margin-top:1rem">قرار الموافقات</h3>
+      <dl class="kv">
+        <dt>القرار</dt><dd><span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span></dd>
+        <dt>بواسطة</dt><dd><%= request.decided_by_name || '—' %></dd>
+        <dt>التاريخ</dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
+        <% if (request.decision_reason) { %><dt>ملاحظات</dt><dd><%= request.decision_reason %></dd><% } %>
+      </dl>
+    <% } else { %>
+      <p class="muted">الطلب لسه بانتظار مراجعة قسم الموافقات.</p>
+    <% } %>
+  </div>
+</div>
+
+<% if (request.claim_id) { %>
+<div class="card">
+  <div class="section-title">
+    <h2>المطالبة المرتبطة</h2>
+    <a class="btn btn-outline btn-sm" href="/member/claims">كل مطالباتي</a>
+  </div>
+  <dl class="kv">
+    <dt>رقم المطالبة</dt><dd class="num"><%= request.claim_no %></dd>
+    <dt>حالة المطالبة</dt><dd><span class="badge <%= tone(request.claim_status) %>"><%= request.claim_status %></span></dd>
+    <dt>قيمة الفاتورة</dt><dd class="num"><%= request.invoice_amount_piasters ? formatEGP(request.invoice_amount_piasters) : 'لسه ما وصلتش' %></dd>
+    <dt>تحمّلك</dt><dd class="num"><%= formatEGP(request.patient_share_piasters) %></dd>
+    <dt>صافي المستحق لمقدم الخدمة</dt><dd class="num"><%= formatEGP(request.net_payable_piasters) %></dd>
+    <dt>المسدّد</dt><dd class="num"><%= formatEGP(request.paid_piasters) %></dd>
+  </dl>
+</div>
+<% } %>
+
+<div class="card">
+  <h2>مسار الطلب</h2>
+  <ul class="timeline">
+    <li>
+      <strong>تم إرسال الطلب</strong>
+      <div class="when num"><%= formatDateTime(request.created_at) %></div>
+    </li>
+    <% if (request.decided_at) { %>
+    <li>
+      <strong><%= STATUS_LABEL[request.status] %></strong>
+      <div class="when num"><%= formatDateTime(request.decided_at) %></div>
+    </li>
+    <% } else { %>
+    <li><strong>بانتظار قرار الموافقات</strong><div class="when">قيد المراجعة</div></li>
+    <% } %>
+    <% if (request.claim_no) { %>
+    <li><strong>تم إنشاء المطالبة <span class="num"><%= request.claim_no %></span></strong>
+      <div class="when">بتتحوّل لقسم الكليمز للتسعير والسداد</div></li>
+    <% } %>
+  </ul>
+</div>
+<%- include('../partials/footer') %>

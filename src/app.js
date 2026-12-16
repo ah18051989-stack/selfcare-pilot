@@ -1,0 +1,74 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { attachUser, csrfProtection, takeFlash, setSessionSecret, ROLE_LABEL, ROLE_HOME } from './lib/auth.js';
+import { unreadCount } from './lib/notify.js';
+import { formatEGP, formatPct } from './lib/money.js';
+import { formatDate, formatDateTime } from './lib/dates.js';
+import { HttpError } from './lib/validate.js';
+import authRoutes from './routes/auth.js';
+import memberRoutes from './routes/member.js';
+import approvalsRoutes from './routes/approvals.js';
+import claimsRoutes from './routes/claims.js';
+import adminRoutes from './routes/admin.js';
+import notificationRoutes from './routes/notifications.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const TONE = {
+  pending: 'warn', documents_requested: 'warn', approved: 'ok', rejected: 'bad',
+  received: 'info', calculated: 'info', partially_paid: 'warn', paid: 'ok',
+};
+
+export function createApp({ db, config }) {
+  setSessionSecret(config.sessionSecret);
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('view engine', 'ejs');
+  app.set('views', path.join(here, 'views'));
+  app.set('trust proxy', 1);
+
+  app.use(express.urlencoded({ extended: false, limit: '200kb' }));
+  app.use('/static', express.static(path.join(here, '..', 'public'), { maxAge: '1h' }));
+
+  app.get('/healthz', (req, res) => res.json({ ok: true, app: 'selfcare-pilot', time: new Date().toISOString() }));
+
+  app.use(attachUser(db, config));
+  app.use((req, res, next) => {
+    takeFlash(db, req, res);
+    res.locals.ROLE_LABEL = ROLE_LABEL;
+    res.locals.ROLE_HOME = ROLE_HOME;
+    res.locals.formatEGP = formatEGP;
+    res.locals.formatPct = formatPct;
+    res.locals.formatDate = formatDate;
+    res.locals.formatDateTime = formatDateTime;
+    res.locals.unread = req.user ? unreadCount(db, req.user.id) : 0;
+    res.locals.title = 'منصة الرعاية الذاتية';
+    res.locals.showDemoHint = config.nodeEnv !== 'production';
+    res.locals.tone = (status) => TONE[status] || 'info';
+    next();
+  });
+  app.use(csrfProtection);
+
+  app.use(authRoutes(db, config));
+  app.use('/member', memberRoutes(db, config));
+  app.use('/approvals', approvalsRoutes(db, config));
+  app.use('/claims', claimsRoutes(db, config));
+  app.use('/admin', adminRoutes(db, config));
+  app.use('/notifications', notificationRoutes(db, config));
+
+  app.use((req, res) => {
+    res.status(404).render('error', { title: 'غير موجود', code: 404, message: 'الصفحة اللي بتدوّر عليها مش موجودة.' });
+  });
+
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err instanceof HttpError) {
+      return res.status(err.status).render('error', { title: 'خطأ', code: err.status, message: err.message });
+    }
+    console.error('[unhandled]', err);
+    res.status(500).render('error', { title: 'خطأ في السيرفر', code: 500, message: 'حصل خطأ غير متوقع. جرّب تاني أو راجع سجل السيرفر.' });
+  });
+
+  return app;
+}

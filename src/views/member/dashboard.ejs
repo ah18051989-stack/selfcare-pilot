@@ -1,0 +1,51 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>أهلاً <%= user.full_name.split(' ')[0] %></h1>
+    <p class="muted">من هنا تقدّم طلب موافقة وتتابع حالته خطوة بخطوة.</p>
+  </div>
+  <a class="btn btn-primary" href="/member/requests/new">+ طلب موافقة جديد</a>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">قيد المراجعة</div><div class="value"><%= stats.pending || 0 %></div></div>
+  <div class="stat"><div class="label">تمت الموافقة</div><div class="value"><%= stats.approved || 0 %></div></div>
+  <div class="stat"><div class="label">مطلوب مستندات</div><div class="value"><%= stats.docs || 0 %></div></div>
+  <div class="stat"><div class="label">مرفوض</div><div class="value"><%= stats.rejected || 0 %></div></div>
+</div>
+
+<div class="card">
+  <div class="section-title">
+    <h2>طلباتي</h2>
+    <span class="muted small">إجمالي <%= stats.total || 0 %> طلب</span>
+  </div>
+  <% if (!requests.length) { %>
+    <div class="empty">لسه مفيش طلبات. ابدأ بطلب موافقة جديد.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>رقم الطلب</th><th>الخدمة</th><th>مقدم الخدمة</th><th>المبلغ التقديري</th>
+          <th>تحمّلك التقديري</th><th>الحالة</th><th>التاريخ</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% requests.forEach((r) => { %>
+        <tr>
+          <td class="num"><%= r.request_no %></td>
+          <td><%= r.service_name %></td>
+          <td><%= r.provider_name %></td>
+          <td class="num"><%= formatEGP(r.estimated_amount_piasters) %></td>
+          <td class="num"><%= formatEGP(r.patient_share_estimate_piasters) %></td>
+          <td><span class="badge <%= tone(r.status) %>"><%= STATUS_LABEL[r.status] %></span></td>
+          <td class="num"><%= formatDate(r.created_at) %></td>
+          <td><a class="btn btn-outline btn-sm" href="/member/requests/<%= r.id %>">تفاصيل</a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

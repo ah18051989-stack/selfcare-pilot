@@ -1,0 +1,36 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>مطالباتي</h1>
+    <p class="muted">المطالبات اللي اتعملت بعد موافقة قسم الموافقات على طلباتك.</p>
+  </div>
+</div>
+<div class="card">
+  <% if (!claims.length) { %>
+    <div class="empty">مفيش مطالبات لحد الآن.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>المطالبة</th><th>الخدمة</th><th>مقدم الخدمة</th><th>قيمة الفاتورة</th>
+        <th>تحمّلك</th><th>صافي الوثيقة</th><th>المسدّد</th><th>الحالة</th></tr>
+      </thead>
+      <tbody>
+        <% claims.forEach((c) => { %>
+        <tr>
+          <td class="num"><%= c.claim_no %></td>
+          <td><%= c.service_name %></td>
+          <td><%= c.provider_name %></td>
+          <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
+          <td class="num"><%= formatEGP(c.patient_share_piasters) %></td>
+          <td class="num"><%= formatEGP(c.net_payable_piasters) %></td>
+          <td class="num"><%= formatEGP(c.paid_piasters) %></td>
+          <td><span class="badge <%= tone(c.status) %>"><%= c.status === 'received' ? 'بانتظار التسعير' : c.status === 'calculated' ? 'محسوبة' : c.status === 'partially_paid' ? 'مسددة جزئيًا' : c.status === 'paid' ? 'مسددة' : 'مرفوضة' %></span></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

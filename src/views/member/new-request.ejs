@@ -1,0 +1,61 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>طلب موافقة جديد</h1>
+    <p class="muted">اختار الخدمة ومقدم الخدمة، واكتب التوصية الطبية والمبلغ التقديري.</p>
+  </div>
+  <a class="btn btn-outline" href="/member">رجوع</a>
+</div>
+
+<div class="card">
+  <% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
+  <form method="post" action="/member/requests" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-grid">
+      <label>
+        <span>نوع الخدمة</span>
+        <select name="service_id" id="service_id" required>
+          <option value="">— اختار —</option>
+          <% services.forEach((s) => { %>
+            <option value="<%= s.id %>"
+              data-price="<%= formatEGP(s.contract_price_piasters) %>"
+              data-share="<%= formatPct(s.patient_share_bps) %>"
+              data-cap="<%= s.patient_share_cap_piasters === null ? '-' : formatEGP(s.patient_share_cap_piasters) %>"
+              <%= String(form.service_id || '') === String(s.id) ? 'selected' : '' %>>
+              <%= s.name %> (<%= s.category %>)
+            </option>
+          <% }) %>
+        </select>
+        <small class="hint" id="service-hint"></small>
+      </label>
+      <label>
+        <span>مقدم الخدمة</span>
+        <select name="provider_id" required>
+          <option value="">— اختار —</option>
+          <% providers.forEach((p) => { %>
+            <option value="<%= p.id %>" <%= String(form.provider_id || '') === String(p.id) ? 'selected' : '' %>>
+              <%= p.name %> — <%= p.city || '' %>
+            </option>
+          <% }) %>
+        </select>
+      </label>
+      <label>
+        <span>المبلغ التقديري (ج.م)</span>
+        <input type="text" name="estimated_amount" dir="ltr" inputmode="decimal" placeholder="1200.00"
+               value="<%= form.estimated_amount || '' %>" required>
+        <small class="hint">لو المبلغ أكبر من سعر التعاقد، بيتحسب على سعر التعاقد.</small>
+      </label>
+    </div>
+    <label>
+      <span>التوصية الطبية</span>
+      <textarea name="medical_recommendation" maxlength="1000" required
+        placeholder="اكتب الشكوى والتشخيص المبدئي وطلب الطبيب..."><%= form.medical_recommendation || '' %></textarea>
+      <small class="hint">الحد الأقصى 1000 حرف. الطلب بيتبعت لقسم الموافقات مباشرة.</small>
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">إرسال الطلب</button>
+      <a class="btn btn-outline" href="/member">إلغاء</a>
+    </div>
+  </form>
+</div>
+<%- include('../partials/footer') %>

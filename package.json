@@ -1,0 +1,22 @@
+{
+  "name": "selfcare-pilot",
+  "version": "0.1.1",
+  "private": true,
+  "description": "نسخة تجريبية (pilot) لمنصة الرعاية الذاتية - موافقات وكليمز",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "seed": "node src/db/seed.js",
+    "seed:reset": "node src/db/seed.js --reset",
+    "backup": "node scripts/backup.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2"
+  }
+}

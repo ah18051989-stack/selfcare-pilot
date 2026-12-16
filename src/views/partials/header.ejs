@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> | منصة الرعاية الذاتية</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<% if (user) { %>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="<%= ROLE_HOME[user.role] %>">
+      <span class="brand-mark">+</span>
+      <span class="brand-text">
+        <strong>الرعاية الذاتية</strong>
+        <small>نسخة تجريبية</small>
+      </span>
+    </a>
+    <nav class="nav">
+      <% if (user.role === 'member') { %>
+        <a href="/member" class="<%= currentPath === '/member' ? 'active' : '' %>">طلباتي</a>
+        <a href="/member/claims" class="<%= currentPath === '/member/claims' ? 'active' : '' %>">مطالباتي</a>
+        <a href="/member/requests/new" class="<%= currentPath === '/member/requests/new' ? 'active' : '' %>">طلب جديد</a>
+      <% } else if (user.role === 'approvals') { %>
+        <a href="/approvals" class="<%= currentPath.startsWith('/approvals') ? 'active' : '' %>">طلبات الموافقة</a>
+      <% } else if (user.role === 'claims') { %>
+        <a href="/claims" class="<%= currentPath.startsWith('/claims') ? 'active' : '' %>">الكليمز</a>
+      <% } else if (user.role === 'admin') { %>
+        <a href="/admin" class="<%= currentPath === '/admin' ? 'active' : '' %>">لوحة المسؤول</a>
+        <a href="/admin/audit" class="<%= currentPath === '/admin/audit' ? 'active' : '' %>">سجل الحركات</a>
+      <% } %>
+      <a href="/notifications" class="<%= currentPath === '/notifications' ? 'active' : '' %>">
+        الإشعارات
+        <% if (unread > 0) { %><span class="pill-count"><%= unread %></span><% } %>
+      </a>
+    </nav>
+    <div class="user-chip">
+      <span class="avatar"><%= user.full_name.trim().charAt(0) %></span>
+      <span class="user-meta">
+        <strong><%= user.full_name %></strong>
+        <small><%= ROLE_LABEL[user.role] %></small>
+      </span>
+      <form method="post" action="/logout" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-ghost btn-sm" type="submit">خروج</button>
+      </form>
+    </div>
+  </div>
+</header>
+<% } %>
+<main class="container">
+<% if (flash) { %>
+  <div class="flash flash-<%= flash.type %>"><%= flash.message %></div>
+<% } %>

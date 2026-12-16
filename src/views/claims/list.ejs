@@ -1,0 +1,53 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الكليمز</h1>
+    <p class="muted">المطالبات الواردة من الموافقات: تسعير، خصم تعاقد، مصاريف إدارية، تحمّل المريض، ثم سداد.</p>
+  </div>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">بانتظار التسعير</div><div class="value"><%= totals.received || 0 %></div></div>
+  <div class="stat"><div class="label">محسوبة</div><div class="value"><%= totals.calculated || 0 %></div></div>
+  <div class="stat"><div class="label">مسددة جزئيًا</div><div class="value"><%= totals.partial || 0 %></div></div>
+  <div class="stat"><div class="label">متبقي للسداد</div><div class="value sm num"><%= formatEGP(totals.outstanding || 0) %></div></div>
+</div>
+
+<div class="tabs">
+  <a href="/claims?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">الكل</a>
+  <a href="/claims?tab=received" class="<%= tab === 'received' ? 'active' : '' %>">بانتظار التسعير</a>
+  <a href="/claims?tab=calculated" class="<%= tab === 'calculated' ? 'active' : '' %>">محسوبة</a>
+  <a href="/claims?tab=partially_paid" class="<%= tab === 'partially_paid' ? 'active' : '' %>">مسددة جزئيًا</a>
+  <a href="/claims?tab=paid" class="<%= tab === 'paid' ? 'active' : '' %>">مسددة</a>
+  <a href="/claims?tab=rejected" class="<%= tab === 'rejected' ? 'active' : '' %>">مرفوضة</a>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty">مفيش مطالبات في القسم ده.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>المطالبة</th><th>المشترك</th><th>الخدمة</th>
+        <th>قيمة الفاتورة</th><th>صافي الوثيقة</th><th>المسدّد</th><th>الحالة</th><th></th></tr>
+      </thead>
+      <tbody>
+        <% rows.forEach((c) => { %>
+        <tr>
+          <td class="num"><%= c.claim_no %></td>
+          <td><%= c.member_name %></td>
+          <td><%= c.service_name %><br><small class="muted"><%= c.provider_name %></small></td>
+          <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
+          <td class="num"><%= c.net_payable_piasters ? formatEGP(c.net_payable_piasters) : '—' %></td>
+          <td class="num"><%= formatEGP(c.paid_piasters) %></td>
+          <td><span class="badge <%= tone(c.status) %>"><%= STATUS_LABEL[c.status] %></span></td>
+          <td><a class="btn <%= c.status === 'received' ? 'btn-primary' : 'btn-outline' %> btn-sm" href="/claims/<%= c.id %>"><%= c.status === 'received' ? 'تسعير' : 'عرض' %></a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

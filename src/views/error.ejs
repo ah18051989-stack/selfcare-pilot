@@ -1,0 +1,8 @@
+<%- include('partials/header') %>
+<div class="card center-card">
+  <div class="big-code"><%= code %></div>
+  <h1><%= title %></h1>
+  <p class="muted"><%= message %></p>
+  <p><a class="btn btn-primary" href="<%= user ? ROLE_HOME[user.role] : '/login' %>">رجوع</a></p>
+</div>
+<%- include('partials/footer') %>

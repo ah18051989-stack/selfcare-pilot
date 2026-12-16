@@ -1,0 +1,300 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openDb, migrate, q } from '../src/db/index.js';
+import { seed } from '../src/db/seed.js';
+import { createApp } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+
+const PASSWORD = 'Pilot@12345';
+
+async function boot() {
+  const db = openDb(':memory:');
+  migrate(db);
+  await seed(db, { password: PASSWORD });
+  const config = { ...loadConfig({}), sessionSecret: 'test-secret-0123456789abcdef' };
+  const app = createApp({ db, config });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  return {
+    db,
+    base,
+    close: () => new Promise((r) => server.close(r)),
+  };
+}
+
+class Client {
+  constructor(base) { this.base = base; this.cookies = new Map(); this.csrf = ''; }
+
+  cookieHeader() { return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '); }
+
+  absorb(res) {
+    const list = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+    for (const c of list) {
+      const pair = c.split(';')[0];
+      const i = pair.indexOf('=');
+      const k = pair.slice(0, i);
+      const v = pair.slice(i + 1);
+      if (!v) this.cookies.delete(k); else this.cookies.set(k, v);
+    }
+  }
+
+  async raw(path, { method = 'GET', form } = {}) {
+    const headers = {};
+    if (this.cookies.size) headers.cookie = this.cookieHeader();
+    let body;
+    if (form) {
+      body = new URLSearchParams(form).toString();
+      headers['content-type'] = 'application/x-www-form-urlencoded';
+    }
+    const res = await fetch(this.base + path, { method, headers, body, redirect: 'manual' });
+    this.absorb(res);
+    const text = await res.text();
+    return { status: res.status, location: res.headers.get('location'), text };
+  }
+
+  async get(path) {
+    const res = await this.raw(path);
+    const m = res.text.match(/name="_csrf" value="([^"]+)"/);
+    if (m) this.csrf = m[1];
+    return res;
+  }
+
+  async post(path, form = {}) {
+    if (!this.csrf) await this.get('/');
+    const payload = { _csrf: this.csrf, ...form };
+    const res = await this.raw(path, { method: 'POST', form: payload });
+    const m = res.text.match(/name="_csrf" value="([^"]+)"/);
+    if (m) this.csrf = m[1];
+    return res;
+  }
+
+  async login(email, password = PASSWORD) {
+    await this.get('/login');
+    const res = await this.post('/login', { email, password });
+    if (res.status === 302 && res.location) await this.get(res.location);
+    return res;
+  }
+}
+
+const newRequest = (client, { serviceId, providerId, amount, rec = 'توصية طبية للتجربة: ألم مستمر ومحتاج فحص.' }) =>
+  client.post('/member/requests', {
+    service_id: String(serviceId),
+    provider_id: String(providerId),
+    medical_recommendation: rec,
+    estimated_amount: String(amount),
+  });
+
+test('البذور: 4 مستخدمين، 3 مقدمي خدمة، 6 خدمات، 5+4 طلبات، 5 مطالبات', async () => {
+  const app = await boot();
+  try {
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 4);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers').c, 3);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services').c, 6);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 9);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 5);
+    const statuses = q.all(app.db, 'SELECT DISTINCT status FROM approval_requests').map((r) => r.status).sort();
+    assert.deepEqual(statuses, ['approved', 'documents_requested', 'pending', 'rejected']);
+    const claimStatuses = q.all(app.db, 'SELECT DISTINCT status FROM claims').map((r) => r.status).sort();
+    assert.deepEqual(claimStatuses, ['calculated', 'paid', 'partially_paid', 'received', 'rejected']);
+  } finally { await app.close(); }
+});
+
+test('الدخول: كلمة مرور غلط ترفض، والصحيحة تدخل وتوجّه حسب الدور', async () => {
+  const app = await boot();
+  try {
+    const bad = new Client(app.base);
+    const r1 = await bad.login('member@demo.local', 'wrong-password');
+    assert.equal(r1.status, 401);
+    assert.equal(bad.cookies.size, 0);
+
+    for (const [mail, home] of [['admin@demo.local', '/admin'], ['approvals@demo.local', '/approvals'], ['claims@demo.local', '/claims'], ['member@demo.local', '/member']]) {
+      const c = new Client(app.base);
+      const r = await c.login(mail);
+      assert.equal(r.status, 302, `${mail} login`);
+      assert.equal(r.location, home);
+      const root = await c.get('/');
+      assert.equal(root.location, home);
+      const page = await c.get(home);
+      assert.equal(page.status, 200, `${mail} home`);
+    }
+  } finally { await app.close(); }
+});
+
+test('صلاحيات: كل دور يشوف شغله بس، والزائر بيترحّل للدخول', async () => {
+  const app = await boot();
+  try {
+    const anon = new Client(app.base);
+    const r = await anon.get('/member');
+    assert.equal(r.status, 302);
+    assert.match(r.location, /^\/login/);
+
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    assert.equal((await member.get('/approvals')).status, 403);
+    assert.equal((await member.get('/claims')).status, 403);
+    assert.equal((await member.get('/admin')).status, 403);
+
+    const claims = new Client(app.base);
+    await claims.login('claims@demo.local');
+    assert.equal((await claims.get('/member')).status, 403);
+    assert.equal((await claims.get('/approvals')).status, 403);
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    assert.equal((await approvals.get('/claims')).status, 403);
+  } finally { await app.close(); }
+});
+
+test('دورة كاملة: طلب من المشترك -> موافقة -> مطالبة -> تسعير -> سداد جزئي ثم كامل', async () => {
+  const app = await boot();
+  try {
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const form = await member.get('/member/requests/new');
+    assert.equal(form.status, 200);
+
+    const consult = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
+    const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
+    const created = await newRequest(member, { serviceId: consult.id, providerId: clinic.id, amount: '450.00' });
+    assert.equal(created.status, 303);
+    assert.match(created.location, /^\/member\/requests\/\d+$/);
+    const requestId = Number(created.location.split('/').pop());
+
+    const row = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', requestId);
+    assert.equal(row.status, 'pending');
+    assert.match(row.request_no, /^REQ-\d{4}-\d{4}$/);
+    // 450 على سعر تعاقد 400 وتحمل 20% بسقف 100 => 80
+    assert.equal(row.patient_share_estimate_piasters, 8000);
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    const inbox = q.get(app.db, "SELECT COUNT(*) AS c FROM notifications WHERE title = 'طلب موافقة جديد'");
+    assert.ok(inbox.c >= 2);
+    const pendingList = await approvals.get('/approvals?tab=pending');
+    assert.ok(pendingList.text.includes(row.request_no));
+
+    // رفض بدون سبب مرفوض
+    const noReason = await approvals.post(`/approvals/${requestId}/decide`, { action: 'reject', reason: '' });
+    assert.equal(noReason.status, 400);
+    assert.equal(q.get(app.db, 'SELECT status FROM approval_requests WHERE id = ?', requestId).status, 'pending');
+
+    const approved = await approvals.post(`/approvals/${requestId}/decide`, { action: 'approve', reason: 'مستوفي للائحة.' });
+    assert.equal(approved.status, 303);
+    const after = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', requestId);
+    assert.equal(after.status, 'approved');
+    assert.ok(after.decided_by);
+    const claim = q.get(app.db, 'SELECT * FROM claims WHERE approval_request_id = ?', requestId);
+    assert.ok(claim, 'المطالبة اتولدت');
+    assert.equal(claim.status, 'received');
+    assert.match(claim.claim_no, /^CLM-\d{4}-\d{4}$/);
+    assert.ok(q.get(app.db, "SELECT COUNT(*) AS c FROM notifications WHERE user_id = (SELECT id FROM users WHERE role='member') AND title LIKE 'تمت الموافقة%'").c >= 1);
+
+    // مينفعش نقرر تاني
+    const twice = await approvals.post(`/approvals/${requestId}/decide`, { action: 'reject', reason: 'بعد كده' });
+    assert.equal(twice.status, 409);
+
+    const claims = new Client(app.base);
+    await claims.login('claims@demo.local');
+    const detail = await claims.get(`/claims/${claim.id}`);
+    assert.equal(detail.status, 200);
+
+    const calc = await claims.post(`/claims/${claim.id}/calculate`, { invoice_no: 'INV-TEST-1', invoice_amount: '500' });
+    assert.equal(calc.status, 303);
+    const c2 = q.get(app.db, 'SELECT * FROM claims WHERE id = ?', claim.id);
+    // فاتورة 500 على سعر تعاقد 400: محتسب 400، خصم 100، إداري 20، تحمل 80 (20% من 400)، صافي 300
+    assert.equal(c2.status, 'calculated');
+    assert.equal(c2.billable_piasters, 40000);
+    assert.equal(c2.discount_piasters, 10000);
+    assert.equal(c2.admin_fee_piasters, 2000);
+    assert.equal(c2.patient_share_piasters, 8000);
+    assert.equal(c2.net_payable_piasters, 30000);
+
+    // سداد جزئي أكبر من المتبقي مرفوض
+    const tooMuch = await claims.post(`/claims/${claim.id}/pay`, { mode: 'partial', amount: '900', method: 'bank_transfer' });
+    assert.equal(tooMuch.status, 400);
+
+    const part = await claims.post(`/claims/${claim.id}/pay`, { mode: 'partial', amount: '100', method: 'bank_transfer', reference: 'TRF-1' });
+    assert.equal(part.status, 303);
+    const c3 = q.get(app.db, 'SELECT * FROM claims WHERE id = ?', claim.id);
+    assert.equal(c3.status, 'partially_paid');
+    assert.equal(c3.paid_piasters, 10000);
+
+    const rest = await claims.post(`/claims/${claim.id}/pay`, { mode: 'full', method: 'cheque' });
+    assert.equal(rest.status, 303);
+    const c4 = q.get(app.db, 'SELECT * FROM claims WHERE id = ?', claim.id);
+    assert.equal(c4.status, 'paid');
+    assert.equal(c4.paid_piasters, 30000);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM payments WHERE claim_id = ?', claim.id).c, 2);
+  } finally { await app.close(); }
+});
+
+test('طلب مستندات ثم رفض بسبب', async () => {
+  const app = await boot();
+  try {
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'LAB-CBC'");
+    const lab = q.get(app.db, "SELECT * FROM providers WHERE type = 'lab'");
+    const created = await newRequest(member, { serviceId: service.id, providerId: lab.id, amount: '150' });
+    const rid = Number(created.location.split('/').pop());
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    const docs = await approvals.post(`/approvals/${rid}/decide`, { action: 'request_documents', reason: 'محتاجين تقرير الطبيب.' });
+    assert.equal(docs.status, 303);
+    assert.equal(q.get(app.db, 'SELECT status FROM approval_requests WHERE id = ?', rid).status, 'documents_requested');
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims WHERE approval_request_id = ?', rid).c, 0);
+
+    const rejected = await approvals.post(`/approvals/${rid}/decide`, { action: 'reject', reason: 'المستندات مش كافية.' });
+    assert.equal(rejected.status, 303);
+    assert.equal(q.get(app.db, 'SELECT status FROM approval_requests WHERE id = ?', rid).status, 'rejected');
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims WHERE approval_request_id = ?', rid).c, 0);
+  } finally { await app.close(); }
+});
+
+test('حماية: CSRF ناقص يترفض، ومشترك ما يقدرش يفتح طلب مشترك تاني', async () => {
+  const app = await boot();
+  try {
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+
+    const noToken = await member.raw('/member/requests', {
+      method: 'POST',
+      form: { service_id: '1', provider_id: '1', medical_recommendation: 'بدون توكن', estimated_amount: '100' },
+    });
+    assert.equal(noToken.status, 403);
+
+    // المسؤول ينشئ مشترك تاني
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const made = await admin.post('/admin/users', {
+      full_name: 'مشترك تاني', email: 'second.member@demo.local', role: 'member', password: 'Another@12345', employee_no: 'EMP-2002',
+    });
+    assert.equal(made.status, 303);
+
+    const other = new Client(app.base);
+    const login = await other.login('second.member@demo.local', 'Another@12345');
+    assert.equal(login.status, 302);
+
+    const existing = q.get(app.db, 'SELECT id FROM approval_requests LIMIT 1');
+    const peek = await other.get(`/member/requests/${existing.id}`);
+    assert.equal(peek.status, 404);
+  } finally { await app.close(); }
+});
+
+test('الإشعارات: تظهر للمستخدم وتتقري', async () => {
+  const app = await boot();
+  try {
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const before = q.get(app.db, "SELECT COUNT(*) AS c FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.role = 'member' AND n.read_at IS NULL").c;
+    assert.ok(before > 0);
+    const list = await member.get('/notifications');
+    assert.equal(list.status, 200);
+    const mark = await member.post('/notifications/read-all', {});
+    assert.equal(mark.status, 303);
+    const after = q.get(app.db, "SELECT COUNT(*) AS c FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.role = 'member' AND n.read_at IS NULL").c;
+    assert.equal(after, 0);
+  } finally { await app.close(); }
+});

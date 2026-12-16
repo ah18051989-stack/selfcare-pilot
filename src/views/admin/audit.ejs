@@ -1,0 +1,31 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>سجل الحركات (مبسط)</h1>
+    <p class="muted">تسجيل أساسي لآخر 200 حركة. ده مش سجل تدقيق كامل ومش محمي من التعديل.</p>
+  </div>
+  <a class="btn btn-outline" href="/admin">رجوع</a>
+</div>
+<div class="card">
+  <% if (!events.length) { %>
+    <div class="empty">مفيش حركات مسجّلة.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الوقت</th><th>المستخدم</th><th>الحركة</th><th>الكيان</th><th>رقم</th></tr></thead>
+      <tbody>
+        <% events.forEach((e) => { %>
+        <tr>
+          <td class="num"><%= formatDateTime(e.created_at) %></td>
+          <td><%= e.actor_name || '—' %></td>
+          <td class="num"><%= e.action %></td>
+          <td><%= e.entity || '—' %></td>
+          <td class="num"><%= e.entity_id || '—' %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

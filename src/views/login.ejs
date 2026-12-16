@@ -1,0 +1,38 @@
+<%- include('partials/header') %>
+<div class="login-wrap">
+  <div class="card login-card">
+    <div class="login-head">
+      <span class="brand-mark big">+</span>
+      <div>
+        <h1>منصة الرعاية الذاتية</h1>
+        <p class="muted">نسخة تجريبية — الدخول لحسابك</p>
+      </div>
+    </div>
+    <% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
+    <form method="post" action="/login" class="stack">
+      <input type="hidden" name="next" value="<%= next %>">
+      <label>
+        <span>البريد الإلكتروني</span>
+        <input type="email" name="email" value="<%= email %>" dir="ltr" required autofocus autocomplete="username">
+      </label>
+      <label>
+        <span>كلمة المرور</span>
+        <input type="password" name="password" required autocomplete="current-password">
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">دخول</button>
+    </form>
+    <% if (showDemoHint) { %>
+    <details class="demo-accounts">
+      <summary>حسابات التجربة (كلمة المرور: Pilot@12345)</summary>
+      <ul>
+        <li><code>admin@demo.local</code> — مسؤول النظام</li>
+        <li><code>approvals@demo.local</code> — الموافقات</li>
+        <li><code>claims@demo.local</code> — الكليمز</li>
+        <li><code>member@demo.local</code> — مشترك</li>
+      </ul>
+      <p class="muted small">دي بيانات وهمية للتجربة فقط. غيّر كلمات المرور قبل أي استخدام حقيقي.</p>
+    </details>
+    <% } %>
+  </div>
+</div>
+<%- include('partials/footer') %>

@@ -1,0 +1,31 @@
+<%- include('partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الإشعارات</h1>
+    <p class="muted">كل تغيّر في حالة طلباتك أو مطالباتك بيظهر هنا.</p>
+  </div>
+  <form method="post" action="/notifications/read-all" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <button class="btn btn-outline btn-sm" type="submit">تعليم الكل كمقروء</button>
+  </form>
+</div>
+<% if (!items.length) { %>
+  <div class="card empty">مفيش إشعارات لحد الآن.</div>
+<% } else { %>
+  <div class="card list">
+    <% items.forEach((n) => { %>
+      <div class="notif <%= n.read_at ? 'read' : 'unread' %>">
+        <div class="notif-main">
+          <div class="notif-title"><%= n.title %><% if (!n.read_at) { %><span class="dot"></span><% } %></div>
+          <p><%= n.body %></p>
+          <small class="muted"><%= formatDateTime(n.created_at) %></small>
+        </div>
+        <form method="post" action="/notifications/<%= n.id %>/read" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn btn-ghost btn-sm" type="submit"><%= n.link ? 'فتح' : 'تم' %></button>
+        </form>
+      </div>
+    <% }) %>
+  </div>
+<% } %>
+<%- include('partials/footer') %>

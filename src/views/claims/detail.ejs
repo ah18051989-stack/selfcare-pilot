@@ -1,0 +1,146 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>المطالبة <span class="num"><%= claim.claim_no %></span></h1>
+    <p class="muted">من الطلب <span class="num"><%= claim.request_no %></span> — <%= claim.member_name %><% if (claim.employee_no) { %> (رقم وظيفي <span class="num"><%= claim.employee_no %></span>)<% } %></p>
+  </div>
+  <span class="badge <%= tone(claim.status) %>"><%= STATUS_LABEL[claim.status] %></span>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>بيانات المطالبة</h2>
+    <dl class="kv">
+      <dt>الخدمة</dt><dd><%= claim.service_name %> — <span class="num"><%= claim.service_code %></span></dd>
+      <dt>مقدم الخدمة</dt><dd><%= claim.provider_name %></dd>
+      <dt>التوصية الطبية</dt><dd style="font-weight:400"><%= claim.medical_recommendation %></dd>
+      <dt>المبلغ التقديري وقت الموافقة</dt><dd class="num"><%= formatEGP(claim.estimated_amount_piasters) %></dd>
+      <dt>رقم الفاتورة</dt><dd class="num"><%= claim.invoice_no || '—' %></dd>
+      <dt>قيمة الفاتورة</dt><dd class="num"><%= claim.invoice_amount_piasters ? formatEGP(claim.invoice_amount_piasters) : '—' %></dd>
+      <dt>سعر التعاقد</dt><dd class="num"><%= formatEGP(claim.contract_price_piasters) %></dd>
+      <dt>سُعّرت بواسطة</dt><dd><%= claim.calculated_by_name || '—' %><% if (claim.calculated_at) { %> — <span class="num"><%= formatDateTime(claim.calculated_at) %></span><% } %></dd>
+      <% if (claim.rejection_reason) { %><dt>سبب الرفض</dt><dd><%= claim.rejection_reason %></dd><% } %>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>الحساب</h2>
+    <% if (claim.invoice_amount_piasters) { %>
+    <table class="breakdown">
+      <tbody>
+        <tr><td>قيمة الفاتورة</td><td class="num"><%= formatEGP(claim.invoice_amount_piasters) %></td></tr>
+        <tr><td>المحتسب على سعر التعاقد</td><td class="num"><%= formatEGP(claim.billable_piasters) %></td></tr>
+        <tr><td>خصم التعاقد</td><td class="num">- <%= formatEGP(claim.discount_piasters) %></td></tr>
+        <tr><td>مصاريف إدارية (<%= formatPct(claim.admin_fee_bps) %>)</td><td class="num">- <%= formatEGP(claim.admin_fee_piasters) %></td></tr>
+        <tr><td>تحمّل المريض</td><td class="num">- <%= formatEGP(claim.patient_share_piasters) %></td></tr>
+        <tr class="total"><td>صافي الوثيقة</td><td class="num"><%= formatEGP(claim.net_payable_piasters) %></td></tr>
+        <tr><td>المسدّد</td><td class="num"><%= formatEGP(claim.paid_piasters) %></td></tr>
+        <tr class="total"><td>المتبقي</td><td class="num"><%= formatEGP(remaining) %></td></tr>
+      </tbody>
+    </table>
+    <% } else { %>
+      <p class="muted">المطالبة لسه بانتظار إدخال الفاتورة وحسابها.</p>
+    <% } %>
+  </div>
+</div>
+
+<% if (claim.status === 'received' || claim.status === 'calculated') { %>
+<div class="card">
+  <h2><%= claim.status === 'received' ? 'تسعير المطالبة' : 'إعادة التسعير' %></h2>
+  <form method="post" action="/claims/<%= claim.id %>/calculate" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-grid">
+      <label>
+        <span>رقم الفاتورة</span>
+        <input type="text" name="invoice_no" dir="ltr" maxlength="60" value="<%= claim.invoice_no || '' %>" required>
+      </label>
+      <label>
+        <span>قيمة الفاتورة (ج.م)</span>
+        <input type="text" name="invoice_amount" dir="ltr" inputmode="decimal" placeholder="1200.00"
+               value="<%= claim.invoice_amount_piasters ? (claim.invoice_amount_piasters / 100).toFixed(2) : '' %>" required>
+      </label>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">احسب</button>
+    </div>
+    <p class="hint">القواعد: المحتسب = أقل من (الفاتورة، سعر التعاقد) — مصاريف إدارية <%= formatPct(claim.admin_fee_bps) %> — تحمّل المريض <%= formatPct(claim.patient_share_bps) %><% if (claim.patient_share_cap_piasters !== null) { %> بحد أقصى <%= formatEGP(claim.patient_share_cap_piasters) %><% } %>.</p>
+  </form>
+</div>
+<% } %>
+
+<% if (claim.status === 'calculated' || claim.status === 'partially_paid') { %>
+<div class="card">
+  <h2>السداد</h2>
+  <form method="post" action="/claims/<%= claim.id %>/pay" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-grid">
+      <label>
+        <span>نوع السداد</span>
+        <select name="mode" required>
+          <option value="full">سداد كامل المتبقي (<%= formatEGP(remaining) %>)</option>
+          <option value="partial">سداد جزئي</option>
+        </select>
+      </label>
+      <label>
+        <span>المبلغ (للسداد الجزئي فقط)</span>
+        <input type="text" name="amount" dir="ltr" inputmode="decimal" placeholder="500.00">
+      </label>
+      <label>
+        <span>طريقة السداد</span>
+        <select name="method" required>
+          <% Object.entries(METHODS).forEach(([k, v]) => { %>
+            <option value="<%= k %>"><%= v %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label>
+        <span>المرجع (اختياري)</span>
+        <input type="text" name="reference" dir="ltr" maxlength="100" placeholder="TRF-12345">
+      </label>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">تسجيل السداد</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>رفض المطالبة</h2>
+  <form method="post" action="/claims/<%= claim.id %>/reject" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>
+      <span>سبب الرفض</span>
+      <textarea name="reason" maxlength="1000" required placeholder="مثال: الفاتورة غير موقعة، أو الخدمة غير مطابقة للموافقة."></textarea>
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-danger" type="submit">رفض المطالبة</button>
+    </div>
+  </form>
+</div>
+<% } %>
+
+<div class="card">
+  <h2>سجل السداد</h2>
+  <% if (!payments.length) { %>
+    <div class="empty">مفيش سداد مسجّل.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>التاريخ</th><th>المبلغ</th><th>الطريقة</th><th>المرجع</th><th>بواسطة</th></tr></thead>
+      <tbody>
+        <% payments.forEach((p) => { %>
+        <tr>
+          <td class="num"><%= formatDateTime(p.created_at) %></td>
+          <td class="num"><%= formatEGP(p.amount_piasters) %></td>
+          <td><%= METHODS[p.method] || p.method %></td>
+          <td class="num"><%= p.reference || '—' %></td>
+          <td><%= p.by_name %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+  <div class="form-actions"><a class="btn btn-outline" href="/claims">رجوع للقائمة</a></div>
+</div>
+<%- include('../partials/footer') %>

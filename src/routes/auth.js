@@ -1,0 +1,77 @@
+import express from 'express';
+import { q } from '../db/index.js';
+import {
+  verifyPassword, createSession, destroySession, sessionCookie, clearCookie,
+  loginBlocked, recordLoginFail, resetLoginFails, ROLE_HOME, COOKIE_NAME,
+} from '../lib/auth.js';
+import { audit } from '../lib/notify.js';
+
+const safeNext = (next, role) => {
+  const n = String(next || '');
+  if (n.startsWith('/') && !n.startsWith('//')) return n;
+  return ROLE_HOME[role] || '/';
+};
+
+export default function authRoutes(db, config) {
+  const r = express.Router();
+
+  r.get('/', (req, res) => {
+    if (!req.user) return res.redirect(302, '/login');
+    res.redirect(302, ROLE_HOME[req.user.role] || '/login');
+  });
+
+  r.get('/login', (req, res) => {
+    if (req.user) return res.redirect(302, ROLE_HOME[req.user.role]);
+    res.render('login', {
+      title: 'تسجيل الدخول',
+      error: null,
+      email: '',
+      next: String(req.query.next || ''),
+    });
+  });
+
+  r.post('/login', async (req, res) => {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const next = String(req.body.next || '');
+    const key = `${req.ip}|${email}`;
+
+    const blockedFor = loginBlocked(key);
+    if (blockedFor) {
+      return res.status(429).render('login', {
+        title: 'تسجيل الدخول',
+        error: `محاولات كتير فاشلة. جرّب تاني بعد ${blockedFor} دقيقة.`,
+        email, next,
+      });
+    }
+
+    const user = q.get(db, 'SELECT * FROM users WHERE email = ?', email);
+    const ok = user && user.active === 1 && password && (await verifyPassword(password, user.password_hash));
+    if (!ok) {
+      recordLoginFail(key);
+      audit(db, user ? user.id : null, 'login.failed', 'user', user ? user.id : null, { email });
+      return res.status(401).render('login', {
+        title: 'تسجيل الدخول',
+        error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+        email, next,
+      });
+    }
+
+    resetLoginFails(key);
+    const session = createSession(db, user.id, config.sessionTtlHours);
+    res.setHeader('Set-Cookie', sessionCookie(session.token, session.expires, config.cookieSecure));
+    audit(db, user.id, 'login.success', 'user', user.id, { role: user.role });
+    res.redirect(302, safeNext(next, user.role));
+  });
+
+  r.post('/logout', (req, res) => {
+    const raw = (req.headers.cookie || '').split(';').map((p) => p.trim())
+      .find((p) => p.startsWith(COOKIE_NAME + '='));
+    if (raw) destroySession(db, decodeURIComponent(raw.slice(COOKIE_NAME.length + 1)));
+    if (req.user) audit(db, req.user.id, 'logout', 'user', req.user.id, null);
+    res.setHeader('Set-Cookie', clearCookie(config.cookieSecure));
+    res.redirect(302, '/login');
+  });
+
+  return r;
+}

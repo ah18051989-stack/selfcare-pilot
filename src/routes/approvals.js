@@ -1,0 +1,136 @@
+import crypto from 'node:crypto';
+import express from 'express';
+import { q, tx } from '../db/index.js';
+import { requireRole, setFlash } from '../lib/auth.js';
+import { notify, notifyRole, audit } from '../lib/notify.js';
+import { nowIso } from '../lib/dates.js';
+import { computeClaim } from '../lib/money.js';
+import { text, id, oneOf, HttpError } from '../lib/validate.js';
+
+const STATUS_LABEL = {
+  pending: 'قيد المراجعة',
+  approved: 'تمت الموافقة',
+  rejected: 'مرفوض',
+  documents_requested: 'مطلوب مستندات',
+};
+
+const DECISION = {
+  approve: { status: 'approved', label: 'موافقة' },
+  reject: { status: 'rejected', label: 'رفض' },
+  request_documents: { status: 'documents_requested', label: 'طلب مستندات' },
+};
+
+const loadRequest = (db, rid) => q.get(db, `
+  SELECT ar.*, s.name AS service_name, s.code AS service_code, s.contract_price_piasters,
+         s.patient_share_bps, s.patient_share_cap_piasters, s.admin_fee_bps,
+         p.name AS provider_name, p.type AS provider_type,
+         m.full_name AS member_name, m.email AS member_email, m.employee_no,
+         u.full_name AS decided_by_name,
+         c.id AS claim_id, c.claim_no, c.status AS claim_status
+  FROM approval_requests ar
+  JOIN services s ON s.id = ar.service_id
+  JOIN providers p ON p.id = ar.provider_id
+  JOIN users m ON m.id = ar.member_id
+  LEFT JOIN users u ON u.id = ar.decided_by
+  LEFT JOIN claims c ON c.approval_request_id = ar.id
+  WHERE ar.id = ?`, rid);
+
+export default function approvalsRoutes(db) {
+  const r = express.Router();
+  r.use(requireRole('approvals'));
+
+  r.get('/', (req, res) => {
+    const tab = ['pending', 'decided', 'all'].includes(String(req.query.tab)) ? String(req.query.tab) : 'pending';
+    const where = tab === 'pending' ? `ar.status IN ('pending','documents_requested')`
+      : tab === 'decided' ? `ar.status IN ('approved','rejected')` : '1 = 1';
+    const rows = q.all(db, `
+      SELECT ar.*, s.name AS service_name, p.name AS provider_name, m.full_name AS member_name
+      FROM approval_requests ar
+      JOIN services s ON s.id = ar.service_id
+      JOIN providers p ON p.id = ar.provider_id
+      JOIN users m ON m.id = ar.member_id
+      WHERE ${where}
+      ORDER BY CASE WHEN ar.status IN ('pending','documents_requested') THEN 0 ELSE 1 END,
+               ar.created_at DESC, ar.id DESC
+      LIMIT 200`);
+    const counts = q.get(db, `SELECT
+        SUM(CASE WHEN status IN ('pending','documents_requested') THEN 1 ELSE 0 END) AS open_count,
+        SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
+        SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
+      FROM approval_requests`);
+    res.render('approvals/list', { title: 'طلبات الموافقة', rows, tab, counts: counts || {}, STATUS_LABEL });
+  });
+
+  r.get('/:id', (req, res) => {
+    const row = loadRequest(db, id(req.params.id, { field: 'الطلب' }));
+    if (!row) throw new HttpError(404, 'الطلب غير موجود.');
+    const estimate = computeClaim({
+      invoicePiasters: row.estimated_amount_piasters,
+      contractPricePiasters: row.contract_price_piasters,
+      patientShareBps: row.patient_share_bps,
+      patientShareCapPiasters: row.patient_share_cap_piasters,
+      adminFeeBps: row.admin_fee_bps,
+    });
+    res.render('approvals/detail', { title: row.request_no, request: row, estimate, STATUS_LABEL });
+  });
+
+  r.post('/:id/decide', (req, res) => {
+    const rid = id(req.params.id, { field: 'الطلب' });
+    const action = oneOf(req.body.action, Object.keys(DECISION), { field: 'القرار' });
+    const decision = DECISION[action];
+    const reason = String(req.body.reason || '').trim();
+    if ((action === 'reject' || action === 'request_documents') && reason.length < 3) {
+      throw new HttpError(400, action === 'reject' ? 'لازم تكتب سبب الرفض.' : 'اكتب المستندات المطلوبة.');
+    }
+    if (reason.length > 1000) throw new HttpError(400, 'السبب أطول من اللازم.');
+
+    const row = loadRequest(db, rid);
+    if (!row) throw new HttpError(404, 'الطلب غير موجود.');
+    if (!['pending', 'documents_requested'].includes(row.status)) {
+      throw new HttpError(409, `الطلب ${row.request_no} اتقرر خلاص (${STATUS_LABEL[row.status]}).`);
+    }
+
+    const result = tx(db, () => {
+      const upd = q.run(db, `UPDATE approval_requests
+          SET status = ?, decided_by = ?, decided_at = ?, decision_reason = ?, updated_at = ?
+          WHERE id = ? AND status IN ('pending','documents_requested')`,
+      decision.status, req.user.id, nowIso(), reason || null, nowIso(), rid);
+      if (upd.changes === 0) throw new HttpError(409, 'الطلب اتعدّل من حد تاني. رجّع الصفحة وحدّث.');
+
+      let claimNo = null;
+      if (action === 'approve') {
+        const placeholder = 'TMP-' + crypto.randomUUID();
+        const ins = q.run(db, `INSERT INTO claims
+            (claim_no, approval_request_id, member_id, provider_id, service_id, status, created_at, updated_at)
+            VALUES (?,?,?,?,?,'received',?,?)`,
+        placeholder, rid, row.member_id, row.provider_id, row.service_id, nowIso(), nowIso());
+        claimNo = `CLM-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
+        q.run(db, 'UPDATE claims SET claim_no = ? WHERE id = ?', claimNo, ins.lastId);
+        audit(db, req.user.id, 'claim.created', 'claim', ins.lastId, { claim_no: claimNo, request_no: row.request_no });
+        notifyRole(db, 'claims', {
+          title: 'مطالبة جديدة من موافقة',
+          body: `المطالبة ${claimNo} وصلت من الطلب ${row.request_no} — ${row.service_name} / ${row.provider_name}.`,
+          link: `/claims/${ins.lastId}`,
+        });
+      }
+
+      audit(db, req.user.id, `request.${decision.status}`, 'approval_request', rid, { action, reason });
+      notify(db, row.member_id, {
+        title: action === 'approve' ? `تمت الموافقة على طلبك ${row.request_no}`
+          : action === 'reject' ? `تم رفض طلبك ${row.request_no}` : `مطلوب مستندات للطلب ${row.request_no}`,
+        body: action === 'approve'
+          ? `الخدمة: ${row.service_name} — مقدم الخدمة: ${row.provider_name}.${reason ? ' ملاحظات: ' + reason : ''}`
+          : reason,
+        link: `/member/requests/${rid}`,
+      });
+      return { claimNo };
+    });
+
+    setFlash(db, req, action === 'approve'
+      ? `تمت الموافقة على ${row.request_no}${result.claimNo ? ` وتم إنشاء المطالبة ${result.claimNo}` : ''}.`
+      : `تم تحديث الطلب ${row.request_no} (${decision.label}).`);
+    res.redirect(303, `/approvals/${rid}`);
+  });
+
+  return r;
+}

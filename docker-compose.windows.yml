@@ -1,0 +1,23 @@
+# ويندوز (Docker Desktop): نفس الخدمة بس البيانات في volume مُدار اسمه selfcare_data
+# السبب: الـbind mount من درايف ويندوز بيسبب مشاكل صلاحيات/قفل مع SQLite، والـvolume أضمن.
+# التشغيل:  docker compose -f docker-compose.windows.yml up -d --build
+services:
+  app:
+    build: .
+    image: selfcare-pilot:0.1.1
+    container_name: selfcare-pilot
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - selfcare_data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  selfcare_data:

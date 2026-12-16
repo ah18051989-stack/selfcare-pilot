@@ -1,0 +1,83 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الطلب <span class="num"><%= request.request_no %></span></h1>
+    <p class="muted">مقدّم من <%= request.member_name %><% if (request.employee_no) { %> — الرقم الوظيفي <span class="num"><%= request.employee_no %></span><% } %> في <%= formatDateTime(request.created_at) %></p>
+  </div>
+  <span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>بيانات الطلب</h2>
+    <dl class="kv">
+      <dt>الخدمة</dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
+      <dt>مقدم الخدمة</dt><dd><%= request.provider_name %></dd>
+      <dt>المبلغ التقديري</dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
+      <dt>سعر التعاقد</dt><dd class="num"><%= formatEGP(request.contract_price_piasters) %></dd>
+      <dt>نسبة تحمل الخدمة</dt><dd><%= formatPct(request.patient_share_bps) %></dd>
+      <dt>سقف التحمل للوثيقة</dt><dd><%= request.patient_share_cap_piasters === null ? 'مفيش سقف' : formatEGP(request.patient_share_cap_piasters) %></dd>
+    </dl>
+    <h3 style="margin-top:1rem">التوصية الطبية</h3>
+    <p><%= request.medical_recommendation %></p>
+  </div>
+
+  <div class="card">
+    <h2>حساب التحمل التقديري</h2>
+    <table class="breakdown">
+      <tbody>
+        <tr><td>المبلغ التقديري</td><td class="num"><%= formatEGP(request.estimated_amount_piasters) %></td></tr>
+        <tr><td>المبلغ المحتسب على سعر التعاقد</td><td class="num"><%= formatEGP(estimate.billable) %></td></tr>
+        <tr><td>خصم التعاقد (زيادة عن السعر)</td><td class="num"><%= formatEGP(estimate.discount) %></td></tr>
+        <tr><td>مصاريف إدارية (<%= formatPct(request.admin_fee_bps) %>)</td><td class="num"><%= formatEGP(estimate.adminFee) %></td></tr>
+        <tr>
+          <td>تحمّل المريض (<%= formatPct(request.patient_share_bps) %><% if (request.patient_share_cap_piasters !== null) { %> — بحد أقصى <%= formatEGP(request.patient_share_cap_piasters) %><% } %>)</td>
+          <td class="num"><%= formatEGP(estimate.patientShare) %><%= estimate.capped ? ' (بالسقف)' : '' %></td>
+        </tr>
+        <tr class="total"><td>صافي الوثيقة التقديري</td><td class="num"><%= formatEGP(estimate.netPayable) %></td></tr>
+      </tbody>
+    </table>
+    <p class="hint">الحساب النهائي بيتم في قسم الكليمز بعد وصول الفاتورة الفعلية.</p>
+  </div>
+</div>
+
+<% if (request.status === 'pending' || request.status === 'documents_requested') { %>
+<div class="card">
+  <h2>القرار</h2>
+  <form method="post" action="/approvals/<%= request.id %>/decide" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-grid">
+      <label>
+        <span>القرار</span>
+        <select name="action" required>
+          <option value="approve">موافقة</option>
+          <option value="request_documents">طلب مستندات</option>
+          <option value="reject">رفض</option>
+        </select>
+      </label>
+    </div>
+    <label>
+      <span>السبب / الملاحظات</span>
+      <textarea name="reason" maxlength="1000" placeholder="مطلوب في حالة الرفض أو طلب المستندات، واختياري مع الموافقة."></textarea>
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">تنفيذ القرار</button>
+      <a class="btn btn-outline" href="/approvals">رجوع للقائمة</a>
+    </div>
+    <p class="hint">الموافقة بتنشئ مطالبة تلقائيًا في قسم الكليمز، والمشترك بيوصله إشعار بالقرار.</p>
+  </form>
+</div>
+<% } else { %>
+<div class="card">
+  <h2>القرار المسجّل</h2>
+  <dl class="kv">
+    <dt>القرار</dt><dd><span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span></dd>
+    <dt>بواسطة</dt><dd><%= request.decided_by_name || '—' %></dd>
+    <dt>التاريخ</dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
+    <% if (request.decision_reason) { %><dt>الملاحظات</dt><dd><%= request.decision_reason %></dd><% } %>
+    <% if (request.claim_no) { %><dt>المطالبة</dt><dd class="num"><%= request.claim_no %> — <%= request.claim_status %></dd><% } %>
+  </dl>
+  <div class="form-actions"><a class="btn btn-outline" href="/approvals">رجوع للقائمة</a></div>
+</div>
+<% } %>
+<%- include('../partials/footer') %>
