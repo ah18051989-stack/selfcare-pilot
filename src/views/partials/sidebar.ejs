@@ -1,0 +1,38 @@
+<%
+  const ICONS = {
+    home: ['M3 11.5 12 4l9 7.5', 'M5.5 10v9.5h13V10'],
+    plus: ['M12 5v14', 'M5 12h14'],
+    wallet: ['M3.5 8h17v11h-17z', 'M3.5 8 6 4.5h12L20.5 8', 'M16 13.5h1.6'],
+    clipboard: ['M9.5 3.5h5V6h-5z', 'M7.5 4.5h-2v16h13v-16h-2', 'M9.5 11h5', 'M9.5 14.5h3.5'],
+    bell: ['M18 8.5a6 6 0 1 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 14.5 18 8.5', 'M13.7 19a2 2 0 0 1-3.4 0'],
+    users: ['M15.5 20v-1.5a4 4 0 0 0-4-4h-4a4 4 0 0 0-4 4V20', 'M9.5 4.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7', 'M20.5 20v-1.5a4 4 0 0 0-3-3.9', 'M15.5 4.8a3.5 3.5 0 0 1 0 6.9'],
+    building: ['M3.5 20.5h17', 'M5.5 20.5V7.5L12 4l6.5 3.5v13', 'M9.5 10.5h1', 'M13.5 10.5h1', 'M9.5 14h1', 'M13.5 14h1'],
+    tag: ['M20.5 13.5 12.5 21.5 3 12V3h9l8.5 8.5a1.5 1.5 0 0 1 0 2z', 'M7.5 7.5h.01'],
+    list: ['M4 6h16', 'M4 12h16', 'M4 18h10'],
+    doc: ['M14 3.5H6.5v17h11V7z', 'M14 3.5V7h3.5', 'M9 12h6', 'M9 15.5h4'],
+  };
+%>
+<aside class="sidebar" id="sidebar">
+  <nav class="side-nav">
+    <% nav.forEach((group) => { %>
+      <div class="side-group">
+        <div class="side-title"><%= group.title %></div>
+        <% group.items.forEach((item) => { %>
+          <a class="side-link <%= item.active ? 'active' : '' %>" href="<%= item.href %>">
+            <span class="side-ico">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <% (ICONS[item.icon] || ICONS.list).forEach((d) => { %><path d="<%= d %>"/><% }) %>
+              </svg>
+            </span>
+            <span class="side-label"><%= item.label %></span>
+            <% if (item.badge) { %><span class="side-badge"><%= item.badge %></span><% } %>
+          </a>
+        <% }) %>
+      </div>
+    <% }) %>
+  </nav>
+  <div class="side-foot">
+    <span class="side-note">نسخة تجريبية — بيانات وهمية</span>
+    <span class="side-version">v<%= appVersion %></span>
+  </div>
+</aside>

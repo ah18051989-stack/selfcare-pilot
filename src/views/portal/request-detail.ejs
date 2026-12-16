@@ -1,0 +1,41 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الطلب <span class="num"><%= request.request_no %></span></h1>
+    <p class="muted">للمشترك <%= request.member_name %><% if (request.employee_no) { %> — رقم وظيفي <span class="num"><%= request.employee_no %></span><% } %> — <%= formatDateTime(request.created_at) %></p>
+  </div>
+  <span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>بيانات الطلب</h2>
+    <dl class="kv">
+      <dt>الخدمة</dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
+      <dt>مقدم الخدمة</dt><dd><%= request.provider_name %></dd>
+      <dt>المبلغ التقديري</dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
+      <dt>سعر قائمتك</dt><dd class="num"><%= formatEGP(request.contract_price_piasters) %></dd>
+      <dt>المطالبة</dt><dd class="num"><%= request.claim_no || 'لسه ما اتولدتش' %></dd>
+    </dl>
+    <h3 style="margin-top:1rem">التوصية الطبية</h3>
+    <p><%= request.medical_recommendation %></p>
+  </div>
+
+  <div class="card">
+    <h2>حالة القرار</h2>
+    <% if (request.decided_at) { %>
+      <dl class="kv">
+        <dt>القرار</dt><dd><span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span></dd>
+        <dt>التاريخ</dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
+        <% if (request.decision_reason) { %><dt>ملاحظات</dt><dd><%= request.decision_reason %></dd><% } %>
+      </dl>
+    <% } else { %>
+      <p class="muted">الطلب لسه بانتظار قرار قسم الموافقات. مش مطلوب منك إجراء دلوقتي.</p>
+    <% } %>
+    <div class="form-actions">
+      <a class="btn btn-outline" href="/portal/requests">رجوع للطلبات</a>
+      <% if (request.claim_no) { %><a class="btn btn-primary" href="/portal/claims">مطالباتي</a><% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

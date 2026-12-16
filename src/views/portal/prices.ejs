@@ -1,0 +1,52 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>قائمة أسعار <%= provider.name %></h1>
+    <p class="muted">الأسعار دي هي اللي بتظهر في حساب الموافقات وفي حساب المشترك وقت الطلب. تعديلها من مسؤول النظام.</p>
+  </div>
+  <a class="btn btn-outline" href="/portal">رجوع للبوابة</a>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الخدمة</th><th>التصنيف</th><th>السعر عندك</th><th>سعر التعاقد العام</th><th>الفرق</th><th>المصدر</th></tr></thead>
+      <tbody>
+        <% rows.forEach((row) => { %>
+        <tr>
+          <td><%= row.service.name %><br><small class="muted num"><%= row.service.code %></small></td>
+          <td><%= row.service.category %></td>
+          <td class="num"><strong><%= formatEGP(row.price) %></strong></td>
+          <td class="num"><%= formatEGP(row.service.contract_price_piasters) %></td>
+          <td class="num">
+            <% if (row.diff === 0) { %>—<% } else { %>
+              <span class="<%= row.diff > 0 ? 'delta-up' : 'delta-down' %>"><%= row.diff > 0 ? '+' : '−' %><%= formatEGP(Math.abs(row.diff)) %></span>
+            <% } %>
+          </td>
+          <td><span class="badge <%= row.source === 'provider' ? 'ok' : row.source === 'parent' ? 'info' : 'warn' %>"><%= PRICE_SOURCE_LABEL[row.source] %></span></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<% if (parent && inherited.length) { %>
+<div class="card">
+  <div class="section-title">
+    <h2>أسعار <%= parent.name %></h2>
+    <span class="muted small">بتنطبق عليك في الخدمات اللي ملهاش سعر خاص عندك</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الخدمة</th><th>سعر <%= parent.name %></th></tr></thead>
+      <tbody>
+        <% inherited.forEach((row) => { %>
+        <tr><td><%= row.service.name %></td><td class="num"><%= formatEGP(row.price) %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+<%- include('../partials/footer') %>

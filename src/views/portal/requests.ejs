@@ -1,0 +1,47 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>طلبات الموافقة</h1>
+    <p class="muted">الطلبات اللي المشتركين قدّموها على <%= provider.name %>. القرار في قسم الموافقات، وإنت بتشوف الحالة أول بأول.</p>
+  </div>
+</div>
+
+<div class="grid cols-3">
+  <div class="stat"><div class="label">مفتوحة</div><div class="value"><%= counts.open_count || 0 %></div></div>
+  <div class="stat"><div class="label">معتمدة</div><div class="value"><%= counts.approved || 0 %></div></div>
+  <div class="stat"><div class="label">مرفوضة</div><div class="value"><%= counts.rejected || 0 %></div></div>
+</div>
+
+<div class="tabs">
+  <a href="/portal/requests?tab=open" class="<%= tab === 'open' ? 'active' : '' %>">مفتوحة</a>
+  <a href="/portal/requests?tab=decided" class="<%= tab === 'decided' ? 'active' : '' %>">تم البت فيها</a>
+  <a href="/portal/requests?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">الكل</a>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty">مفيش طلبات في القسم ده.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الطلب</th><th>المشترك</th><th>الخدمة</th><th>الجهة/الطبيب</th><th>المبلغ التقديري</th><th>المطالبة</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead>
+      <tbody>
+        <% rows.forEach((r) => { %>
+        <tr>
+          <td class="num"><%= r.request_no %></td>
+          <td><%= r.member_name %><% if (r.employee_no) { %><br><small class="muted num"><%= r.employee_no %></small><% } %></td>
+          <td><%= r.service_name %></td>
+          <td><%= r.provider_name %></td>
+          <td class="num"><%= formatEGP(r.estimated_amount_piasters) %></td>
+          <td class="num"><%= r.claim_no || '—' %></td>
+          <td><span class="badge <%= tone(r.status) %>"><%= STATUS_LABEL[r.status] %></span></td>
+          <td class="num"><%= formatDate(r.created_at) %></td>
+          <td><a class="btn btn-outline btn-sm" href="/portal/requests/<%= r.id %>">تفاصيل</a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

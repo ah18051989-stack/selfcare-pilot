@@ -1,19 +1,25 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { attachUser, csrfProtection, takeFlash, setSessionSecret, ROLE_LABEL, ROLE_HOME } from './lib/auth.js';
 import { unreadCount } from './lib/notify.js';
+import { buildNav } from './lib/nav.js';
 import { formatEGP, formatPct } from './lib/money.js';
 import { formatDate, formatDateTime } from './lib/dates.js';
+import { PROVIDER_TYPES } from './lib/pricing.js';
 import { HttpError } from './lib/validate.js';
 import authRoutes from './routes/auth.js';
 import memberRoutes from './routes/member.js';
 import approvalsRoutes from './routes/approvals.js';
 import claimsRoutes from './routes/claims.js';
 import adminRoutes from './routes/admin.js';
+import portalRoutes from './routes/portal.js';
 import notificationRoutes from './routes/notifications.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+const pkg = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
 
 const TONE = {
   pending: 'warn', documents_requested: 'warn', approved: 'ok', rejected: 'bad',
@@ -31,18 +37,27 @@ export function createApp({ db, config }) {
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
   app.use('/static', express.static(path.join(here, '..', 'public'), { maxAge: '1h' }));
 
-  app.get('/healthz', (req, res) => res.json({ ok: true, app: 'selfcare-pilot', time: new Date().toISOString() }));
+  app.get('/healthz', (req, res) => res.json({
+    ok: true,
+    app: 'selfcare-pilot',
+    version: pkg.version,
+    modules: ['auth', 'member', 'approvals', 'claims', 'network', 'pricing', 'portal', 'admin'],
+    time: new Date().toISOString(),
+  }));
 
   app.use(attachUser(db, config));
   app.use((req, res, next) => {
     takeFlash(db, req, res);
     res.locals.ROLE_LABEL = ROLE_LABEL;
     res.locals.ROLE_HOME = ROLE_HOME;
+    res.locals.PROVIDER_TYPES = PROVIDER_TYPES;
     res.locals.formatEGP = formatEGP;
     res.locals.formatPct = formatPct;
     res.locals.formatDate = formatDate;
     res.locals.formatDateTime = formatDateTime;
     res.locals.unread = req.user ? unreadCount(db, req.user.id) : 0;
+    res.locals.nav = req.user ? buildNav(db, req.user, req.path) : [];
+    res.locals.appVersion = pkg.version;
     res.locals.title = 'منصة الرعاية الذاتية';
     res.locals.showDemoHint = config.nodeEnv !== 'production';
     res.locals.tone = (status) => TONE[status] || 'info';
@@ -54,6 +69,7 @@ export function createApp({ db, config }) {
   app.use('/member', memberRoutes(db, config));
   app.use('/approvals', approvalsRoutes(db, config));
   app.use('/claims', claimsRoutes(db, config));
+  app.use('/portal', portalRoutes(db, config));
   app.use('/admin', adminRoutes(db, config));
   app.use('/notifications', notificationRoutes(db, config));
 

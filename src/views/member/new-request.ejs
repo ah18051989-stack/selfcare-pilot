@@ -19,6 +19,7 @@
           <% services.forEach((s) => { %>
             <option value="<%= s.id %>"
               data-price="<%= formatEGP(s.contract_price_piasters) %>"
+              data-price-raw="<%= s.contract_price_piasters %>"
               data-share="<%= formatPct(s.patient_share_bps) %>"
               data-cap="<%= s.patient_share_cap_piasters === null ? '-' : formatEGP(s.patient_share_cap_piasters) %>"
               <%= String(form.service_id || '') === String(s.id) ? 'selected' : '' %>>
@@ -30,20 +31,21 @@
       </label>
       <label>
         <span>مقدم الخدمة</span>
-        <select name="provider_id" required>
+        <select name="provider_id" id="provider_id" required>
           <option value="">— اختار —</option>
           <% providers.forEach((p) => { %>
             <option value="<%= p.id %>" <%= String(form.provider_id || '') === String(p.id) ? 'selected' : '' %>>
-              <%= p.name %> — <%= p.city || '' %>
+              <%= label(p) %><%= p.city ? ' — ' + p.city : '' %>
             </option>
           <% }) %>
         </select>
+        <small class="hint" id="provider-hint"></small>
       </label>
       <label>
         <span>المبلغ التقديري (ج.م)</span>
         <input type="text" name="estimated_amount" dir="ltr" inputmode="decimal" placeholder="1200.00"
                value="<%= form.estimated_amount || '' %>" required>
-        <small class="hint">لو المبلغ أكبر من سعر التعاقد، بيتحسب على سعر التعاقد.</small>
+        <small class="hint">لو المبلغ أكبر من سعر قائمة مقدم الخدمة، بيتحسب على سعر القائمة.</small>
       </label>
     </div>
     <label>
@@ -58,4 +60,6 @@
     </div>
   </form>
 </div>
+
+<script id="price-matrix" type="application/json"><%- JSON.stringify(matrix) %></script>
 <%- include('../partials/footer') %>

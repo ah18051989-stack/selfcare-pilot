@@ -1,8 +1,8 @@
 {
   "name": "selfcare-pilot",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
-  "description": "نسخة تجريبية (pilot) لمنصة الرعاية الذاتية - موافقات وكليمز",
+  "description": "نسخة تجريبية (pilot) لمنصة الرعاية الذاتية - شبكة طبية، موافقات، كليمز، بوابة مقدم خدمة",
   "type": "module",
   "engines": {
     "node": ">=22.5.0"

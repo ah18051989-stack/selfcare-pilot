@@ -1,0 +1,179 @@
+<%- include('../partials/header') %>
+<%
+  const facilities = providers.filter((p) => p.type !== 'doctor');
+  const doctorsOf = (id) => providers.filter((p) => Number(p.parent_id) === Number(id));
+  const orphans = providers.filter((p) => p.type === 'doctor' && !p.parent_id);
+%>
+<div class="page-head">
+  <div>
+    <h1>الشبكة الطبية</h1>
+    <p class="muted">المستشفيات والعيادات والمعامل ومراكز الأشعة، والأطباء التابعين لكل مستشفى أو عيادة، مع حسابات الدخول بتاعتهم.</p>
+  </div>
+  <a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">مقدمو خدمة</div><div class="value"><%= facilities.length %></div></div>
+  <div class="stat"><div class="label">أطباء</div><div class="value"><%= providers.filter((p) => p.type === 'doctor').length %></div></div>
+  <div class="stat"><div class="label">حسابات دخول</div><div class="value"><%= accounts.length %></div></div>
+  <div class="stat"><div class="label">بنود أسعار</div><div class="value"><%= providers.reduce((sum, p) => sum + Number(p.prices || 0), 0) %></div></div>
+</div>
+
+<div class="card">
+  <div class="section-title">
+    <h2>الشبكة المسجّلة</h2>
+    <span class="muted small">الطبيب بيورث أسعار المستشفى التابع لها لو ملهوش سعر خاص</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>مقدم الخدمة</th><th>النوع</th><th>المدينة</th><th>حسابات</th><th>أسعار</th><th>طلبات</th><th>مطالبات</th><th>الحالة</th><th></th></tr></thead>
+      <tbody>
+        <% facilities.forEach((p) => { %>
+          <tr class="row-parent">
+            <td><strong><%= p.name %></strong><% if (p.phone) { %><br><small class="muted num"><%= p.phone %></small><% } %></td>
+            <td><%= PROVIDER_TYPES[p.type] || p.type %></td>
+            <td><%= p.city || '—' %></td>
+            <td class="num"><%= p.accounts %></td>
+            <td class="num"><%= p.prices %></td>
+            <td class="num"><%= p.requests %></td>
+            <td class="num"><%= p.claims %></td>
+            <td><span class="badge <%= p.active ? 'ok' : 'bad' %>"><%= p.active ? 'متاح' : 'موقوف' %></span></td>
+            <td class="cell-actions">
+              <a class="btn btn-outline btn-sm" href="/admin/prices?provider=<%= p.id %>">قائمة الأسعار</a>
+              <form method="post" action="/admin/providers/<%= p.id %>/toggle" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button class="btn btn-ghost btn-sm btn-plain" type="submit"><%= p.active ? 'إيقاف' : 'تشغيل' %></button>
+              </form>
+            </td>
+          </tr>
+          <% doctorsOf(p.id).forEach((d) => { %>
+            <tr class="row-child">
+              <td><span class="tree-mark">↳</span> <%= d.name %><% if (d.specialty) { %><br><small class="muted"><%= d.specialty %></small><% } %></td>
+              <td>طبيب</td>
+              <td><%= d.city || '—' %></td>
+              <td class="num"><%= d.accounts %></td>
+              <td class="num"><%= d.prices %></td>
+              <td class="num"><%= d.requests %></td>
+              <td class="num"><%= d.claims %></td>
+              <td><span class="badge <%= d.active ? 'ok' : 'bad' %>"><%= d.active ? 'متاح' : 'موقوف' %></span></td>
+              <td class="cell-actions">
+                <a class="btn btn-outline btn-sm" href="/admin/prices?provider=<%= d.id %>">قائمة الأسعار</a>
+                <form method="post" action="/admin/providers/<%= d.id %>/toggle" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button class="btn btn-ghost btn-sm btn-plain" type="submit"><%= d.active ? 'إيقاف' : 'تشغيل' %></button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        <% }) %>
+        <% orphans.forEach((d) => { %>
+          <tr class="row-child">
+            <td><span class="tree-mark">↳</span> <%= d.name %><br><small class="muted"><%= d.specialty || '' %> — بدون مستشفى</small></td>
+            <td>طبيب</td>
+            <td><%= d.city || '—' %></td>
+            <td class="num"><%= d.accounts %></td>
+            <td class="num"><%= d.prices %></td>
+            <td class="num"><%= d.requests %></td>
+            <td class="num"><%= d.claims %></td>
+            <td><span class="badge <%= d.active ? 'ok' : 'bad' %>"><%= d.active ? 'متاح' : 'موقوف' %></span></td>
+            <td class="cell-actions"><a class="btn btn-outline btn-sm" href="/admin/prices?provider=<%= d.id %>">قائمة الأسعار</a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>إضافة مقدم خدمة</h2>
+    <form method="post" action="/admin/providers" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="form-grid">
+        <label><span>الاسم</span><input name="name" maxlength="120" required></label>
+        <label><span>النوع</span>
+          <select name="type" id="provider-type" required>
+            <% Object.entries(PROVIDER_TYPES).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %>
+          </select>
+        </label>
+        <label id="provider-parent-wrap"><span>تابع لمستشفى/عيادة (للأطباء)</span>
+          <select name="parent_id">
+            <option value="">— اختار —</option>
+            <% parents.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %></option><% }) %>
+          </select>
+        </label>
+        <label id="provider-specialty-wrap"><span>التخصص (للأطباء)</span><input name="specialty" maxlength="80" placeholder="مثال: استشاري جراحة العظام"></label>
+        <label><span>المدينة</span><input name="city" maxlength="60"></label>
+        <label><span>تليفون (اختياري)</span><input name="phone" dir="ltr" maxlength="30"></label>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">إضافة للشبكة</button></div>
+      <p class="hint">بعد الإضافة هتتحول على قائمة أسعاره عشان تحدّد أسعاره.</p>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>إنشاء حساب دخول لمقدم خدمة</h2>
+    <form method="post" action="/admin/providers/0/account" class="stack" id="account-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="form-grid">
+        <label><span>مقدم الخدمة</span>
+          <select id="account-provider" required>
+            <% providers.forEach((p) => { %>
+              <option value="<%= p.id %>"><%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %></option>
+            <% }) %>
+          </select>
+        </label>
+        <label><span>اسم الحساب</span><input name="full_name" maxlength="120" required placeholder="مثال: إدارة مستشفى النيل"></label>
+        <label><span>البريد الإلكتروني</span><input name="email" type="email" dir="ltr" required></label>
+        <label><span>كلمة المرور (8 أحرف على الأقل)</span><input name="password" type="password" minlength="8" required></label>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">إنشاء الحساب</button></div>
+      <p class="hint">الحساب بيشوف طلبات ومطالبات مقدم الخدمة بس. المستشفى بتشوف كمان الأطباء التابعين لها.</p>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>حسابات مقدمي الخدمة</h2>
+  <% if (!accounts.length) { %>
+    <div class="empty">مفيش حسابات لسه. أنشئ حساب من الفورم فوق.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الاسم</th><th>البريد</th><th>مقدم الخدمة</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <% accounts.forEach((a) => { %>
+        <tr>
+          <td><%= a.full_name %></td>
+          <td class="num"><%= a.email %></td>
+          <td><%= a.provider_name %></td>
+          <td><span class="badge <%= a.active ? 'ok' : 'bad' %>"><%= a.active ? 'نشط' : 'موقوف' %></span></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<script>
+  (function () {
+    var type = document.getElementById('provider-type');
+    var parentWrap = document.getElementById('provider-parent-wrap');
+    var specWrap = document.getElementById('provider-specialty-wrap');
+    function toggle() {
+      var isDoctor = type && type.value === 'doctor';
+      if (parentWrap) parentWrap.style.display = isDoctor ? '' : 'none';
+      if (specWrap) specWrap.style.display = isDoctor ? '' : 'none';
+    }
+    if (type) { type.addEventListener('change', toggle); toggle(); }
+    var form = document.getElementById('account-form');
+    var sel = document.getElementById('account-provider');
+    if (form && sel) {
+      var sync = function () { form.action = '/admin/providers/' + sel.value + '/account'; };
+      sel.addEventListener('change', sync);
+      sync();
+    }
+  })();
+</script>
+<%- include('../partials/footer') %>

@@ -2,9 +2,10 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireRole, setFlash } from '../lib/auth.js';
-import { notify, notifyRole, audit } from '../lib/notify.js';
+import { notify, notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { computeClaim } from '../lib/money.js';
+import { effectivePrice, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { text, id, oneOf, HttpError } from '../lib/validate.js';
 
 const STATUS_LABEL = {
@@ -21,7 +22,8 @@ const DECISION = {
 };
 
 const loadRequest = (db, rid) => q.get(db, `
-  SELECT ar.*, s.name AS service_name, s.code AS service_code, s.contract_price_piasters,
+  SELECT ar.*, s.name AS service_name, s.code AS service_code,
+         COALESCE(ar.unit_price_piasters, s.contract_price_piasters) AS contract_price_piasters,
          s.patient_share_bps, s.patient_share_cap_piasters, s.admin_fee_bps,
          p.name AS provider_name, p.type AS provider_type,
          m.full_name AS member_name, m.email AS member_email, m.employee_no,
@@ -44,7 +46,9 @@ export default function approvalsRoutes(db) {
     const where = tab === 'pending' ? `ar.status IN ('pending','documents_requested')`
       : tab === 'decided' ? `ar.status IN ('approved','rejected')` : '1 = 1';
     const rows = q.all(db, `
-      SELECT ar.*, s.name AS service_name, p.name AS provider_name, m.full_name AS member_name
+      SELECT ar.*, s.name AS service_name, p.name AS provider_name, p.type AS provider_type,
+             m.full_name AS member_name,
+             COALESCE(ar.unit_price_piasters, s.contract_price_piasters) AS unit_price
       FROM approval_requests ar
       JOIN services s ON s.id = ar.service_id
       JOIN providers p ON p.id = ar.provider_id
@@ -71,7 +75,14 @@ export default function approvalsRoutes(db) {
       patientShareCapPiasters: row.patient_share_cap_piasters,
       adminFeeBps: row.admin_fee_bps,
     });
-    res.render('approvals/detail', { title: row.request_no, request: row, estimate, STATUS_LABEL });
+    // منين جه السعر: قائمة أسعار المقدم نفسه، ولا المستشفى التابع لها، ولا سعر التعاقد العام
+    const priceSource = row.unit_price_piasters
+      ? effectivePrice(db, row.provider_id, row.service_id, row.contract_price_piasters).source
+      : 'contract';
+    res.render('approvals/detail', {
+      title: row.request_no, request: row, estimate, STATUS_LABEL,
+      priceSource, PRICE_SOURCE_LABEL,
+    });
   });
 
   r.post('/:id/decide', (req, res) => {
@@ -101,9 +112,9 @@ export default function approvalsRoutes(db) {
       if (action === 'approve') {
         const placeholder = 'TMP-' + crypto.randomUUID();
         const ins = q.run(db, `INSERT INTO claims
-            (claim_no, approval_request_id, member_id, provider_id, service_id, status, created_at, updated_at)
-            VALUES (?,?,?,?,?,'received',?,?)`,
-        placeholder, rid, row.member_id, row.provider_id, row.service_id, nowIso(), nowIso());
+            (claim_no, approval_request_id, member_id, provider_id, service_id, unit_price_piasters, status, created_at, updated_at)
+            VALUES (?,?,?,?,?,?,'received',?,?)`,
+        placeholder, rid, row.member_id, row.provider_id, row.service_id, row.contract_price_piasters, nowIso(), nowIso());
         claimNo = `CLM-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
         q.run(db, 'UPDATE claims SET claim_no = ? WHERE id = ?', claimNo, ins.lastId);
         audit(db, req.user.id, 'claim.created', 'claim', ins.lastId, { claim_no: claimNo, request_no: row.request_no });
@@ -111,6 +122,17 @@ export default function approvalsRoutes(db) {
           title: 'مطالبة جديدة من موافقة',
           body: `المطالبة ${claimNo} وصلت من الطلب ${row.request_no} — ${row.service_name} / ${row.provider_name}.`,
           link: `/claims/${ins.lastId}`,
+        });
+        notifyProvider(db, row.provider_id, {
+          title: `تمت الموافقة على طلب ${row.request_no}`,
+          body: `${row.service_name} — تمت الموافقة، واتولّدت المطالبة ${claimNo}.`,
+          link: '/portal/claims',
+        });
+      } else {
+        notifyProvider(db, row.provider_id, {
+          title: `تحديث على طلب ${row.request_no}`,
+          body: action === 'reject' ? `الطلب اترفض: ${reason}` : `مطلوب مستندات إضافية: ${reason}`,
+          link: `/portal/requests/${rid}`,
         });
       }
 

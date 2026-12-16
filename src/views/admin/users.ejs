@@ -1,0 +1,101 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>المستخدمون والصلاحيات</h1>
+    <p class="muted">كل حساب بيشوف وحداته بس حسب دوره. حسابات مقدمي الخدمة مرتبطة بمقدم خدمة في الشبكة.</p>
+  </div>
+  <a class="btn btn-outline" href="/admin/providers">حسابات مقدمي الخدمة</a>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>مرتبط بـ</th><th>رقم وظيفي</th><th>الحالة</th><th></th></tr></thead>
+      <tbody>
+        <% users.forEach((u) => { %>
+        <tr>
+          <td><%= u.full_name %></td>
+          <td class="num"><%= u.email %></td>
+          <td><span class="badge <%= u.role === 'admin' ? 'info' : u.role === 'provider' ? 'warn' : 'ok' %>"><%= ROLE_LABEL[u.role] %></span></td>
+          <td><%= u.provider_name ? u.provider_name + ' (' + (PROVIDER_TYPES[u.provider_type] || u.provider_type) + ')' : '—' %></td>
+          <td class="num"><%= u.employee_no || '—' %></td>
+          <td><span class="badge <%= u.active ? 'ok' : 'bad' %>"><%= u.active ? 'نشط' : 'موقوف' %></span></td>
+          <td>
+            <form method="post" action="/admin/users/<%= u.id %>/toggle" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn btn-ghost btn-sm btn-plain" type="submit"><%= u.active ? 'إيقاف' : 'تشغيل' %></button>
+            </form>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>إضافة مستخدم</h2>
+    <form method="post" action="/admin/users" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="form-grid">
+        <label><span>الاسم الكامل</span><input name="full_name" maxlength="120" required></label>
+        <label><span>البريد الإلكتروني</span><input name="email" type="email" dir="ltr" required></label>
+        <label><span>الدور</span>
+          <select name="role" id="new-user-role" required>
+            <% ROLES.forEach((r) => { %><option value="<%= r %>"><%= ROLE_LABEL[r] %></option><% }) %>
+          </select>
+        </label>
+        <label><span>الرقم الوظيفي (للمشتركين)</span><input name="employee_no" dir="ltr" maxlength="30"></label>
+        <label id="new-user-provider-wrap"><span>مقدم الخدمة (لحساب مقدم خدمة)</span>
+          <select name="provider_id">
+            <option value="">— اختار —</option>
+            <% providers.forEach((p) => { %>
+              <option value="<%= p.id %>"><%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %></option>
+            <% }) %>
+          </select>
+        </label>
+        <label><span>كلمة المرور (8 أحرف على الأقل)</span><input name="password" type="password" minlength="8" required></label>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">إنشاء المستخدم</button></div>
+      <p class="hint">لحساب مقدم خدمة، اختر الدور «مقدم خدمة» وحدّد مقدم الخدمة المرتبط بيه.</p>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>تغيير كلمة مرور</h2>
+    <form method="post" action="/admin/users/0/password" class="stack" id="pw-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="form-grid">
+        <label><span>المستخدم</span>
+          <select id="pw-user" required>
+            <% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.full_name %> — <%= u.email %></option><% }) %>
+          </select>
+        </label>
+        <label><span>كلمة المرور الجديدة</span><input name="password" type="password" minlength="8" required></label>
+      </div>
+      <div class="form-actions"><button class="btn btn-warn" type="submit">تغيير كلمة المرور</button></div>
+      <p class="hint">تغيير كلمة المرور بينهي كل جلسات المستخدم المفتوحة.</p>
+    </form>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var form = document.getElementById('pw-form');
+    var sel = document.getElementById('pw-user');
+    if (form && sel) {
+      var sync = function () { form.action = '/admin/users/' + sel.value + '/password'; };
+      sel.addEventListener('change', sync);
+      sync();
+    }
+    var role = document.getElementById('new-user-role');
+    var wrap = document.getElementById('new-user-provider-wrap');
+    if (role && wrap) {
+      var toggle = function () { wrap.style.display = role.value === 'provider' ? '' : 'none'; };
+      role.addEventListener('change', toggle);
+      toggle();
+    }
+  })();
+</script>
+<%- include('../partials/footer') %>

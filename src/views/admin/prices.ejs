@@ -1,0 +1,98 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>قوائم الأسعار</h1>
+    <p class="muted">سعر كل خدمة عند كل مقدم خدمة. الأسعار دي هي اللي بتظهر لحساب الموافقات وقت دراسة الطلب.</p>
+  </div>
+  <a class="btn btn-outline" href="/admin/providers">الشبكة الطبية</a>
+</div>
+
+<% if (!providers.length) { %>
+  <div class="card empty">مفيش مقدمي خدمة لسه. ابدأ من <a href="/admin/providers">الشبكة الطبية</a>.</div>
+<% } else { %>
+<div class="card tight">
+  <form method="get" action="/admin/prices" class="actions-row">
+    <label style="flex:1;max-width:420px">
+      <span>مقدم الخدمة</span>
+      <select name="provider" onchange="this.form.submit()">
+        <% providers.forEach((p) => { %>
+          <option value="<%= p.id %>" <%= Number(p.id) === Number(provider.id) ? 'selected' : '' %>>
+            <%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %><%= p.active ? '' : ' (موقوف)' %>
+          </option>
+        <% }) %>
+      </select>
+    </label>
+    <noscript><button class="btn btn-primary" type="submit">عرض</button></noscript>
+  </form>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">مقدم الخدمة</div><div class="value sm"><%= provider.name %></div></div>
+  <div class="stat"><div class="label">النوع</div><div class="value sm"><%= PROVIDER_TYPES[provider.type] || provider.type %></div></div>
+  <div class="stat"><div class="label">أسعار خاصة</div><div class="value"><%= rows.filter((r) => r.own).length %></div></div>
+  <div class="stat"><div class="label">خدمات بسعر التعاقد</div><div class="value"><%= rows.filter((r) => r.source === 'contract').length %></div></div>
+</div>
+
+<% if (parent) { %>
+  <div class="card tight">
+    <p class="muted small" style="margin:0">
+      <%= provider.name %> تابع لـ <strong><%= parent.name %></strong> — أي خدمة من غير سعر خاص هنا بياخد سعر المستشفى التابع لها.
+      <a href="/admin/prices?provider=<%= parent.id %>">قائمة أسعار <%= parent.name %></a>
+    </p>
+  </div>
+<% } %>
+
+<div class="card">
+  <div class="section-title">
+    <h2>أسعار <%= provider.name %></h2>
+    <span class="muted small">السعر الفعلي = سعر مقدم الخدمة لو موجود، وإلا سعر التعاقد العام</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الخدمة</th><th>التصنيف</th><th>سعر التعاقد</th><th>سعر مقدم الخدمة</th><th>السعر الفعلي</th><th>المصدر</th><th>تحديث السعر</th><th></th></tr></thead>
+      <tbody>
+        <% rows.forEach((row) => { %>
+        <tr>
+          <td><%= row.service.name %><br><small class="muted num"><%= row.service.code %></small></td>
+          <td><%= row.service.category %></td>
+          <td class="num"><%= formatEGP(row.service.contract_price_piasters) %></td>
+          <td class="num">
+            <% if (row.own) { %><%= formatEGP(row.price) %><% } else { %><span class="muted">—</span><% } %>
+          </td>
+          <td class="num"><strong><%= formatEGP(row.price) %></strong>
+            <% if (row.diff !== 0) { %>
+              <br><small class="<%= row.diff > 0 ? 'delta-up' : 'delta-down' %> num"><%= row.diff > 0 ? '+' : '−' %><%= formatEGP(Math.abs(row.diff)) %></small>
+            <% } %>
+          </td>
+          <td>
+            <span class="badge <%= row.source === 'provider' ? 'ok' : row.source === 'parent' ? 'info' : 'warn' %>">
+              <%= row.source === 'provider' ? 'سعر خاص' : row.source === 'parent' ? 'سعر المستشفى' : 'سعر التعاقد' %>
+            </span>
+          </td>
+          <td>
+            <form method="post" action="/admin/prices" class="inline-price">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input type="hidden" name="provider_id" value="<%= provider.id %>">
+              <input type="hidden" name="service_id" value="<%= row.service.id %>">
+              <input type="text" name="price" dir="ltr" inputmode="decimal" required
+                     value="<%= (row.price / 100).toFixed(2) %>" aria-label="سعر <%= row.service.name %>">
+              <button class="btn btn-primary btn-sm" type="submit">حفظ</button>
+            </form>
+          </td>
+          <td>
+            <% if (row.own) { %>
+            <form method="post" action="/admin/prices/<%= row.item.id %>/delete" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn btn-ghost btn-sm btn-plain" type="submit" title="رجوع لسعر التعاقد">حذف</button>
+            </form>
+            <% } %>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">المبالغ بالجنيه المصري. حفظ سعر بيظهر فورًا في حساب الموافقات وفي بوابة مقدم الخدمة.</p>
+</div>
+<% } %>
+<%- include('../partials/footer') %>

@@ -14,7 +14,12 @@
       <dt>الخدمة</dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
       <dt>مقدم الخدمة</dt><dd><%= request.provider_name %></dd>
       <dt>المبلغ التقديري</dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
-      <dt>سعر التعاقد</dt><dd class="num"><%= formatEGP(request.contract_price_piasters) %></dd>
+      <dt>سعر مقدم الخدمة</dt>
+      <dd class="num"><%= formatEGP(request.contract_price_piasters) %>
+        <span class="badge <%= priceSource === 'provider' ? 'ok' : priceSource === 'parent' ? 'info' : 'warn' %>" style="margin-inline-start:.4rem">
+          <%= PRICE_SOURCE_LABEL[priceSource] %>
+        </span>
+      </dd>
       <dt>نسبة تحمل الخدمة</dt><dd><%= formatPct(request.patient_share_bps) %></dd>
       <dt>سقف التحمل للوثيقة</dt><dd><%= request.patient_share_cap_piasters === null ? 'مفيش سقف' : formatEGP(request.patient_share_cap_piasters) %></dd>
     </dl>
@@ -27,7 +32,7 @@
     <table class="breakdown">
       <tbody>
         <tr><td>المبلغ التقديري</td><td class="num"><%= formatEGP(request.estimated_amount_piasters) %></td></tr>
-        <tr><td>المبلغ المحتسب على سعر التعاقد</td><td class="num"><%= formatEGP(estimate.billable) %></td></tr>
+        <tr><td>المبلغ المحتسب على سعر قائمة مقدم الخدمة</td><td class="num"><%= formatEGP(estimate.billable) %></td></tr>
         <tr><td>خصم التعاقد (زيادة عن السعر)</td><td class="num"><%= formatEGP(estimate.discount) %></td></tr>
         <tr><td>مصاريف إدارية (<%= formatPct(request.admin_fee_bps) %>)</td><td class="num"><%= formatEGP(estimate.adminFee) %></td></tr>
         <tr>

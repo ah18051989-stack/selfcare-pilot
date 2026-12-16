@@ -21,8 +21,73 @@ export function openDb(dbPath) {
   return db;
 }
 
+const tableSql = (db, name) => {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+  return row && row.sql ? String(row.sql) : '';
+};
+
+const tableColumns = (db, name) => db.prepare(`PRAGMA table_info(${name})`).all().map((c) => String(c.name));
+
+// نستخرج تعريف الجدول من schema.sql (نسخة واحدة من الحقيقة، بدون تكرار)
+function extractDdl(schema, table) {
+  const marker = `CREATE TABLE IF NOT EXISTS ${table} (`;
+  const start = schema.indexOf(marker);
+  if (start < 0) throw new Error(`مفيش تعريف للجدول ${table} في schema.sql`);
+  const end = schema.indexOf('\n);', start);
+  if (end < 0) throw new Error(`تعريف الجدول ${table} مش مكتمل في schema.sql`);
+  return schema.slice(start, end + 3).replace(marker, `CREATE TABLE ${table}__new (`);
+}
+
+// ترقية جدول قديم لشكل جديد (SQLite مش بتسمح بتعديل CHECK)، مع الحفاظ على البيانات
+function upgradeTable(db, schema, table, needle, { stripSelfFk = false } = {}) {
+  const current = tableSql(db, table);
+  if (!current || current.includes(needle)) return false;
+  let ddl = extractDdl(schema, table);
+  if (stripSelfFk) ddl = ddl.replace(new RegExp(`REFERENCES ${table}\\(id\\)`, 'g'), '');
+  const oldCols = new Set(tableColumns(db, table));
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    db.exec(ddl);
+    const cols = tableColumns(db, `${table}__new`).filter((c) => oldCols.has(c));
+    if (cols.length) {
+      const list = cols.join(',');
+      db.exec(`INSERT INTO ${table}__new (${list}) SELECT ${list} FROM ${table}`);
+    }
+    db.exec(`DROP TABLE ${table}`);
+    db.exec(`ALTER TABLE ${table}__new RENAME TO ${table}`);
+    db.exec('COMMIT');
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+    throw err;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+  return true;
+}
+
+function addColumn(db, table, column, definition) {
+  const cols = tableColumns(db, table);
+  if (!cols.length || cols.includes(column)) return false;
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  return true;
+}
+
 export function migrate(db) {
   const schema = fs.readFileSync(path.join(here, 'schema.sql'), 'utf8');
+  // 1) الجداول بس الأول: الفهارس بتشاور على أعمدة جديدة، ومينفعش تتعمل قبل الترقية
+  db.exec(schema.replace(/^CREATE INDEX[^;]*;/gm, ''));
+  // ترقية قواعد البيانات القديمة (اللي اتعملت قبل أدوار مقدمي الخدمة وقوائم الأسعار)
+  upgradeTable(db, schema, 'users', "'provider'");
+  upgradeTable(db, schema, 'providers', "'doctor'", { stripSelfFk: true });
+  addColumn(db, 'users', 'provider_id', 'INTEGER');
+  addColumn(db, 'providers', 'parent_id', 'INTEGER');
+  addColumn(db, 'providers', 'specialty', 'TEXT');
+  addColumn(db, 'providers', 'phone', 'TEXT');
+  addColumn(db, 'providers', 'created_at', 'TEXT');
+  addColumn(db, 'approval_requests', 'unit_price_piasters', 'INTEGER');
+  addColumn(db, 'claims', 'unit_price_piasters', 'INTEGER');
+  // 2) الفهارس بعد ما الأعمدة والجداول بقت بالشكل الجديد
   db.exec(schema);
 }
 

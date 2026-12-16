@@ -6,6 +6,7 @@ import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
 const PASSWORD = 'Pilot@12345';
+const PROVIDER_PASSWORD = 'Provider@2026';
 
 async function boot() {
   const db = openDb(':memory:');
@@ -85,14 +86,17 @@ const newRequest = (client, { serviceId, providerId, amount, rec = 'توصية �
     estimated_amount: String(amount),
   });
 
-test('البذور: 4 مستخدمين، 3 مقدمي خدمة، 6 خدمات، 5+4 طلبات، 5 مطالبات', async () => {
+test('البذور: 7 مستخدمين، 6 مقدمي خدمة، 6 خدمات، 11 طلب، 6 مطالبات', async () => {
   const app = await boot();
   try {
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 4);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers').c, 3);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 7);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers').c, 6);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers WHERE type = ?', 'doctor').c, 2);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users WHERE role = ?', 'provider').c, 3);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services').c, 6);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 9);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 5);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 11);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 6);
+    assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM price_list_items').c >= 10);
     const statuses = q.all(app.db, 'SELECT DISTINCT status FROM approval_requests').map((r) => r.status).sort();
     assert.deepEqual(statuses, ['approved', 'documents_requested', 'pending', 'rejected']);
     const claimStatuses = q.all(app.db, 'SELECT DISTINCT status FROM claims').map((r) => r.status).sort();
@@ -115,6 +119,15 @@ test('الدخول: كلمة مرور غلط ترفض، والصحيحة تدخ�
       assert.equal(r.location, home);
       const root = await c.get('/');
       assert.equal(root.location, home);
+      const page = await c.get(home);
+      assert.equal(page.status, 200, `${mail} home`);
+    }
+
+    for (const [mail, home] of [['hospital@demo.local', '/portal'], ['doctor.ortho@demo.local', '/portal'], ['doctor.internal@demo.local', '/portal']]) {
+      const c = new Client(app.base);
+      const r = await c.login(mail, PROVIDER_PASSWORD);
+      assert.equal(r.status, 302, `${mail} login`);
+      assert.equal(r.location, home);
       const page = await c.get(home);
       assert.equal(page.status, 200, `${mail} home`);
     }
@@ -143,6 +156,124 @@ test('صلاحيات: كل دور يشوف شغله بس، والزائر بيت
     const approvals = new Client(app.base);
     await approvals.login('approvals@demo.local');
     assert.equal((await approvals.get('/claims')).status, 403);
+
+    // مقدم خدمة: يشوف بوابته بس
+    const provider = new Client(app.base);
+    await provider.login('hospital@demo.local', PROVIDER_PASSWORD);
+    assert.equal((await provider.get('/member')).status, 403);
+    assert.equal((await provider.get('/approvals')).status, 403);
+    assert.equal((await provider.get('/claims')).status, 403);
+    assert.equal((await provider.get('/admin')).status, 403);
+    assert.equal((await provider.get('/portal')).status, 200);
+    assert.equal((await provider.get('/portal/requests')).status, 200);
+    assert.equal((await provider.get('/portal/claims')).status, 200);
+    assert.equal((await provider.get('/portal/prices')).status, 200);
+
+    // المشترك مش بيشوف بوابة مقدمي الخدمة
+    const member2 = new Client(app.base);
+    await member2.login('member@demo.local');
+    assert.equal((await member2.get('/portal')).status, 403);
+  } finally { await app.close(); }
+});
+
+test('القائمة الجانبية: بنود كل دور حسب صلاحيته', async () => {
+  const app = await boot();
+  try {
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const memberPage = await member.get('/member');
+    assert.ok(memberPage.text.includes('sidebar'));
+    assert.ok(memberPage.text.includes('href="/member/requests/new"'));
+    assert.ok(!memberPage.text.includes('href="/admin/providers"'));
+
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const adminPage = await admin.get('/admin');
+    for (const href of ['/admin/users', '/admin/providers', '/admin/prices', '/admin/services', '/admin/audit']) {
+      assert.ok(adminPage.text.includes(`href="${href}"`), `sidebar ${href}`);
+    }
+    assert.ok(!adminPage.text.includes('href="/member/requests/new"'));
+
+    const provider = new Client(app.base);
+    await provider.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const portalPage = await provider.get('/portal');
+    for (const href of ['/portal/requests', '/portal/claims', '/portal/prices']) {
+      assert.ok(portalPage.text.includes(`href="${href}"`), `sidebar ${href}`);
+    }
+    assert.ok(!portalPage.text.includes('href="/admin/prices"'));
+  } finally { await app.close(); }
+});
+
+test('قائمة الأسعار: سعر مقدم الخدمة بيتحسب في الموافقة والمطالبة', async () => {
+  const app = await boot();
+  try {
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const mri = q.get(app.db, "SELECT * FROM services WHERE code = 'RAD-MRI'");
+    const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
+    // سعر التعاقد 3500، سعر المستشفى 3600
+    const created = await newRequest(member, { serviceId: mri.id, providerId: hospital.id, amount: '3700' });
+    assert.equal(created.status, 303);
+    const rid = Number(created.location.split('/').pop());
+    const row = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', rid);
+    assert.equal(row.unit_price_piasters, 360000);
+    // 3700 على سعر 3600: محتسب 3600، تحمل 20% = 720 (سقف 500) => 50000
+    assert.equal(row.patient_share_estimate_piasters, 50000);
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    const detail = await approvals.get(`/approvals/${rid}`);
+    assert.equal(detail.status, 200);
+    assert.ok(detail.text.includes('3,600.00'));
+
+    // تغيير سعر مقدم الخدمة من المسؤول بيغيّر الطلبات الجديدة بس
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const setPrice = await admin.post('/admin/prices', { provider_id: String(hospital.id), service_id: String(mri.id), price: '3900' });
+    assert.equal(setPrice.status, 303);
+    const item = q.get(app.db, 'SELECT * FROM price_list_items WHERE provider_id = ? AND service_id = ?', hospital.id, mri.id);
+    assert.equal(item.price_piasters, 390000);
+
+    const again = await newRequest(member, { serviceId: mri.id, providerId: hospital.id, amount: '3700' });
+    const rid2 = Number(again.location.split('/').pop());
+    assert.equal(q.get(app.db, 'SELECT unit_price_piasters FROM approval_requests WHERE id = ?', rid2).unit_price_piasters, 390000);
+    assert.equal(q.get(app.db, 'SELECT unit_price_piasters FROM approval_requests WHERE id = ?', rid).unit_price_piasters, 360000);
+  } finally { await app.close(); }
+});
+
+test('بوابة مقدم الخدمة: المستشفى بتشوف أطباءها، والطبيب بيشوف حالاته بس', async () => {
+  const app = await boot();
+  try {
+    const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
+    const ortho = q.get(app.db, "SELECT * FROM providers WHERE name LIKE 'د. أحمد%'");
+    const internal = q.get(app.db, "SELECT * FROM providers WHERE name LIKE 'د. منى%'");
+
+    const hospitalClient = new Client(app.base);
+    await hospitalClient.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const list = await hospitalClient.get('/portal/requests?tab=all');
+    assert.equal(list.status, 200);
+    // طلبات المستشفى نفسه + طلبات الطبيبين التابعين
+    const hospitalReq = q.get(app.db, 'SELECT request_no FROM approval_requests WHERE provider_id = ? LIMIT 1', hospital.id);
+    const orthoReq = q.get(app.db, 'SELECT request_no FROM approval_requests WHERE provider_id = ? LIMIT 1', ortho.id);
+    const internalReq = q.get(app.db, 'SELECT request_no FROM approval_requests WHERE provider_id = ? LIMIT 1', internal.id);
+    assert.ok(list.text.includes(hospitalReq.request_no));
+    assert.ok(list.text.includes(orthoReq.request_no));
+    assert.ok(list.text.includes(internalReq.request_no));
+
+    const orthoClient = new Client(app.base);
+    await orthoClient.login('doctor.ortho@demo.local', PROVIDER_PASSWORD);
+    const orthoList = await orthoClient.get('/portal/requests?tab=all');
+    assert.ok(orthoList.text.includes(orthoReq.request_no));
+    assert.ok(!orthoList.text.includes(hospitalReq.request_no));
+    // الطبيب مش بيشوف طلب مستشفى تاني حتى باللينك المباشر
+    const hospitalRequestRow = q.get(app.db, 'SELECT id FROM approval_requests WHERE provider_id = ? LIMIT 1', hospital.id);
+    const peek = await orthoClient.get(`/portal/requests/${hospitalRequestRow.id}`);
+    assert.equal(peek.status, 404);
+
+    // المستشفى بتشوف مطالباتها ومطالبات أطبائها
+    const claimsPage = await hospitalClient.get('/portal/claims?tab=all');
+    assert.equal(claimsPage.status, 200);
+    assert.ok(claimsPage.text.includes('CLM-'));
   } finally { await app.close(); }
 });
 

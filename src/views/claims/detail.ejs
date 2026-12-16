@@ -17,7 +17,7 @@
       <dt>المبلغ التقديري وقت الموافقة</dt><dd class="num"><%= formatEGP(claim.estimated_amount_piasters) %></dd>
       <dt>رقم الفاتورة</dt><dd class="num"><%= claim.invoice_no || '—' %></dd>
       <dt>قيمة الفاتورة</dt><dd class="num"><%= claim.invoice_amount_piasters ? formatEGP(claim.invoice_amount_piasters) : '—' %></dd>
-      <dt>سعر التعاقد</dt><dd class="num"><%= formatEGP(claim.contract_price_piasters) %></dd>
+      <dt>سعر القائمة المحتسب عليه</dt><dd class="num"><%= formatEGP(claim.contract_price_piasters) %></dd>
       <dt>سُعّرت بواسطة</dt><dd><%= claim.calculated_by_name || '—' %><% if (claim.calculated_at) { %> — <span class="num"><%= formatDateTime(claim.calculated_at) %></span><% } %></dd>
       <% if (claim.rejection_reason) { %><dt>سبب الرفض</dt><dd><%= claim.rejection_reason %></dd><% } %>
     </dl>

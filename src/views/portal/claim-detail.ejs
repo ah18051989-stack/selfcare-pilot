@@ -1,0 +1,68 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>المطالبة <span class="num"><%= claim.claim_no %></span></h1>
+    <p class="muted">من الطلب <span class="num"><%= claim.request_no %></span> — للمشترك <%= claim.member_name %><% if (claim.employee_no) { %> (رقم وظيفي <span class="num"><%= claim.employee_no %></span>)<% } %></p>
+  </div>
+  <span class="badge <%= tone(claim.status) %>"><%= CLAIM_LABEL[claim.status] %></span>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>بيانات المطالبة</h2>
+    <dl class="kv">
+      <dt>الخدمة</dt><dd><%= claim.service_name %> — <span class="num"><%= claim.service_code %></span></dd>
+      <dt>الجهة</dt><dd><%= claim.provider_name %></dd>
+      <dt>التوصية الطبية</dt><dd style="font-weight:400"><%= claim.medical_recommendation %></dd>
+      <dt>رقم الفاتورة</dt><dd class="num"><%= claim.invoice_no || '—' %></dd>
+      <dt>قيمة الفاتورة</dt><dd class="num"><%= claim.invoice_amount_piasters ? formatEGP(claim.invoice_amount_piasters) : 'لسه ما وصلتش' %></dd>
+      <dt>سعر قائمتك</dt><dd class="num"><%= formatEGP(claim.contract_price_piasters) %></dd>
+      <% if (claim.rejection_reason) { %><dt>سبب الرفض</dt><dd><%= claim.rejection_reason %></dd><% } %>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>الحساب</h2>
+    <% if (claim.invoice_amount_piasters) { %>
+    <table class="breakdown">
+      <tbody>
+        <tr><td>قيمة الفاتورة</td><td class="num"><%= formatEGP(claim.invoice_amount_piasters) %></td></tr>
+        <tr><td>المحتسب على سعر القائمة</td><td class="num"><%= formatEGP(claim.billable_piasters) %></td></tr>
+        <tr><td>خصم التعاقد</td><td class="num">- <%= formatEGP(claim.discount_piasters) %></td></tr>
+        <tr><td>مصاريف إدارية (<%= formatPct(claim.admin_fee_bps) %>)</td><td class="num">- <%= formatEGP(claim.admin_fee_piasters) %></td></tr>
+        <tr><td>تحمّل المريض</td><td class="num">- <%= formatEGP(claim.patient_share_piasters) %></td></tr>
+        <tr class="total"><td>صافي المستحق لك</td><td class="num"><%= formatEGP(claim.net_payable_piasters) %></td></tr>
+        <tr><td>المسدّد</td><td class="num"><%= formatEGP(claim.paid_piasters) %></td></tr>
+        <tr class="total"><td>المتبقي</td><td class="num"><%= formatEGP(remaining) %></td></tr>
+      </tbody>
+    </table>
+    <% } else { %>
+      <p class="muted">المطالبة لسه بانتظار إدخال الفاتورة وحسابها في قسم الكليمز.</p>
+    <% } %>
+    <div class="form-actions"><a class="btn btn-outline" href="/portal/claims">رجوع للمطالبات</a></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>سجل السداد</h2>
+  <% if (!payments.length) { %>
+    <div class="empty">مفيش سداد مسجّل على المطالبة دي لسه.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>التاريخ</th><th>المبلغ</th><th>الطريقة</th><th>المرجع</th></tr></thead>
+      <tbody>
+        <% payments.forEach((p) => { %>
+        <tr>
+          <td class="num"><%= formatDateTime(p.created_at) %></td>
+          <td class="num"><%= formatEGP(p.amount_piasters) %></td>
+          <td><%= METHODS[p.method] || p.method %></td>
+          <td class="num"><%= p.reference || '—' %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

@@ -7,8 +7,9 @@ CREATE TABLE IF NOT EXISTS users (
   email         TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   full_name     TEXT NOT NULL,
-  role          TEXT NOT NULL CHECK (role IN ('admin','approvals','claims','member')),
+  role          TEXT NOT NULL CHECK (role IN ('admin','approvals','claims','member','provider')),
   employee_no   TEXT,
+  provider_id   INTEGER REFERENCES providers(id),
   active        INTEGER NOT NULL DEFAULT 1,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
@@ -23,12 +24,17 @@ CREATE TABLE IF NOT EXISTS sessions (
   last_seen_at TEXT
 );
 
+-- الشبكة الطبية: مستشفى/عيادة/معمل/صيدلية/مركز أشعة، والطبيب بيكون تابع لمستشفى أو عيادة (parent_id)
 CREATE TABLE IF NOT EXISTS providers (
-  id     INTEGER PRIMARY KEY AUTOINCREMENT,
-  name   TEXT NOT NULL,
-  type   TEXT NOT NULL CHECK (type IN ('hospital','clinic','lab','pharmacy','scan')),
-  city   TEXT,
-  active INTEGER NOT NULL DEFAULT 1
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  name      TEXT NOT NULL,
+  type      TEXT NOT NULL CHECK (type IN ('hospital','clinic','lab','pharmacy','scan','doctor')),
+  city      TEXT,
+  parent_id INTEGER REFERENCES providers(id),
+  specialty TEXT,
+  phone     TEXT,
+  active    INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
 CREATE TABLE IF NOT EXISTS services (
@@ -43,6 +49,20 @@ CREATE TABLE IF NOT EXISTS services (
   active                    INTEGER NOT NULL DEFAULT 1
 );
 
+-- قائمة أسعار كل مقدم خدمة: سعر الخدمة عنده. لو مفيش سطر، بيتحسب بسعر التعاقد العام للخدمة.
+-- الطبيب اللي مالوش سطر بيورث سعر المستشفى/العيادة التابع لها.
+CREATE TABLE IF NOT EXISTS price_list_items (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  provider_id   INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+  service_id    INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+  price_piasters INTEGER NOT NULL CHECK (price_piasters > 0),
+  note          TEXT,
+  active        INTEGER NOT NULL DEFAULT 1,
+  updated_by    INTEGER REFERENCES users(id),
+  updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  UNIQUE (provider_id, service_id)
+);
+
 CREATE TABLE IF NOT EXISTS approval_requests (
   id                          INTEGER PRIMARY KEY AUTOINCREMENT,
   request_no                  TEXT NOT NULL UNIQUE,
@@ -51,6 +71,7 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   provider_id                 INTEGER NOT NULL REFERENCES providers(id),
   medical_recommendation      TEXT NOT NULL,
   estimated_amount_piasters   INTEGER NOT NULL CHECK (estimated_amount_piasters > 0),
+  unit_price_piasters         INTEGER,
   patient_share_estimate_piasters INTEGER NOT NULL DEFAULT 0,
   status                      TEXT NOT NULL CHECK (status IN ('pending','approved','rejected','documents_requested')),
   decided_by                  INTEGER REFERENCES users(id),
@@ -70,6 +91,7 @@ CREATE TABLE IF NOT EXISTS claims (
   status                TEXT NOT NULL CHECK (status IN ('received','calculated','partially_paid','paid','rejected')),
   invoice_no            TEXT,
   invoice_amount_piasters INTEGER,
+  unit_price_piasters   INTEGER,
   billable_piasters     INTEGER,
   discount_piasters     INTEGER NOT NULL DEFAULT 0,
   admin_fee_piasters    INTEGER NOT NULL DEFAULT 0,
@@ -116,7 +138,11 @@ CREATE TABLE IF NOT EXISTS audit_events (
 
 CREATE INDEX IF NOT EXISTS idx_requests_member ON approval_requests(member_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_requests_status ON approval_requests(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_requests_provider ON approval_requests(provider_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_claims_status ON claims(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_claims_member ON claims(member_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_claims_provider ON claims(provider_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_prices_provider ON price_list_items(provider_id, service_id);
+CREATE INDEX IF NOT EXISTS idx_providers_parent ON providers(parent_id);

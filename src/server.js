@@ -9,7 +9,7 @@ const db = openDb(config.dbPath);
 migrate(db);
 
 if (config.seedOnStart && isEmpty(db)) {
-  await seed(db, { password: config.seedPassword });
+  await seed(db, { password: config.seedPassword, providerPassword: config.seedProviderPassword });
   console.log('[seed] تم إنشاء البيانات الوهمية وحسابات التجربة الأربعة.');
 }
 
@@ -17,10 +17,12 @@ if (!config.sessionSecret) {
   console.warn('[تحذير] SESSION_SECRET غير مضبوط. اضبطه قبل أي استخدام حقيقي.');
 }
 
-const demoEmails = ['admin@demo.local', 'approvals@demo.local', 'claims@demo.local', 'member@demo.local'];
+const demoEmails = ['admin@demo.local', 'approvals@demo.local', 'claims@demo.local', 'member@demo.local',
+  'hospital@demo.local', 'doctor.ortho@demo.local', 'doctor.internal@demo.local'];
 const stillDefault = q
   .all(db, `SELECT email, password_hash FROM users WHERE email IN (${demoEmails.map(() => '?').join(',')})`, ...demoEmails)
-  .filter((u) => bcrypt.compareSync(config.seedPassword, u.password_hash))
+  .filter((u) => bcrypt.compareSync(config.seedPassword, u.password_hash)
+    || bcrypt.compareSync(config.seedProviderPassword, u.password_hash))
   .map((u) => u.email);
 if (stillDefault.length) {
   console.warn(`[تحذير] ${stillDefault.length} حساب من حسابات التجربة لسه بكلمة المرور الافتراضية (${stillDefault.join(', ')}).`);

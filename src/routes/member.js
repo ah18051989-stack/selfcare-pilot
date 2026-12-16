@@ -2,9 +2,10 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireRole, setFlash } from '../lib/auth.js';
-import { notifyRole, audit } from '../lib/notify.js';
+import { notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
+import { effectivePrice, priceMatrix, providerLabel } from '../lib/pricing.js';
 import { text, id, HttpError } from '../lib/validate.js';
 
 const STATUS_LABEL = {
@@ -35,25 +36,40 @@ export default function memberRoutes(db) {
       LEFT JOIN claims c ON c.approval_request_id = ar.id
       WHERE ar.member_id = ?
       ORDER BY ar.created_at DESC, ar.id DESC`, req.user.id);
+    const totals = q.get(db, `SELECT
+        COALESCE(SUM(c.patient_share_piasters), 0) AS my_share,
+        COALESCE(SUM(c.paid_piasters), 0) AS paid
+      FROM claims c WHERE c.member_id = ?`, req.user.id);
     res.render('member/dashboard', {
       title: 'طلباتي',
       stats: stats || {},
+      totals: totals || {},
       requests,
       STATUS_LABEL,
     });
   });
 
-  r.get('/requests/new', (req, res) => {
+  const formData = () => {
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
-    const providers = q.all(db, 'SELECT * FROM providers WHERE active = 1 ORDER BY name');
-    res.render('member/new-request', { title: 'طلب موافقة جديد', services, providers, error: null, form: {} });
+    const providers = q.all(db, `SELECT * FROM providers WHERE active = 1 ORDER BY
+        CASE type WHEN 'hospital' THEN 0 WHEN 'clinic' THEN 1 WHEN 'scan' THEN 2 WHEN 'lab' THEN 3 WHEN 'pharmacy' THEN 4 ELSE 5 END, name`);
+    return { services, providers, matrix: priceMatrix(db), label: providerLabel };
+  };
+
+  r.get('/requests/new', (req, res) => {
+    const data = formData();
+    res.render('member/new-request', {
+      title: 'طلب موافقة جديد',
+      ...data,
+      error: null,
+      form: {},
+    });
   });
 
   r.post('/requests', (req, res) => {
     const render = (error) => res.status(400).render('member/new-request', {
       title: 'طلب موافقة جديد',
-      services: q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name'),
-      providers: q.all(db, 'SELECT * FROM providers WHERE active = 1 ORDER BY name'),
+      ...formData(),
       error,
       form: req.body,
     });
@@ -74,9 +90,11 @@ export default function memberRoutes(db) {
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ? AND active = 1', providerId);
     if (!provider) return render('مقدم الخدمة غير متاح.');
 
+    // السعر الفعلي: قائمة أسعار مقدم الخدمة (أو المستشفى التابع لها) وإلا سعر التعاقد
+    const priceInfo = effectivePrice(db, providerId, serviceId, service.contract_price_piasters);
     const estimate = computeClaim({
       invoicePiasters: estimated,
-      contractPricePiasters: service.contract_price_piasters,
+      contractPricePiasters: priceInfo.price,
       patientShareBps: service.patient_share_bps,
       patientShareCapPiasters: service.patient_share_cap_piasters,
       adminFeeBps: service.admin_fee_bps,
@@ -86,17 +104,22 @@ export default function memberRoutes(db) {
       const placeholder = 'TMP-' + crypto.randomUUID();
       const ins = q.run(db, `INSERT INTO approval_requests
         (request_no, member_id, service_id, provider_id, medical_recommendation,
-         estimated_amount_piasters, patient_share_estimate_piasters, status, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,'pending',?,?)`,
+         estimated_amount_piasters, unit_price_piasters, patient_share_estimate_piasters, status, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,'pending',?,?)`,
       placeholder, req.user.id, serviceId, providerId, recommendation,
-      estimated, estimate.patientShare, nowIso(), nowIso());
+      estimated, priceInfo.price, estimate.patientShare, nowIso(), nowIso());
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
       q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
-      audit(db, req.user.id, 'request.created', 'approval_request', ins.lastId, { request_no: no, estimated });
+      audit(db, req.user.id, 'request.created', 'approval_request', ins.lastId, { request_no: no, estimated, unitPrice: priceInfo.price });
       notifyRole(db, 'approvals', {
         title: 'طلب موافقة جديد',
         body: `${req.user.full_name} قدّم طلب ${no} — ${service.name} عند ${provider.name}.`,
         link: `/approvals/${ins.lastId}`,
+      });
+      notifyProvider(db, providerId, {
+        title: 'طلب موافقة جديد لمقدم الخدمة',
+        body: `طلب ${no} — ${service.name} للمشترك ${req.user.full_name}. بانتظار قرار قسم الموافقات.`,
+        link: `/portal/requests/${ins.lastId}`,
       });
       return { id: ins.lastId, no };
     });
@@ -108,7 +131,8 @@ export default function memberRoutes(db) {
   r.get('/requests/:id', (req, res) => {
     const rid = id(req.params.id, { field: 'الطلب' });
     const row = q.get(db, `
-      SELECT ar.*, s.name AS service_name, s.code AS service_code, s.contract_price_piasters,
+      SELECT ar.*, s.name AS service_name, s.code AS service_code,
+             COALESCE(ar.unit_price_piasters, s.contract_price_piasters) AS contract_price_piasters,
              s.patient_share_bps, s.patient_share_cap_piasters, s.admin_fee_bps,
              p.name AS provider_name, p.type AS provider_type,
              u.full_name AS decided_by_name,

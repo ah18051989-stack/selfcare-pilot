@@ -14,6 +14,11 @@
   <div class="stat"><div class="label">مرفوض</div><div class="value"><%= stats.rejected || 0 %></div></div>
 </div>
 
+<div class="grid cols-2">
+  <div class="stat"><div class="label">إجمالي تحمّلي على المطالبات</div><div class="value sm num"><%= formatEGP(totals.my_share || 0) %></div></div>
+  <div class="stat"><div class="label">المسدّد لمقدمي الخدمة</div><div class="value sm num"><%= formatEGP(totals.paid || 0) %></div></div>
+</div>
+
 <div class="card">
   <div class="section-title">
     <h2>طلباتي</h2>

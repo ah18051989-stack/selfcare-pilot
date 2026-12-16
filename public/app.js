@@ -1,15 +1,52 @@
-// سكربت صغير: يعرض سعر التعاقد ونسبة التحمل لما المشترك يختار الخدمة
-document.addEventListener('change', function (e) {
-  var el = e.target;
-  if (!el || el.id !== 'service_id') return;
-  var box = document.getElementById('service-hint');
-  if (!box) return;
-  var opt = el.options[el.selectedIndex];
-  if (!opt || !opt.value) { box.textContent = ''; return; }
-  var price = opt.getAttribute('data-price');
-  var share = opt.getAttribute('data-share');
-  var cap = opt.getAttribute('data-cap');
-  var parts = ['سعر التعاقد: ' + price, 'نسبة التحمل: ' + share];
-  if (cap && cap !== '-') parts.push('سقف التحمل للوثيقة: ' + cap);
-  box.textContent = parts.join(' — ');
+// ===== القائمة الجانبية على الموبايل =====
+document.addEventListener('click', function (e) {
+  var toggle = e.target.closest('[data-nav-toggle]');
+  if (toggle) {
+    document.body.classList.toggle('nav-open');
+    return;
+  }
+  var inSidebar = e.target.closest('#sidebar');
+  if (!inSidebar && document.body.classList.contains('nav-open')) {
+    document.body.classList.remove('nav-open');
+  }
+});
+
+// ===== سعر الخدمة عند مقدم الخدمة المختار =====
+document.addEventListener('DOMContentLoaded', function () {
+  var service = document.getElementById('service_id');
+  var provider = document.getElementById('provider_id');
+  var hint = document.getElementById('service-hint');
+  var providerHint = document.getElementById('provider-hint');
+  var matrixEl = document.getElementById('price-matrix');
+  var matrix = {};
+  if (matrixEl) { try { matrix = JSON.parse(matrixEl.textContent || '{}'); } catch (err) { matrix = {}; } }
+
+  function fmt(piasters) {
+    return (Number(piasters) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ج.م';
+  }
+
+  function render() {
+    if (!service || !hint) return;
+    var opt = service.options[service.selectedIndex];
+    if (!opt || !opt.value) { hint.textContent = ''; if (providerHint) providerHint.textContent = ''; return; }
+    var share = opt.getAttribute('data-share');
+    var cap = opt.getAttribute('data-cap');
+    var contract = opt.getAttribute('data-price-raw');
+    var chosen = provider && provider.value ? (matrix[opt.value] || {})[provider.value] : null;
+    var price = chosen || contract;
+    var parts = ['سعر مقدم الخدمة: ' + fmt(price)];
+    if (chosen && String(chosen) !== String(contract)) parts.push('(سعر التعاقد العام: ' + fmt(contract) + ')');
+    parts.push('نسبة التحمل: ' + share);
+    if (cap && cap !== '-') parts.push('سقف التحمل: ' + cap);
+    hint.textContent = parts.join(' — ');
+    if (providerHint) {
+      providerHint.textContent = provider && provider.value
+        ? (chosen ? 'السعر ده من قائمة أسعار مقدم الخدمة المختار.' : 'مقدم الخدمة ده مش عنده سعر خاص، فبيتحسب بسعر التعاقد العام.')
+        : '';
+    }
+  }
+
+  if (service) service.addEventListener('change', render);
+  if (provider) provider.addEventListener('change', render);
+  render();
 });

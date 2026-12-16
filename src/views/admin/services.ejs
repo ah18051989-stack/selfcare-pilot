@@ -1,0 +1,55 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الخدمات وأسعار التعاقد</h1>
+    <p class="muted">سعر التعاقد العام لكل خدمة ونسبة تحمل المريض وسقف التحمل. أسعار مقدمي الخدمة بتتحدد في قوائم الأسعار.</p>
+  </div>
+  <a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الكود</th><th>الخدمة</th><th>التصنيف</th><th>سعر التعاقد</th><th>نسبة التحمل</th><th>سقف التحمل</th><th>مصاريف إدارية</th><th>مقدمون بأسعار خاصة</th><th>الحالة</th><th></th></tr></thead>
+      <tbody>
+        <% services.forEach((s) => { %>
+        <tr>
+          <td class="num"><%= s.code %></td>
+          <td><%= s.name %></td>
+          <td><%= s.category %></td>
+          <td class="num"><%= formatEGP(s.contract_price_piasters) %></td>
+          <td><%= formatPct(s.patient_share_bps) %></td>
+          <td class="num"><%= s.patient_share_cap_piasters === null ? '—' : formatEGP(s.patient_share_cap_piasters) %></td>
+          <td><%= formatPct(s.admin_fee_bps) %></td>
+          <td class="num"><%= s.providers_count %></td>
+          <td><span class="badge <%= s.active ? 'ok' : 'bad' %>"><%= s.active ? 'متاحة' : 'موقوفة' %></span></td>
+          <td>
+            <form method="post" action="/admin/services/<%= s.id %>/toggle" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn btn-ghost btn-sm btn-plain" type="submit"><%= s.active ? 'إيقاف' : 'تشغيل' %></button>
+            </form>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>إضافة خدمة</h2>
+  <form method="post" action="/admin/services" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-grid">
+      <label><span>الكود</span><input name="code" dir="ltr" maxlength="20" required></label>
+      <label><span>اسم الخدمة</span><input name="name" maxlength="120" required></label>
+      <label><span>التصنيف</span><input name="category" maxlength="60" required></label>
+      <label><span>سعر التعاقد (ج.م)</span><input name="contract_price" dir="ltr" inputmode="decimal" required></label>
+      <label><span>نسبة تحمل المريض %</span><input name="patient_share_pct" dir="ltr" inputmode="decimal" value="0" required></label>
+      <label><span>سقف التحمل (ج.م، اختياري)</span><input name="patient_share_cap" dir="ltr" inputmode="decimal"></label>
+      <label><span>المصاريف الإدارية %</span><input name="admin_fee_pct" dir="ltr" inputmode="decimal" value="5" required></label>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">إضافة</button></div>
+  </form>
+</div>
+<%- include('../partials/footer') %>

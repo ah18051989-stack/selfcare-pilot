@@ -14,39 +14,50 @@ const daysAgo = (n, hour = 10, minute = 0) => {
 };
 const year = new Date().getUTCFullYear();
 
-export async function seed(db, { password = 'Pilot@12345' } = {}) {
+export async function seed(db, { password = 'Pilot@12345', providerPassword = 'Provider@2026' } = {}) {
   if (!isEmpty(db)) return { seeded: false };
 
   const hash = await bcrypt.hash(password, 10);
+  const providerHash = await bcrypt.hash(providerPassword, 10);
 
   tx(db, () => {
-    // ===== المستخدمون (4) =====
-    const users = [
-      ['admin@demo.local', 'محمود عبد الحميد', 'admin', null],
-      ['approvals@demo.local', 'د. هالة سامي', 'approvals', null],
-      ['claims@demo.local', 'كريم فؤاد', 'claims', null],
-      ['member@demo.local', 'منى إبراهيم', 'member', 'EMP-1001'],
-    ];
-    const uid = {};
-    for (const [mail, name, role, emp] of users) {
-      const r = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, created_at)
-                           VALUES (?,?,?,?,?,?)`, mail, hash, name, role, emp, daysAgo(30, 8));
-      uid[role] = r.lastId;
-    }
-
-    // ===== مقدمو الخدمة (3) =====
+    // ===== مقدمو الخدمة (الشبكة الطبية) =====
+    // [key, name, type, city, parentKey, specialty]
     const providers = [
-      ['مستشفى النيل التخصصي', 'hospital', 'القاهرة'],
-      ['عيادات الشفاء التخصصية', 'clinic', 'القاهرة'],
-      ['معمل النور للتحاليل', 'lab', 'الجيزة'],
+      ['hospital', 'مستشفى النيل التخصصي', 'hospital', 'القاهرة', null, null],
+      ['clinic', 'عيادات الشفاء التخصصية', 'clinic', 'القاهرة', null, null],
+      ['lab', 'معمل النور للتحاليل', 'lab', 'الجيزة', null, null],
+      ['scan', 'مركز الشروق للأشعة', 'scan', 'القاهرة', null, null],
+      ['drOrtho', 'د. أحمد سمير', 'doctor', 'القاهرة', 'hospital', 'استشاري جراحة العظام'],
+      ['drInternal', 'د. منى فتحي', 'doctor', 'القاهرة', 'hospital', 'استشاري الباطنة العامة'],
     ];
     const pid = {};
-    for (const [name, type, city] of providers) {
-      const r = q.run(db, 'INSERT INTO providers (name, type, city) VALUES (?,?,?)', name, type, city);
-      pid[type] = r.lastId;
+    for (const [key, name, type, city, parentKey, specialty] of providers) {
+      const r = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, created_at)
+                           VALUES (?,?,?,?,?,?)`,
+      name, type, city, parentKey ? pid[parentKey] : null, specialty, daysAgo(90, 9));
+      pid[key] = r.lastId;
     }
 
-    // ===== الخدمات (6) =====
+    // ===== المستخدمون =====
+    const users = [
+      ['admin@demo.local', 'محمود عبد الحميد', 'admin', null, null, hash],
+      ['approvals@demo.local', 'د. هالة سامي', 'approvals', null, null, hash],
+      ['claims@demo.local', 'كريم فؤاد', 'claims', null, null, hash],
+      ['member@demo.local', 'منى إبراهيم', 'member', 'EMP-1001', null, hash],
+      ['hospital@demo.local', 'إدارة مستشفى النيل', 'provider', null, pid.hospital, providerHash],
+      ['doctor.ortho@demo.local', 'د. أحمد سمير', 'provider', null, pid.drOrtho, providerHash],
+      ['doctor.internal@demo.local', 'د. منى فتحي', 'provider', null, pid.drInternal, providerHash],
+    ];
+    const uid = {};
+    for (const [mail, name, role, emp, providerId, hashValue] of users) {
+      const r = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, provider_id, created_at)
+                           VALUES (?,?,?,?,?,?,?)`, mail, hashValue, name, role, emp, providerId, daysAgo(30, 8));
+      uid[role] = uid[role] || r.lastId;
+      uid[mail] = r.lastId;
+    }
+
+    // ===== الخدمات =====
     // [code, name, category, contract_price, share%, cap, admin%]
     const services = [
       ['CONSULT-01', 'استشارة تخصصية', 'عيادات خارجية', 40000, 2000, 10000, 500],
@@ -57,43 +68,68 @@ export async function seed(db, { password = 'Pilot@12345' } = {}) {
       ['PHYSIO-06', 'علاج طبيعي - 6 جلسات', 'علاج طبيعي', 120000, 2500, 20000, 500],
     ];
     const sid = {};
+    const serviceByCode = {};
     for (const [code, name, category, price, shareBps, cap, adminBps] of services) {
       const r = q.run(db, `INSERT INTO services
         (code, name, category, contract_price_piasters, patient_share_bps, patient_share_cap_piasters, admin_fee_bps)
         VALUES (?,?,?,?,?,?,?)`, code, name, category, price, shareBps, cap, adminBps);
       sid[code] = r.lastId;
+      serviceByCode[code] = { id: r.lastId, contract_price_piasters: price, patient_share_bps: shareBps, patient_share_cap_piasters: cap, admin_fee_bps: adminBps, name };
     }
 
-    const serviceById = Object.fromEntries(Object.entries(sid).map(([code, id]) => [id, {
-      contract_price_piasters: services.find((s) => s[0] === code)[3],
-      patient_share_bps: services.find((s) => s[0] === code)[4],
-      patient_share_cap_piasters: services.find((s) => s[0] === code)[5],
-      admin_fee_bps: services.find((s) => s[0] === code)[6],
-      name: services.find((s) => s[0] === code)[1],
-    }]));
+    // ===== قوائم أسعار مقدمي الخدمة =====
+    // [providerKey, serviceCode, price]
+    const priceSeed = [
+      ['hospital', 'CONSULT-01', 42000],
+      ['hospital', 'LAB-CBC', 16000],
+      ['hospital', 'RAD-MRI', 360000],
+      ['hospital', 'SURG-APP', 1850000],
+      ['hospital', 'DRUG-30', 95000],
+      ['hospital', 'PHYSIO-06', 125000],
+      ['clinic', 'CONSULT-01', 40000],
+      ['clinic', 'DRUG-30', 92000],
+      ['clinic', 'PHYSIO-06', 130000],
+      ['clinic', 'LAB-CBC', 15500],
+      ['lab', 'LAB-CBC', 14000],
+      ['lab', 'DRUG-30', 88000],
+      ['scan', 'RAD-MRI', 340000],
+      ['scan', 'LAB-CBC', 15000],
+      ['scan', 'CONSULT-01', 45000],
+    ];
+    const priceOf = (providerKey, code) => {
+      const hit = priceSeed.find((p) => p[0] === providerKey && p[1] === code);
+      return hit ? hit[2] : serviceByCode[code].contract_price_piasters;
+    };
+    for (const [providerKey, code, price] of priceSeed) {
+      q.run(db, `INSERT INTO price_list_items (provider_id, service_id, price_piasters, updated_by, updated_at)
+                 VALUES (?,?,?,?,?)`, pid[providerKey], sid[code], price, uid.admin, daysAgo(20, 10));
+    }
 
-    // ===== طلبات الموافقة (5 أساسية بحالات مختلفة + 4 إضافية معتمدة لتغطية حالات المطالبات) =====
+    // ===== طلبات الموافقة =====
     const requests = [
-      // [seq, service, provider, rec, amount, status, decided, reason, createdAtDay, decidedDay]
-      [1, 'RAD-MRI', 'hospital', 'صداع مزمن مع دوخة من 3 أسابيع، الطبيب طالب رنين على المخ لاستبعاد أي مشكلة في الأوعية.', 380000, 'pending', false, null, 2, null],
-      [2, 'CONSULT-01', 'clinic', 'ألم متكرر في الركبة اليمنى بعد مجهود، محتاج استشارة عظام.', 45000, 'pending', false, null, 1, null],
-      [3, 'SURG-APP', 'hospital', 'ألم حاد في الجانب الأيمن أسفل البطن مع حرارة، التشخيص المبدئي التهاب زائدة حاد.', 2000000, 'documents_requested', true, 'مطلوب تقرير الطبيب المعالج + تقرير الأشعة المقطعية + تحاليل صورة الدم قبل القرار.', 6, 5],
-      [4, 'PHYSIO-06', 'clinic', 'جلسات علاج طبيعي بعد إصابة رياضية في الكتف.', 130000, 'rejected', true, 'الخدمة غير مشمولة في لائحة العلاج لهذه الفئة، وممكن إعادة التقديم بعد تحديث التقرير الطبي.', 9, 8],
-      [5, 'LAB-CBC', 'lab', 'متابعة دورية لصورة الدم بسبب أنيميا مزمنة.', 15000, 'approved', true, 'موافقة - الحالة مستوفية لشروط اللائحة.', 4, 3],
-      [6, 'DRUG-30', 'clinic', 'روشتة أدوية الضغط الشهري، 3 أصناف مزمنة.', 95000, 'approved', true, 'موافقة - دواء مزمن ضمن اللائحة.', 12, 11],
-      [7, 'CONSULT-01', 'clinic', 'استشارة باطنة عامة مع متابعة نتائج التحاليل.', 40000, 'approved', true, 'موافقة.', 16, 15],
-      [8, 'RAD-MRI', 'hospital', 'رنين على الفقرات القطنية بسبب ألم أسفل الظهر ممتد للساق.', 360000, 'approved', true, 'موافقة - بعد مراجعة تقرير الطبيب.', 22, 21],
-      [9, 'SURG-APP', 'hospital', 'عملية استئصال الزائدة - حالة طارئة تمت بالفعل.', 1750000, 'approved', true, 'موافقة استثنائية - حالة طارئة.', 26, 25],
+      // [service, providerKey, recommendation, amount, status, decided, reason, createdDay, decidedDay]
+      ['RAD-MRI', 'hospital', 'صداع مزمن مع دوخة من 3 أسابيع، الطبيب طالب رنين على المخ لاستبعاد أي مشكلة في الأوعية.', 380000, 'pending', false, null, 2, null],
+      ['CONSULT-01', 'clinic', 'ألم متكرر في الركبة اليمنى بعد مجهود، محتاج استشارة عظام.', 45000, 'pending', false, null, 1, null],
+      ['SURG-APP', 'hospital', 'ألم حاد في الجانب الأيمن أسفل البطن مع حرارة، التشخيص المبدئي التهاب زائدة حاد.', 2000000, 'documents_requested', true, 'مطلوب تقرير الطبيب المعالج + تقرير الأشعة المقطعية + تحاليل صورة الدم قبل القرار.', 6, 5],
+      ['PHYSIO-06', 'clinic', 'جلسات علاج طبيعي بعد إصابة رياضية في الكتف.', 130000, 'rejected', true, 'الخدمة غير مشمولة في لائحة العلاج لهذه الفئة، وممكن إعادة التقديم بعد تحديث التقرير الطبي.', 9, 8],
+      ['LAB-CBC', 'lab', 'متابعة دورية لصورة الدم بسبب أنيميا مزمنة.', 15000, 'approved', true, 'موافقة - الحالة مستوفية لشروط اللائحة.', 4, 3],
+      ['DRUG-30', 'clinic', 'روشتة أدوية الضغط الشهري، 3 أصناف مزمنة.', 95000, 'approved', true, 'موافقة - دواء مزمن ضمن اللائحة.', 12, 11],
+      ['CONSULT-01', 'clinic', 'استشارة باطنة عامة مع متابعة نتائج التحاليل.', 40000, 'approved', true, 'موافقة.', 16, 15],
+      ['RAD-MRI', 'hospital', 'رنين على الفقرات القطنية بسبب ألم أسفل الظهر ممتد للساق.', 360000, 'approved', true, 'موافقة - بعد مراجعة تقرير الطبيب.', 22, 21],
+      ['SURG-APP', 'hospital', 'عملية استئصال الزائدة - حالة طارئة تمت بالفعل.', 1750000, 'approved', true, 'موافقة استثنائية - حالة طارئة.', 26, 25],
+      ['CONSULT-01', 'drOrtho', 'ألم في مفصل الكتف اليمين من شهر، محتاج استشارة عظام متخصصة.', 45000, 'pending', false, null, 1, null],
+      ['CONSULT-01', 'drInternal', 'متابعة ضغط وسكر مع استشارة باطنة، مع تحاليل دورية.', 43000, 'approved', true, 'موافقة - متابعة دورية.', 5, 4],
     ];
 
     let reqSeq = 0;
     const requestIds = [];
-    for (const [seq, svc, prov, rec, amount, status, decided, reason, day, decidedDay] of requests) {
+    for (const [code, providerKey, rec, amount, status, decided, reason, day, decidedDay] of requests) {
       reqSeq += 1;
-      const s = serviceById[sid[svc]];
+      const s = serviceByCode[code];
+      const unitPrice = priceOf(providerKey, code);
       const est = computeClaim({
         invoicePiasters: amount,
-        contractPricePiasters: s.contract_price_piasters,
+        contractPricePiasters: unitPrice,
         patientShareBps: s.patient_share_bps,
         patientShareCapPiasters: s.patient_share_cap_piasters,
         adminFeeBps: s.admin_fee_bps,
@@ -101,36 +137,37 @@ export async function seed(db, { password = 'Pilot@12345' } = {}) {
       const no = `REQ-${year}-${String(reqSeq).padStart(4, '0')}`;
       const r = q.run(db, `INSERT INTO approval_requests
         (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
-         patient_share_estimate_piasters, status, decided_by, decided_at, decision_reason, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      no, uid.member, sid[svc], pid[prov], rec, amount, est.patientShare, status,
+         unit_price_piasters, patient_share_estimate_piasters, status, decided_by, decided_at, decision_reason, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      no, uid.member, sid[code], pid[providerKey], rec, amount, unitPrice, est.patientShare, status,
       decided ? uid.approvals : null, decidedDay ? daysAgo(decidedDay, 12) : null, reason,
       daysAgo(day, 9, 15), decidedDay ? daysAgo(decidedDay, 12) : daysAgo(day, 9, 15));
-      requestIds.push({ id: r.lastId, no, svc, prov, amount, status });
+      requestIds.push({ id: r.lastId, no, code, providerKey, amount, unitPrice, status });
     }
 
     // ===== المطالبات الناتجة عن الطلبات المعتمدة =====
     const approved = requestIds.filter((x) => x.status === 'approved');
-    let claimSeq = 0;
     const claimsSeed = [
       // [requestIndex, invoiceNo, invoiceAmount, paidAmount, status, reason, day]
-      [0, null, null, 0, 'received', null, 3], // من الطلب 5 - لسه بانتظار التسعير
-      [1, 'INV-2026-0731', 97000, 0, 'calculated', null, 11],
-      [2, 'INV-2026-0698', 42000, 6000, 'partially_paid', null, 15],
-      [3, 'INV-2026-0512', 355000, 0, 'paid', null, 21],
-      [4, 'INV-2026-0433', 1750000, 0, 'rejected', 'الفاتورة مش موقعة ومختومة من المستشفى، ومبلغها أعلى من سعر التعاقد المعتمد للحالة الطارئة.', 25],
+      [0, null, null, 0, 'received', null, 3],
+      [1, 'INV-' + year + '-0731', 97000, 0, 'calculated', null, 11],
+      [2, 'INV-' + year + '-0698', 42000, 6000, 'partially_paid', null, 15],
+      [3, 'INV-' + year + '-0512', 355000, 0, 'paid', null, 21],
+      [4, 'INV-' + year + '-0433', 1750000, 0, 'rejected', 'الفاتورة مش موقعة ومختومة من المستشفى، ومبلغها أعلى من سعر التعاقد المعتمد للحالة الطارئة.', 25],
+      [5, 'INV-' + year + '-0488', 43000, 0, 'calculated', null, 4],
     ];
 
+    let claimSeq = 0;
     for (const [idx, invoiceNo, invoiceAmount, paid, status, reason, day] of claimsSeed) {
       const reqRow = approved[idx];
+      const s = serviceByCode[reqRow.code];
       claimSeq += 1;
-      const s = serviceById[sid[reqRow.svc]];
       const claimNo = `CLM-${year}-${String(claimSeq).padStart(4, '0')}`;
       let calc = { billable: null, discount: 0, adminFee: 0, patientShare: 0, netPayable: 0 };
       if (invoiceAmount) {
         calc = computeClaim({
           invoicePiasters: invoiceAmount,
-          contractPricePiasters: s.contract_price_piasters,
+          contractPricePiasters: reqRow.unitPrice,
           patientShareBps: s.patient_share_bps,
           patientShareCapPiasters: s.patient_share_cap_piasters,
           adminFeeBps: s.admin_fee_bps,
@@ -140,12 +177,12 @@ export async function seed(db, { password = 'Pilot@12345' } = {}) {
       const paidAmount = status === 'paid' ? net : paid;
       const r = q.run(db, `INSERT INTO claims
         (claim_no, approval_request_id, member_id, provider_id, service_id, status, invoice_no,
-         invoice_amount_piasters, billable_piasters, discount_piasters, admin_fee_piasters,
+         invoice_amount_piasters, unit_price_piasters, billable_piasters, discount_piasters, admin_fee_piasters,
          patient_share_piasters, net_payable_piasters, paid_piasters, rejection_reason,
          calculated_by, calculated_at, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      claimNo, reqRow.id, uid.member, pid[reqRow.prov], sid[reqRow.svc], status, invoiceNo,
-      invoiceAmount, calc.billable, calc.discount, calc.adminFee, calc.patientShare, net, paidAmount,
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      claimNo, reqRow.id, uid.member, pid[reqRow.providerKey], sid[reqRow.code], status, invoiceNo,
+      invoiceAmount, reqRow.unitPrice, calc.billable, calc.discount, calc.adminFee, calc.patientShare, net, paidAmount,
       reason, invoiceAmount ? uid.claims : null, invoiceAmount ? daysAgo(day, 13) : null,
       daysAgo(day, 11), daysAgo(day, 13));
 
@@ -161,7 +198,9 @@ export async function seed(db, { password = 'Pilot@12345' } = {}) {
       [uid.approvals, 'طلب موافقة جديد', 'منى إبراهيم قدّمت طلب REQ-' + year + '-0001 — رنين مغناطيسي على المخ.', '/approvals'],
       [uid.claims, 'مطالبة جديدة من موافقة', 'المطالبة CLM-' + year + '-0001 وصلت من الطلب REQ-' + year + '-0005.', '/claims'],
       [uid.member, 'تم حساب مطالبتك', 'تحمّلك المطلوب دفعه لمقدم الخدمة على مطالبة الروشتة الشهرية.', '/member/claims'],
-      [uid.admin, 'مرحبًا بك', 'دي بيانات وهمية للتجربة. راجع تبويب المستخدمين قبل أي استخدام حقيقي.', '/admin'],
+      [uid.admin, 'مرحبًا بك', 'دي بيانات وهمية للتجربة. راجع صفحة المستخدمين قبل أي استخدام حقيقي.', '/admin/users'],
+      [uid['hospital@demo.local'], 'طلب موافقة جديد لمستشفاك', 'فيه طلب جديد على رنين مغناطيسي — راجعه من بوابة مقدم الخدمة.', '/portal/requests'],
+      [uid['doctor.ortho@demo.local'], 'طلب موافقة جديد', 'طلب استشارة عظام جديد في انتظار قرار الموافقات.', '/portal/requests'],
     ];
     for (const [userId, title, body, link] of notifications) {
       q.run(db, 'INSERT INTO notifications (user_id, title, body, link, created_at) VALUES (?,?,?,?,?)',
@@ -177,10 +216,10 @@ export async function seed(db, { password = 'Pilot@12345' } = {}) {
 
 export function wipe(db) {
   tx(db, () => {
-    for (const t of ['payments', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'services', 'providers', 'users']) {
+    for (const t of ['payments', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'price_list_items', 'services', 'users', 'providers']) {
       db.exec(`DELETE FROM ${t};`);
     }
-    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('payments','claims','approval_requests','notifications','sessions','audit_events','services','providers','users');");
+    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('payments','claims','approval_requests','notifications','sessions','audit_events','price_list_items','services','users','providers');");
   });
 }
 
@@ -193,7 +232,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     wipe(db);
     console.log('تم حذف البيانات القديمة.');
   }
-  const res = await seed(db, { password: config.seedPassword });
+  const res = await seed(db, { password: config.seedPassword, providerPassword: config.seedProviderPassword });
   console.log(res.seeded ? 'تم تحميل البيانات الوهمية.' : 'قاعدة البيانات فيها بيانات بالفعل - استخدم --reset لإعادة التحميل.');
   db.close();
 }

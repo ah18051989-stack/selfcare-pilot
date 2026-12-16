@@ -16,6 +16,7 @@ export function loadConfig(env = process.env) {
     cookieSecure: String(env.COOKIE_SECURE || '0') === '1',
     seedOnStart: String(env.SEED_ON_START ?? '1') === '1',
     seedPassword: env.SEED_PASSWORD || 'Pilot@12345',
+    seedProviderPassword: env.SEED_PROVIDER_PASSWORD || 'Provider@2026',
     nodeEnv: env.NODE_ENV || 'development',
   };
 }

@@ -1,0 +1,120 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>بوابة <%= provider.name %></h1>
+    <p class="muted">
+      <%= PROVIDER_TYPES[provider.type] || provider.type %>
+      <% if (provider.specialty) { %> — <%= provider.specialty %><% } %>
+      <% if (parent) { %> — تابع لـ <%= parent.name %><% } %>
+      <% if (provider.city) { %> — <%= provider.city %><% } %>
+    </p>
+  </div>
+  <a class="btn btn-outline" href="/portal/prices">قائمة الأسعار</a>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">طلبات مفتوحة</div><div class="value"><%= stats.open_requests || 0 %></div></div>
+  <div class="stat"><div class="label">طلبات معتمدة</div><div class="value"><%= stats.approved || 0 %></div></div>
+  <div class="stat"><div class="label">مطالبات مفتوحة</div><div class="value"><%= stats.claims_open || 0 %></div></div>
+  <div class="stat"><div class="label">مستحق لسه ما اتصرفش</div><div class="value sm num"><%= formatEGP(stats.due_total || 0) %></div></div>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">إجمالي صافي المستحق</div><div class="value sm num"><%= formatEGP(stats.net_total || 0) %></div></div>
+  <div class="stat"><div class="label">المسدّد فعلًا</div><div class="value sm num"><%= formatEGP(stats.paid_total || 0) %></div></div>
+  <div class="stat"><div class="label">مطالبات بانتظار التسعير</div><div class="value"><%= stats.claims_new || 0 %></div></div>
+  <div class="stat"><div class="label">أسعار خاصة بيك</div><div class="value"><%= ownPriceCount %> / <%= prices.length %></div></div>
+</div>
+
+<% if (children.length) { %>
+<div class="card tight">
+  <div class="section-title" style="margin:0">
+    <h2 style="font-size:1rem">الأطباء التابعين</h2>
+    <span class="muted small">حالاتهم ظاهرة عندك هنا</span>
+  </div>
+  <div class="chips">
+    <% children.forEach((c) => { %>
+      <span class="chip"><%= c.name %><% if (c.specialty) { %> — <%= c.specialty %><% } %></span>
+    <% }) %>
+  </div>
+</div>
+<% } %>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="section-title">
+      <h2>أحدث طلبات الموافقة</h2>
+      <a class="btn btn-outline btn-sm" href="/portal/requests">الكل</a>
+    </div>
+    <% if (!requests.length) { %>
+      <div class="empty">مفيش طلبات لسه على <%= provider.name %>.</div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>الطلب</th><th>المشترك</th><th>الخدمة</th><th>الحالة</th></tr></thead>
+        <tbody>
+          <% requests.forEach((r) => { %>
+          <tr>
+            <td class="num"><a href="/portal/requests/<%= r.id %>"><%= r.request_no %></a></td>
+            <td><%= r.member_name %></td>
+            <td><%= r.service_name %></td>
+            <td><span class="badge <%= tone(r.status) %>"><%= STATUS_LABEL[r.status] %></span></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+
+  <div class="card">
+    <div class="section-title">
+      <h2>أحدث المطالبات</h2>
+      <a class="btn btn-outline btn-sm" href="/portal/claims">الكل</a>
+    </div>
+    <% if (!claims.length) { %>
+      <div class="empty">مفيش مطالبات لسه. المطالبة بتتولد بعد موافقة قسم الموافقات.</div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>المطالبة</th><th>المشترك</th><th>صافي المستحق</th><th>الحالة</th></tr></thead>
+        <tbody>
+          <% claims.forEach((c) => { %>
+          <tr>
+            <td class="num"><a href="/portal/claims/<%= c.id %>"><%= c.claim_no %></a></td>
+            <td><%= c.member_name %></td>
+            <td class="num"><%= formatEGP(c.net_payable_piasters) %></td>
+            <td><span class="badge <%= tone(c.status) %>"><%= CLAIM_LABEL[c.status] %></span></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">
+    <h2>ملخص قائمة الأسعار</h2>
+    <a class="btn btn-outline btn-sm" href="/portal/prices">التفاصيل</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الخدمة</th><th>السعر عندك</th><th>سعر التعاقد العام</th><th>المصدر</th></tr></thead>
+      <tbody>
+        <% prices.forEach((row) => { %>
+        <tr>
+          <td><%= row.service.name %></td>
+          <td class="num"><%= formatEGP(row.price) %></td>
+          <td class="num"><%= formatEGP(row.service.contract_price_piasters) %></td>
+          <td><span class="badge <%= row.source === 'provider' ? 'ok' : row.source === 'parent' ? 'info' : 'warn' %>">
+            <%= row.source === 'provider' ? 'سعر خاص' : row.source === 'parent' ? 'سعر المستشفى' : 'سعر التعاقد' %>
+          </span></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/footer') %>

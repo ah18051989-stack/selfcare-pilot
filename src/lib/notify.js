@@ -22,3 +22,16 @@ export function audit(db, actorId, action, entity, entityId, details) {
     actorId || null, action, entity || null, entityId === undefined || entityId === null ? null : String(entityId),
     details ? JSON.stringify(details) : null, nowIso());
 }
+
+// إشعار حسابات مقدم الخدمة (والحساب الأب لو الطبيب تابع لمستشفى)
+export function notifyProvider(db, providerId, payload, { includeParent = true } = {}) {
+  if (!providerId) return;
+  const ids = [Number(providerId)];
+  if (includeParent) {
+    const row = q.get(db, 'SELECT parent_id FROM providers WHERE id = ?', providerId);
+    if (row && row.parent_id) ids.push(Number(row.parent_id));
+  }
+  const marks = ids.map(() => '?').join(',');
+  const users = q.all(db, `SELECT id FROM users WHERE role = 'provider' AND active = 1 AND provider_id IN (${marks})`, ...ids);
+  for (const u of users) notify(db, u.id, payload);
+}

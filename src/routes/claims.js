@@ -1,7 +1,7 @@
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireRole, setFlash } from '../lib/auth.js';
-import { notify, audit } from '../lib/notify.js';
+import { notify, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
 import { text, id, oneOf, HttpError } from '../lib/validate.js';
@@ -17,7 +17,8 @@ const STATUS_LABEL = {
 const METHODS = { bank_transfer: 'تحويل بنكي', cheque: 'شيك', cash: 'نقدي' };
 
 const loadClaim = (db, cid) => q.get(db, `
-  SELECT c.*, s.name AS service_name, s.code AS service_code, s.contract_price_piasters,
+  SELECT c.*, s.name AS service_name, s.code AS service_code,
+         COALESCE(c.unit_price_piasters, s.contract_price_piasters) AS contract_price_piasters,
          s.patient_share_bps, s.patient_share_cap_piasters, s.admin_fee_bps,
          p.name AS provider_name, p.type AS provider_type,
          m.full_name AS member_name, m.email AS member_email, m.employee_no,
@@ -100,6 +101,11 @@ export default function claimsRoutes(db) {
       invoiceNo, invoiceAmount, calc.billable, calc.discount, calc.adminFee,
       calc.patientShare, calc.netPayable, req.user.id, nowIso(), nowIso(), cid);
       audit(db, req.user.id, 'claim.calculated', 'claim', cid, { invoiceNo, invoiceAmount, ...calc });
+      notifyProvider(db, claim.provider_id, {
+        title: `تم تسعير المطالبة ${claim.claim_no}`,
+        body: `صافي المستحق لمقدم الخدمة ${(calc.netPayable / 100).toFixed(2)} ج.م بعد الخصم والمصاريف الإدارية وتحمل المريض.`,
+        link: `/portal/claims/${cid}`,
+      });
       notify(db, claim.member_id, {
         title: `تم حساب مطالبتك ${claim.claim_no}`,
         body: `قيمة الفاتورة ${(invoiceAmount / 100).toFixed(2)} ج.م، وصافي المستحق لمقدم الخدمة ${(calc.netPayable / 100).toFixed(2)} ج.م. تحمّلك المطلوب دفعه لمقدم الخدمة: ${(calc.patientShare / 100).toFixed(2)} ج.م.`,
@@ -139,6 +145,11 @@ export default function claimsRoutes(db) {
       const status = paid >= Number(claim.net_payable_piasters) ? 'paid' : 'partially_paid';
       q.run(db, 'UPDATE claims SET paid_piasters = ?, status = ?, updated_at = ? WHERE id = ?', paid, status, nowIso(), cid);
       audit(db, req.user.id, 'claim.payment', 'claim', cid, { amount, method, mode, paid, status });
+      notifyProvider(db, claim.provider_id, {
+        title: `سداد على المطالبة ${claim.claim_no}`,
+        body: `تم تسجيل سداد ${(amount / 100).toFixed(2)} ج.م (${METHODS[method]}).`,
+        link: `/portal/claims/${cid}`,
+      });
       notify(db, claim.member_id, {
         title: `سداد على مطالبتك ${claim.claim_no}`,
         body: `تم تسجيل سداد ${(amount / 100).toFixed(2)} ج.م (${METHODS[method]}). ${status === 'paid' ? 'المطالبة اتسددت بالكامل.' : `المتبقي ${((remaining - amount) / 100).toFixed(2)} ج.م.`}`,

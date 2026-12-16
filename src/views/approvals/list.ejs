@@ -26,7 +26,7 @@
     <table>
       <thead>
         <tr><th>رقم الطلب</th><th>المشترك</th><th>الخدمة</th><th>مقدم الخدمة</th>
-        <th>المبلغ التقديري</th><th>تحمّل المريض التقديري</th><th>الحالة</th><th>التاريخ</th><th></th></tr>
+        <th>المبلغ التقديري</th><th>سعر القائمة</th><th>تحمّل المريض التقديري</th><th>الحالة</th><th>التاريخ</th><th></th></tr>
       </thead>
       <tbody>
         <% rows.forEach((r) => { %>
@@ -36,6 +36,7 @@
           <td><%= r.service_name %></td>
           <td><%= r.provider_name %></td>
           <td class="num"><%= formatEGP(r.estimated_amount_piasters) %></td>
+          <td class="num"><%= formatEGP(r.unit_price) %></td>
           <td class="num"><%= formatEGP(r.patient_share_estimate_piasters) %></td>
           <td><span class="badge <%= tone(r.status) %>"><%= STATUS_LABEL[r.status] %></span></td>
           <td class="num"><%= formatDate(r.created_at) %></td>

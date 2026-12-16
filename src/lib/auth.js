@@ -3,13 +3,14 @@ import bcrypt from 'bcryptjs';
 import { q } from '../db/index.js';
 import { nowIso } from './dates.js';
 
-export const ROLES = ['admin', 'approvals', 'claims', 'member'];
+export const ROLES = ['admin', 'approvals', 'claims', 'member', 'provider'];
 
 export const ROLE_LABEL = {
   admin: 'مسؤول النظام',
   approvals: 'الموافقات',
   claims: 'الكليمز',
   member: 'مشترك',
+  provider: 'مقدم خدمة',
 };
 
 export const ROLE_HOME = {
@@ -17,6 +18,7 @@ export const ROLE_HOME = {
   approvals: '/approvals',
   claims: '/claims',
   member: '/member',
+  provider: '/portal',
 };
 
 const BCRYPT_ROUNDS = 10;
@@ -99,11 +101,17 @@ export function attachUser(db, config) {
     const token = readCookie(req, COOKIE_NAME);
     if (token) {
       const row = q.get(db, `SELECT s.token_hash, s.csrf_token, s.flash, s.expires_at,
-                                  u.id, u.email, u.full_name, u.role, u.employee_no, u.active
+                                  u.id, u.email, u.full_name, u.role, u.employee_no, u.active, u.provider_id,
+                                  p.name AS provider_name, p.type AS provider_type
                            FROM sessions s JOIN users u ON u.id = s.user_id
+                           LEFT JOIN providers p ON p.id = u.provider_id
                            WHERE s.token_hash = ?`, sha256(token));
       if (row && row.active && new Date(row.expires_at).getTime() > Date.now()) {
-        req.user = { id: row.id, email: row.email, full_name: row.full_name, role: row.role, employee_no: row.employee_no };
+        req.user = {
+          id: row.id, email: row.email, full_name: row.full_name, role: row.role,
+          employee_no: row.employee_no, provider_id: row.provider_id,
+          provider_name: row.provider_name, provider_type: row.provider_type,
+        };
         req.sessionRow = { tokenHash: row.token_hash, csrf: row.csrf_token, flash: row.flash };
         q.run(db, 'UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', nowIso(), row.token_hash);
       } else if (row) {
@@ -122,6 +130,20 @@ export function requireAuth(req, res, next) {
   if (!req.user) {
     const back = encodeURIComponent(req.originalUrl || '/');
     return res.redirect(302, `/login?next=${back}`);
+  }
+  next();
+}
+
+export function requireProvider(req, res, next) {
+  if (!req.user) return res.redirect(302, `/login?next=${encodeURIComponent(req.originalUrl || '/')}`);
+  if (req.user.role !== 'provider') {
+    return res.status(403).render('error', { title: 'غير مسموح', code: 403, message: 'الصفحة دي لمقدمي الخدمة بس.' });
+  }
+  if (!req.user.provider_id) {
+    return res.status(403).render('error', {
+      title: 'الحساب مش مربوط', code: 403,
+      message: 'حسابك مش مربوط بمقدم خدمة. كلّم مسؤول النظام.',
+    });
   }
   next();
 }
