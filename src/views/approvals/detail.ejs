@@ -2,7 +2,11 @@
 <div class="page-head">
   <div>
     <h1>الطلب <span class="num"><%= request.request_no %></span></h1>
-    <p class="muted">مقدّم من <%= request.member_name %><% if (request.employee_no) { %> — الرقم الوظيفي <span class="num"><%= request.employee_no %></span><% } %> في <%= formatDateTime(request.created_at) %></p>
+    <p class="muted">مقدّم من <%= request.member_name %><% if (request.employee_no) { %> — الرقم الوظيفي <span class="num"><%= request.employee_no %></span><% } %> في <%= formatDateTime(request.created_at) %>
+      <% if (request.source === 'provider') { %>
+        — <span class="badge info">مسجّل عن طريق <%= request.provider_name %><%= request.created_by_name ? ' (' + request.created_by_name + ')' : '' %></span>
+      <% } %>
+    </p>
   </div>
   <span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span>
 </div>

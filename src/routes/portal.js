@@ -1,8 +1,12 @@
 import express from 'express';
-import { q } from '../db/index.js';
-import { requireProvider } from '../lib/auth.js';
-import { providerScope, priceListFor, PROVIDER_TYPES, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
-import { id, HttpError } from '../lib/validate.js';
+import { q, tx } from '../db/index.js';
+import { requireProvider, setFlash } from '../lib/auth.js';
+import { providerScope, priceListFor, effectivePrice, PROVIDER_TYPES, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
+import { id, text, HttpError } from '../lib/validate.js';
+import { parseAmountToPiasters, computeClaim, formatEGP } from '../lib/money.js';
+import { nowIso } from '../lib/dates.js';
+import { notify, notifyRole, audit } from '../lib/notify.js';
+import crypto from 'node:crypto';
 import { docsFor } from './documents.js';
 
 const STATUS_LABEL = {
@@ -21,6 +25,40 @@ const CLAIM_LABEL = {
 };
 
 // بوابة مقدم الخدمة: المستشفى بيشوف حالاته وحالات الأطباء التابعين له، والطبيب بيشوف حالاته بس
+
+// ===== المشتركون المتاحون لمقدم الخدمة =====
+const allMembers = (db) => q.all(db, `SELECT id, full_name, employee_no FROM users
+                                      WHERE role = 'member' AND active = 1 ORDER BY full_name`);
+
+// مشتركو الطبيب = اللي ليهم طلب أو مطالبة أو موعد عنده
+const linkedMembers = (db, providerId) => q.all(db, `SELECT DISTINCT u.id, u.full_name, u.employee_no
+  FROM users u
+  WHERE u.role = 'member' AND u.active = 1 AND (
+    EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.member_id = u.id AND ar.provider_id = ?)
+    OR EXISTS (SELECT 1 FROM claims c WHERE c.member_id = u.id AND c.provider_id = ?)
+    OR EXISTS (SELECT 1 FROM appointments a WHERE a.member_id = u.id AND a.provider_id = ?)
+  ) ORDER BY u.full_name`, providerId, providerId, providerId);
+
+const membersForProvider = (db, provider) =>
+  (provider.type === 'doctor' ? linkedMembers(db, provider.id) : allMembers(db));
+
+const yearOf = () => String(new Date().getFullYear());
+
+const usedThisYear = (db, memberId, serviceId) => Number(q.get(db, `SELECT COUNT(*) AS c FROM approval_requests
+  WHERE member_id = ? AND service_id = ? AND status <> 'rejected' AND substr(created_at, 1, 4) = ?`,
+memberId, serviceId, yearOf())?.c || 0);
+
+const usageMatrix = (db, members) => {
+  const matrix = {};
+  for (const m of members) {
+    const rows = q.all(db, `SELECT service_id, COUNT(*) AS c FROM approval_requests
+      WHERE member_id = ? AND status <> 'rejected' AND substr(created_at, 1, 4) = ?
+      GROUP BY service_id`, m.id, yearOf());
+    matrix[m.id] = Object.fromEntries(rows.map((r) => [String(r.service_id), Number(r.c)]));
+  }
+  return matrix;
+};
+
 export default function portalRoutes(db) {
   const r = express.Router();
   r.use(requireProvider);
@@ -76,6 +114,132 @@ export default function portalRoutes(db) {
       STATUS_LABEL, CLAIM_LABEL, PROVIDER_TYPES,
       ownPriceCount: prices.filter((p) => p.own).length,
     });
+  });
+
+
+  // ===== طلب موافقة جديد من مقدم الخدمة =====
+  r.get('/requests/new', (req, res) => {
+    const { provider } = context(req);
+    const members = membersForProvider(db, provider);
+    const prices = priceListFor(db, provider.id);
+    res.render('portal/new-request', {
+      title: 'طلب موافقة جديد',
+      provider, members, prices,
+      usage: usageMatrix(db, members),
+      restrictedToLinked: provider.type === 'doctor',
+      form: {},
+      error: null,
+    });
+  });
+
+  r.post('/requests', (req, res) => {
+    const { provider } = context(req);
+    const members = membersForProvider(db, provider);
+    const prices = priceListFor(db, provider.id);
+    const render = (error) => res.status(400).render('portal/new-request', {
+      title: 'طلب موافقة جديد',
+      provider, members, prices,
+      usage: usageMatrix(db, members),
+      restrictedToLinked: provider.type === 'doctor',
+      form: req.body,
+      error,
+    });
+
+    let memberId; let serviceId; let amount; let diagnosis;
+    try {
+      memberId = id(req.body.member_id, { field: 'المشترك' });
+      serviceId = id(req.body.service_id, { field: 'الخدمة' });
+      diagnosis = text(req.body.diagnosis, { field: 'التشخيص', max: 900, min: 5 });
+      amount = parseAmountToPiasters(req.body.amount);
+      if (!amount) throw new HttpError(400, 'التكلفة التقديرية غير صحيحة (مثال: 1200 أو 1200.50).');
+    } catch (err) {
+      return render(err.message);
+    }
+
+    const member = members.find((m) => Number(m.id) === Number(memberId));
+    if (!member) {
+      return render(provider.type === 'doctor'
+        ? 'المشترك ده مش من مشتركيك. الطبيب بيعمل طلبات للمشتركين اللي ليهم طلب أو موعد عنده.'
+        : 'المشترك غير موجود.');
+    }
+
+    const service = q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', serviceId);
+    if (!service) return render('الخدمة غير متاحة.');
+
+    const priceInfo = effectivePrice(db, provider.id, serviceId, service.contract_price_piasters);
+    const estimate = computeClaim({
+      invoicePiasters: amount,
+      contractPricePiasters: priceInfo.price,
+      patientShareBps: service.patient_share_bps,
+      patientShareCapPiasters: service.patient_share_cap_piasters,
+      adminFeeBps: service.admin_fee_bps,
+    });
+
+    const used = usedThisYear(db, memberId, serviceId);
+    const limit = service.annual_limit_count ? Number(service.annual_limit_count) : null;
+    const overLimit = limit !== null && used >= limit;
+    const autoApprove = !service.requires_preapproval;
+    const notes = String(req.body.notes || '').trim().slice(0, 400);
+
+    let recommendation = diagnosis;
+    if (notes) recommendation += `\nملاحظات مقدم الخدمة: ${notes}`;
+    if (overLimit) recommendation += `\n[تنبيه النظام] المشترك استهلك ${used} من ${limit} مرة مسموحين سنويًا للخدمة دي.`;
+
+    const created = tx(db, () => {
+      const placeholder = 'TMP-' + crypto.randomUUID();
+      const now = nowIso();
+      const ins = q.run(db, `INSERT INTO approval_requests
+        (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
+         unit_price_piasters, patient_share_estimate_piasters, status, decided_by, decided_at, decision_reason,
+         created_by, source, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      placeholder, memberId, serviceId, provider.id, recommendation, amount, priceInfo.price, estimate.patientShare,
+      autoApprove ? 'approved' : 'pending',
+      autoApprove ? null : null,
+      autoApprove ? now : null,
+      autoApprove ? 'موافقة تلقائية — الخدمة مش محتاجة موافقة مسبقة.' : null,
+      req.user.id, 'provider', now, now);
+      const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
+      q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
+
+      let claimNo = null;
+      if (autoApprove) {
+        const claimIns = q.run(db, `INSERT INTO claims
+          (claim_no, approval_request_id, member_id, provider_id, service_id, unit_price_piasters, status, created_at, updated_at)
+          VALUES (?,?,?,?,?,?, 'received', ?, ?)`,
+        'TMP-' + crypto.randomUUID(), ins.lastId, memberId, provider.id, serviceId, priceInfo.price, now, now);
+        claimNo = `CLM-${new Date().getFullYear()}-${String(claimIns.lastId).padStart(4, '0')}`;
+        q.run(db, 'UPDATE claims SET claim_no = ? WHERE id = ?', claimNo, claimIns.lastId);
+        notifyRole(db, 'claims', {
+          title: 'مطالبة جديدة من موافقة تلقائية',
+          body: `المطالبة ${claimNo} من الطلب ${no} — ${service.name} / ${provider.name}.`,
+          link: `/claims/${claimIns.lastId}`,
+        });
+      } else {
+        notifyRole(db, 'approvals', {
+          title: 'طلب موافقة جديد من مقدم خدمة',
+          body: `${provider.name} قدّم طلب ${no} للمشترك ${member.full_name} — ${service.name}.${overLimit ? ' (تجاوز الحد السنوي)' : ''}`,
+          link: `/approvals/${ins.lastId}`,
+        });
+      }
+
+      notify(db, memberId, {
+        title: autoApprove ? `تمت الموافقة على طلب ${no}` : `طلب موافقة جديد ${no}`,
+        body: autoApprove
+          ? `${provider.name} قدّم طلب ${service.name} واتوافق عليه تلقائيًا (الخدمة مش محتاجة موافقة مسبقة). تحمّلك التقديري ${formatEGP(estimate.patientShare)}.`
+          : `${provider.name} قدّم طلب ${service.name}. تحمّلك التقديري ${formatEGP(estimate.patientShare)}. الطلب بانتظار قرار الموافقات.`,
+        link: `/member/requests/${ins.lastId}`,
+      });
+
+      audit(db, req.user.id, 'request.created', 'approval_request', ins.lastId,
+        { request_no: no, viaProvider: true, memberId, serviceId, overLimit, autoApprove });
+      return { id: ins.lastId, no, claimNo };
+    });
+
+    setFlash(db, req, created.claimNo
+      ? `تم تسجيل الطلب ${created.no} واتوافق عليه تلقائيًا، واتولّدت المطالبة ${created.claimNo}.`
+      : `تم تسجيل الطلب ${created.no} واتبعت لقسم الموافقات.`);
+    res.redirect(303, `/portal/requests/${created.id}`);
   });
 
   r.get('/requests', (req, res) => {

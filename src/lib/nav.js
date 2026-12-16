@@ -55,6 +55,7 @@ export function buildNav(db, user, currentPath = '') {
       items: [
         { label: 'نظرة عامة', href: '/portal', icon: 'home', exact: true },
         { label: 'طلبات الموافقة', href: '/portal/requests', icon: 'clipboard', badge: open || null },
+        { label: 'طلب موافقة جديد', href: '/portal/requests/new', icon: 'plus' },
         { label: 'المطالبات', href: '/portal/claims', icon: 'wallet', badge: claimsOpen || null },
         { label: 'قائمة الأسعار', href: '/portal/prices', icon: 'tag' },
         { label: 'الدفعات', href: '/portal/payments', icon: 'cash' },

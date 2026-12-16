@@ -86,6 +86,8 @@ export function migrate(db) {
   addColumn(db, 'providers', 'phone', 'TEXT');
   addColumn(db, 'providers', 'created_at', 'TEXT');
   addColumn(db, 'approval_requests', 'unit_price_piasters', 'INTEGER');
+  addColumn(db, 'approval_requests', 'created_by', 'INTEGER');
+  addColumn(db, 'approval_requests', 'source', "TEXT NOT NULL DEFAULT 'member'");
   addColumn(db, 'claims', 'unit_price_piasters', 'INTEGER');
   addColumn(db, 'services', 'description', 'TEXT');
   addColumn(db, 'services', 'unit', 'TEXT');

@@ -140,12 +140,37 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       const no = `REQ-${year}-${String(reqSeq).padStart(4, '0')}`;
       const r = q.run(db, `INSERT INTO approval_requests
         (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
-         unit_price_piasters, patient_share_estimate_piasters, status, decided_by, decided_at, decision_reason, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         unit_price_piasters, patient_share_estimate_piasters, status, decided_by, decided_at, decision_reason,
+         created_by, source, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       no, uid.member, sid[code], pid[providerKey], rec, amount, unitPrice, est.patientShare, status,
       decided ? uid.approvals : null, decidedDay ? daysAgo(decidedDay, 12) : null, reason,
+      uid.member, 'member',
       daysAgo(day, 9, 15), decidedDay ? daysAgo(decidedDay, 12) : daysAgo(day, 9, 15));
       requestIds.push({ id: r.lastId, no, code, providerKey, amount, unitPrice, status });
+    }
+
+    // ===== طلب مقدّم من مقدم الخدمة نفسه (د. أحمد سمير) =====
+    {
+      const code = 'PHYSIO-06';
+      const s2 = serviceByCode[code];
+      const unitPrice = priceOf('drOrtho', code);
+      const amount = 125000;
+      const est = computeClaim({
+        invoicePiasters: amount,
+        contractPricePiasters: unitPrice,
+        patientShareBps: s2.patient_share_bps,
+        patientShareCapPiasters: s2.patient_share_cap_piasters,
+        adminFeeBps: s2.admin_fee_bps,
+      });
+      const no = `REQ-${year}-${String(reqSeq + 1).padStart(4, '0')}`;
+      q.run(db, `INSERT INTO approval_requests
+        (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
+         unit_price_piasters, patient_share_estimate_piasters, status, created_by, source, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,'pending',?,?,?,?)`,
+      no, uid.member, sid[code], pid.drOrtho,
+      'تأهيل بعد إصابة الكتف — الطبيب طالب 6 جلسات علاج طبيعي.\nملاحظات مقدم الخدمة: الجلسات هتبدأ الأسبوع الجاي.',
+      amount, unitPrice, est.patientShare, uid['doctor.ortho@demo.local'], 'provider', daysAgo(1, 10), daysAgo(1, 10));
     }
 
     // ===== المطالبات الناتجة عن الطلبات المعتمدة =====

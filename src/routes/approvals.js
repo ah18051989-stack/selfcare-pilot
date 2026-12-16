@@ -28,6 +28,7 @@ const loadRequest = (db, rid) => q.get(db, `
          s.patient_share_bps, s.patient_share_cap_piasters, s.admin_fee_bps,
          p.name AS provider_name, p.type AS provider_type,
          m.full_name AS member_name, m.email AS member_email, m.employee_no,
+         cb.full_name AS created_by_name, cb.role AS created_by_role,
          u.full_name AS decided_by_name,
          c.id AS claim_id, c.claim_no, c.status AS claim_status
   FROM approval_requests ar
@@ -35,6 +36,7 @@ const loadRequest = (db, rid) => q.get(db, `
   JOIN providers p ON p.id = ar.provider_id
   JOIN users m ON m.id = ar.member_id
   LEFT JOIN users u ON u.id = ar.decided_by
+  LEFT JOIN users cb ON cb.id = ar.created_by
   LEFT JOIN claims c ON c.approval_request_id = ar.id
   WHERE ar.id = ?`, rid);
 

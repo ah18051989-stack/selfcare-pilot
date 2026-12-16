@@ -86,7 +86,7 @@ const newRequest = (client, { serviceId, providerId, amount, rec = 'توصية �
     estimated_amount: String(amount),
   });
 
-test('البذور: 7 مستخدمين، 6 مقدمي خدمة، 6 خدمات، 11 طلب، 6 مطالبات', async () => {
+test('البذور: 7 مستخدمين، 6 مقدمي خدمة، 6 خدمات، 12 طلب، 6 مطالبات', async () => {
   const app = await boot();
   try {
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 7);
@@ -94,7 +94,7 @@ test('البذور: 7 مستخدمين، 6 مقدمي خدمة، 6 خدمات، 
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers WHERE type = ?', 'doctor').c, 2);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users WHERE role = ?', 'provider').c, 3);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services').c, 6);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 11);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 12);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 6);
     assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM price_list_items').c >= 10);
     const statuses = q.all(app.db, 'SELECT DISTINCT status FROM approval_requests').map((r) => r.status).sort();
@@ -592,5 +592,162 @@ test('الدفع: دفعة مجمعة بتسدد مطالبات مقدم خدم�
     const hospitalBatch = q.get(app.db, "SELECT b.* FROM payment_batches b JOIN providers p ON p.id = b.provider_id WHERE p.type = 'hospital' ORDER BY b.id DESC LIMIT 1");
     const page = await provider.get('/portal/payments');
     assert.ok(page.text.includes(hospitalBatch.batch_no));
+  } finally { await app.close(); }
+});
+
+test('مقدم الخدمة: بيعمل طلب موافقة حقيقي بيظهر في الموافقات وفي حساب المشترك', async () => {
+  const app = await boot();
+  try {
+    const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'RAD-MRI'");
+
+    const provider = new Client(app.base);
+    await provider.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const form = await provider.get('/portal/requests/new');
+    assert.equal(form.status, 200);
+    assert.ok(form.text.includes('قواعد الطلب'));
+
+    const before = q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c;
+    const made = await provider.post('/portal/requests', {
+      member_id: String(member.id),
+      service_id: String(service.id),
+      amount: '3700',
+      diagnosis: 'صداع شديد مع زغللة — الطبيب طالب رنين على المخ بالصبغة.',
+      notes: 'الحالة مستعجلة',
+    });
+    assert.equal(made.status, 303);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, before + 1);
+
+    const created = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
+    assert.equal(created.status, 'pending');
+    assert.equal(created.source, 'provider');
+    assert.equal(created.unit_price_piasters, 360000); // سعر المستشفى مش سعر التعاقد
+    assert.equal(created.patient_share_estimate_piasters, 50000); // 20% بسقف 500
+    assert.ok(created.medical_recommendation.includes('ملاحظات مقدم الخدمة'));
+
+    // بيظهر في طابور الموافقات
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    const inbox = await approvals.get('/approvals?tab=pending');
+    assert.ok(inbox.text.includes(created.request_no));
+    const detail = await approvals.get('/approvals/' + created.id);
+    assert.ok(detail.text.includes('مسجّل عن طريق'));
+
+    // وبيظهر في حساب المشترك
+    const memberClient = new Client(app.base);
+    await memberClient.login('member@demo.local');
+    const myRequests = await memberClient.get('/member');
+    assert.ok(myRequests.text.includes(created.request_no));
+    const memberDetail = await memberClient.get('/member/requests/' + created.id);
+    assert.equal(memberDetail.status, 200);
+  } finally { await app.close(); }
+});
+
+test('مقدم الخدمة: خدمة مش محتاجة موافقة مسبقة بتتوافق تلقائيًا وبتولّد مطالبة', async () => {
+  const app = await boot();
+  try {
+    const lab = q.get(app.db, "SELECT * FROM providers WHERE type = 'lab'");
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'LAB-CBC'");
+    assert.equal(service.requires_preapproval, 0);
+
+    // حساب دخول للمعمل عشان نقدر نجرّب
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const acc = await admin.post('/admin/providers/' + lab.id + '/account', {
+      full_name: 'إدارة معمل النور', email: 'lab@demo.local', password: 'Lab@20260',
+    });
+    assert.equal(acc.status, 303);
+
+    const labClient = new Client(app.base);
+    const login = await labClient.login('lab@demo.local', 'Lab@20260');
+    assert.equal(login.status, 302);
+
+    const made = await labClient.post('/portal/requests', {
+      member_id: String(member.id),
+      service_id: String(service.id),
+      amount: '160',
+      diagnosis: 'متابعة صورة دم كاملة بناءً على طلب الطبيب.',
+    });
+    assert.equal(made.status, 303);
+
+    const created = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
+    assert.equal(created.status, 'approved');
+    assert.equal(created.source, 'provider');
+    const claim = q.get(app.db, 'SELECT * FROM claims WHERE approval_request_id = ?', created.id);
+    assert.ok(claim, 'المطالبة اتولدت تلقائيًا');
+    assert.equal(claim.status, 'received');
+    assert.equal(claim.unit_price_piasters, 14000);
+  } finally { await app.close(); }
+});
+
+test('مقدم الخدمة: الطبيب بيعمل طلبات لمشتركيه بس', async () => {
+  const app = await boot();
+  try {
+    const doctor = q.get(app.db, "SELECT * FROM providers WHERE type = 'doctor' AND name LIKE 'د. أحمد%'");
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
+
+    const doctorClient = new Client(app.base);
+    await doctorClient.login('doctor.ortho@demo.local', PROVIDER_PASSWORD);
+    const form = await doctorClient.get('/portal/requests/new');
+    assert.equal(form.status, 200);
+    assert.ok(form.text.includes('مشتركيه'));
+
+    // مشترك مرتبط بيه (ليه طلب عنده) — مسموح
+    const ok = await doctorClient.post('/portal/requests', {
+      member_id: String(member.id), service_id: String(service.id), amount: '450',
+      diagnosis: 'متابعة ألم الكتف بعد العلاج الطبيعي.',
+    });
+    assert.equal(ok.status, 303);
+
+    // مشترك جديد مش مرتبط بيه — مرفوض
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    await admin.post('/admin/users', {
+      full_name: 'مشترك جديد', email: 'new.member@demo.local', role: 'member', password: 'NewMember@123', employee_no: 'EMP-9001',
+    });
+    const newMember = q.get(app.db, "SELECT * FROM users WHERE email = 'new.member@demo.local'");
+    const refused = await doctorClient.post('/portal/requests', {
+      member_id: String(newMember.id), service_id: String(service.id), amount: '450',
+      diagnosis: 'محاولة لمشترك مش من مشتركي الطبيب.',
+    });
+    assert.equal(refused.status, 400);
+  } finally { await app.close(); }
+});
+
+test('مقدم الخدمة: تجاوز الحد السنوي بيتسجل كتنبيه في الطلب', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
+    const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
+    // نستهلك الحد المسموح (12 استشارة في السنة)
+    for (let i = 0; i < service.annual_limit_count; i += 1) {
+      q.run(app.db, `INSERT INTO approval_requests
+        (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
+         unit_price_piasters, patient_share_estimate_piasters, status, created_by, source, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?, 'approved', ?, 'provider', ?, ?)`,
+      'SEED-LIMIT-' + i, member.id, service.id, clinic.id, 'استهلاك سابق', 40000, 40000, 8000, member.id,
+      new Date().toISOString().slice(0, 19) + 'Z', new Date().toISOString().slice(0, 19) + 'Z');
+    }
+
+    const clinicAccount = new Client(app.base);
+    await clinicAccount.login('admin@demo.local');
+    await clinicAccount.post('/admin/providers/' + clinic.id + '/account', {
+      full_name: 'إدارة عيادات الشفاء', email: 'clinic@demo.local', password: 'Clinic@2026',
+    });
+    const clinicClient = new Client(app.base);
+    await clinicClient.login('clinic@demo.local', 'Clinic@2026');
+
+    const made = await clinicClient.post('/portal/requests', {
+      member_id: String(member.id), service_id: String(service.id), amount: '420',
+      diagnosis: 'استشارة إضافية بعد استهلاك الحد السنوي.',
+    });
+    assert.equal(made.status, 303);
+    const created = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
+    assert.ok(created.medical_recommendation.includes('تنبيه النظام'));
+    assert.equal(created.status, 'pending');
   } finally { await app.close(); }
 });

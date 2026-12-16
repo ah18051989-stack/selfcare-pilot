@@ -339,3 +339,7 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 }
 
 .bars-group-title { margin: .6rem 0 .2rem; font-size: .78rem; color: var(--muted); font-weight: 700; }
+
+/* ===== صندوق القواعد في طلب مقدم الخدمة ===== */
+.rules-box { border: 1px solid var(--line); border-radius: 12px; padding: .7rem .9rem; background: #f8fbfc; }
+.rules-box .breakdown td { padding: .3rem 0; font-size: .88rem; }

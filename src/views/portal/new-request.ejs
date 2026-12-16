@@ -1,0 +1,146 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>طلب موافقة جديد</h1>
+    <p class="muted">
+      <%= provider.name %> — <%= PROVIDER_TYPES[provider.type] || provider.type %>.
+      الطلب بيتسجل باسم المشترك، ويظهر في طابور الموافقات وفي حسابه، وبيتحسب بقواعد الموافقة المسبقة والحدود.
+    </p>
+  </div>
+  <a class="btn btn-outline" href="/portal/requests">رجوع للطلبات</a>
+</div>
+
+<% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>بيانات الطلب</h2>
+    <form method="post" action="/portal/requests" class="stack" id="provider-request-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="form-grid">
+        <label>
+          <span>المشترك</span>
+          <select name="member_id" id="member_id" required>
+            <option value="">— اختار —</option>
+            <% members.forEach((m) => { %>
+              <option value="<%= m.id %>" <%= String(form.member_id || '') === String(m.id) ? 'selected' : '' %>>
+                <%= m.full_name %><%= m.employee_no ? ' — ' + m.employee_no : '' %>
+              </option>
+            <% }) %>
+          </select>
+          <small class="hint"><%= restrictedToLinked ? 'الطبيب بيعمل طلبات لمشتركيه (اللي ليهم طلب أو موعد عنده).' : 'المستشفى/الجهة تقدر تعمل طلب لأي مشترك.' %></small>
+        </label>
+
+        <label>
+          <span>الخدمة (من قائمة أسعارك)</span>
+          <select name="service_id" id="service_id" required>
+            <option value="">— اختار —</option>
+            <% prices.forEach((row) => { %>
+              <option value="<%= row.service.id %>"
+                data-price="<%= row.price %>"
+                data-share="<%= row.service.patient_share_bps %>"
+                data-cap="<%= row.service.patient_share_cap_piasters === null ? '' : row.service.patient_share_cap_piasters %>"
+                data-preapproval="<%= row.service.requires_preapproval %>"
+                data-limit="<%= row.service.annual_limit_count || '' %>"
+                data-source="<%= row.source %>"
+                <%= String(form.service_id || '') === String(row.service.id) ? 'selected' : '' %>>
+                <%= row.service.name %> — <%= formatEGP(row.price) %>
+              </option>
+            <% }) %>
+          </select>
+        </label>
+
+        <label>
+          <span>التكلفة التقديرية (ج.م)</span>
+          <input name="amount" id="amount" dir="ltr" inputmode="decimal" required
+                 value="<%= form.amount || '' %>" placeholder="1200.00">
+        </label>
+
+        <label>
+          <span>ملاحظات (اختياري)</span>
+          <input name="notes" maxlength="400" value="<%= form.notes || '' %>" placeholder="مثال: الجلسات هتبدأ الأسبوع الجاي">
+        </label>
+      </div>
+
+      <label>
+        <span>التشخيص والتوصية الطبية</span>
+        <textarea name="diagnosis" maxlength="900" required
+          placeholder="الشكوى والتشخيص وطلب الطبيب…"><%= form.diagnosis || '' %></textarea>
+        <small class="hint">الحد الأقصى 900 حرف. الطلب بيتبعت لقسم الموافقات فورًا.</small>
+      </label>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">تسجيل الطلب</button>
+        <a class="btn btn-outline" href="/portal/requests">إلغاء</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>قواعد الطلب</h2>
+    <div id="rules-box" class="rules-box">
+      <p class="muted">اختار المشترك والخدمة عشان تشوف القواعد والتحمّل التقديري.</p>
+    </div>
+    <p class="hint">
+      القواعد بتتطبق تلقائيًا: الخدمة اللي مش محتاجة موافقة مسبقة بتتوافق فورًا وبتتولّد مطالبة،
+      والخدمة اللي محتاجة موافقة بتروح لقسم الموافقات، وتجاوز الحد السنوي بيتسجّل كتنبيه في الطلب.
+    </p>
+  </div>
+</div>
+
+<script id="usage-matrix" type="application/json"><%- JSON.stringify(usage) %></script>
+<script>
+  (function () {
+    var usageEl = document.getElementById('usage-matrix');
+    var usage = {};
+    if (usageEl) { try { usage = JSON.parse(usageEl.textContent || '{}'); } catch (e) { usage = {}; } }
+    var member = document.getElementById('member_id');
+    var service = document.getElementById('service_id');
+    var amount = document.getElementById('amount');
+    var box = document.getElementById('rules-box');
+    if (!member || !service || !box) return;
+
+    function fmt(p) { return (Number(p) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ج.م'; }
+
+    function render() {
+      var opt = service.options[service.selectedIndex];
+      if (!opt || !opt.value) {
+        box.innerHTML = '<p class="muted">اختار المشترك والخدمة عشان تشوف القواعد والتحمّل التقديري.</p>';
+        return;
+      }
+      var price = Number(opt.getAttribute('data-price'));
+      var share = Number(opt.getAttribute('data-share')) / 100;
+      var capRaw = opt.getAttribute('data-cap');
+      var cap = capRaw === '' ? null : Number(capRaw);
+      var preapproval = opt.getAttribute('data-preapproval') === '1';
+      var limitRaw = opt.getAttribute('data-limit');
+      var limit = limitRaw === '' ? null : Number(limitRaw);
+      var source = opt.getAttribute('data-source');
+      var used = member.value && usage[member.value] ? (usage[member.value][opt.value] || 0) : 0;
+      var est = Number(amount.value.replace(/[,\s]/g, '')) * 100;
+      var shareAmount = Number.isFinite(est) && est > 0 ? Math.round(Math.min(est, price) * share) : 0;
+      if (cap !== null) shareAmount = Math.min(shareAmount, cap);
+
+      var rows = [];
+      rows.push(['سعر الخدمة عندك', fmt(price) + (source === 'provider' ? ' (سعر خاص)' : source === 'parent' ? ' (سعر المستشفى)' : ' (سعر التعاقد)')]);
+      rows.push(['تحمّل المريض', (share * 100).toFixed(1) + '%' + (cap !== null ? ' بحد أقصى ' + fmt(cap) : '')]);
+      rows.push(['موافقة مسبقة', preapproval ? 'مطلوبة — الطلب بيروح لقسم الموافقات' : 'مش مطلوبة — بيتوافق تلقائيًا وبتتولّد مطالبة']);
+      rows.push(['الحد السنوي', limit ? limit + ' مرة — استُهلك ' + used : 'مفيش حد محدد']);
+      if (shareAmount) rows.push(['التحمّل التقديري للمريض', fmt(shareAmount)]);
+
+      var html = '<table class="breakdown"><tbody>';
+      rows.forEach(function (r) { html += '<tr><td>' + r[0] + '</td><td class="num">' + r[1] + '</td></tr>'; });
+      html += '</tbody></table>';
+      if (limit && used >= limit) {
+        html += '<div class="flash flash-warn" style="margin-top:.7rem">المشترك استهلك الحد السنوي للخدمة دي (' + used + ' من ' + limit + '). الطلب هيتسجل بتنبيه لقسم الموافقات.</div>';
+      }
+      box.innerHTML = html;
+    }
+
+    member.addEventListener('change', render);
+    service.addEventListener('change', render);
+    amount.addEventListener('input', render);
+    render();
+  })();
+</script>
+<%- include('../partials/footer') %>

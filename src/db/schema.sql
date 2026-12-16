@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   medical_recommendation      TEXT NOT NULL,
   estimated_amount_piasters   INTEGER NOT NULL CHECK (estimated_amount_piasters > 0),
   unit_price_piasters         INTEGER,
+  created_by                  INTEGER REFERENCES users(id),
+  source                      TEXT NOT NULL DEFAULT 'member',
   patient_share_estimate_piasters INTEGER NOT NULL DEFAULT 0,
   status                      TEXT NOT NULL CHECK (status IN ('pending','approved','rejected','documents_requested')),
   decided_by                  INTEGER REFERENCES users(id),
