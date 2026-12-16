@@ -59,12 +59,13 @@
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>كود الخدمة</th><th>الخدمة</th><th>مقدم الخدمة</th><th>الحالة</th><th>القيمة</th><th>الطلب</th><th>المطالبة</th><th>رقم الإنفويس</th><th>الباتش</th></tr></thead>
+      <thead><tr><th>كود الخدمة</th><th>الخدمة</th><th>النتيجة / المكتوب</th><th>مقدم الخدمة</th><th>الحالة</th><th>القيمة</th><th>الطلب</th><th>المطالبة</th><th>رقم الإنفويس</th><th>الباتش</th></tr></thead>
       <tbody>
         <% services.forEach((s) => { %>
         <tr>
           <td class="num"><a href="/s/<%= s.service_code %>"><%= s.service_code %></a></td>
           <td><%= s.service_name %><br><small class="muted num"><%= s.service_code_ref %></small></td>
+          <td class="small"><%= s.result_note || '—' %></td>
           <td><%= s.provider_name %></td>
           <td><span class="badge <%= tone(s.status) %>"><%= REQUEST_STATUS[s.status] %></span></td>
           <td class="num"><%= formatEGP(s.estimated_amount_piasters) %></td>
