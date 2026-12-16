@@ -9,6 +9,7 @@ import { notify, notifyRole, audit } from '../lib/notify.js';
 import crypto from 'node:crypto';
 import { docsFor } from './documents.js';
 import { findApplicable, consumeAuth, activeAuthMatrix, authState, authStateLabel } from '../lib/preauth.js';
+import { nextServiceCode } from '../lib/codes.js';
 
 const STATUS_LABEL = {
   pending: 'قيد المراجعة',
@@ -216,7 +217,7 @@ export default function portalRoutes(db) {
         : autoApprove ? 'موافقة تلقائية — الخدمة مش محتاجة موافقة مسبقة.' : null,
       req.user.id, 'provider', now, now);
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
-      q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
+      q.run(db, 'UPDATE approval_requests SET request_no = ?, service_code = ? WHERE id = ?', no, nextServiceCode(db), ins.lastId);
       if (preAuth) {
         q.run(db, 'UPDATE approval_requests SET pre_auth_id = ? WHERE id = ?', preAuth.id, ins.lastId);
         consumeAuth(db, preAuth, amount);
@@ -271,7 +272,7 @@ export default function portalRoutes(db) {
     const where = tab === 'open' ? "ar.status IN ('pending','documents_requested')"
       : tab === 'decided' ? "ar.status IN ('approved','rejected')" : '1 = 1';
     const m = marks(scope);
-    const rows = q.all(db, `SELECT ar.*, s.name AS service_name, s.code AS service_code,
+    const rows = q.all(db, `SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, s.code AS service_code,
                                    m.full_name AS member_name, m.employee_no, p.name AS provider_name,
                                    c.claim_no
                             FROM approval_requests ar
@@ -297,16 +298,18 @@ export default function portalRoutes(db) {
     const { provider, scope } = context(req);
     const rid = id(req.params.id, { field: 'الطلب' });
     const m = marks(scope);
-    const row = q.get(db, `SELECT ar.*, s.name AS service_name, s.code AS service_code,
+    const row = q.get(db, `SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, s.code AS service_code,
                                   COALESCE(ar.unit_price_piasters, s.contract_price_piasters) AS contract_price_piasters,
                                   s.patient_share_bps, s.patient_share_cap_piasters,
                                   m.full_name AS member_name, m.employee_no, p.name AS provider_name,
-                                  c.claim_no, c.status AS claim_status
+                                  c.claim_no, c.status AS claim_status,
+                                  v.visit_no, v.visit_date
                            FROM approval_requests ar
                            JOIN services s ON s.id = ar.service_id
                            JOIN users m ON m.id = ar.member_id
                            JOIN providers p ON p.id = ar.provider_id
                            LEFT JOIN claims c ON c.approval_request_id = ar.id
+                           LEFT JOIN visits v ON v.id = ar.visit_id
                            WHERE ar.id = ? AND ar.provider_id IN (${m})`, rid, ...scope);
     if (!row) throw new HttpError(404, 'الطلب غير موجود أو مش تابع لمقدم الخدمة ده.');
     res.render('portal/request-detail', {

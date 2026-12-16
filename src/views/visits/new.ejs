@@ -1,0 +1,106 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>كشف إلكتروني جديد</h1>
+    <p class="muted">اكتب الشكوى والتشخيص وخطة العلاج، واختار الخدمات اللي بتطلبها — كل خدمة بتتربط بكود الكشف.</p>
+  </div>
+  <a class="btn btn-outline" href="/visits">رجوع</a>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
+    <form method="post" action="/visits" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="form-grid">
+        <label><span>المشترك</span>
+          <select name="member_id" required>
+            <option value="">— اختار —</option>
+            <% members.forEach((m) => { %>
+            <option value="<%= m.id %>" <%= String(form.member_id || '') === String(m.id) ? 'selected' : '' %>>
+              <%= m.full_name %><%= m.employee_no ? ' — ' + m.employee_no : '' %>
+            </option>
+            <% }) %>
+          </select>
+          <% if (provider.type === 'doctor') { %><small class="hint">بتظهر مشتركيك بس (اللي ليهم طلب أو مطالبة أو موعد عندك).</small><% } %>
+        </label>
+        <label><span>تاريخ الكشف</span>
+          <input type="date" name="visit_date" dir="ltr" required value="<%= form.visit_date || today %>">
+        </label>
+      </div>
+
+      <label><span>الشكوى</span>
+        <input name="complaint" maxlength="500" data-dictate value="<%= form.complaint || '' %>" placeholder="مثال: صداع متكرر من أسبوعين">
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="complaint" hidden>🎤 اكتب بالصوت</button>
+      </label>
+
+      <label><span>التشخيص</span>
+        <textarea name="diagnosis" maxlength="900" data-dictate placeholder="التشخيص المبدئي…"><%= form.diagnosis || '' %></textarea>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="diagnosis" hidden>🎤 اكتب بالصوت</button>
+      </label>
+
+      <label><span>خطة العلاج / الأوامر الطبية</span>
+        <textarea name="plan" maxlength="1200" data-dictate placeholder="العلاج والأوامر: أدوية، أشعة، تحاليل، متابعة…"><%= form.plan || '' %></textarea>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="plan" hidden>🎤 اكتب بالصوت</button>
+        <small class="hint">زرار المايك بيكتب بالصوت لو المتصفح بيدعم Web Speech API، ولو مش مدعوم بتكتب عادي.</small>
+      </label>
+
+      <div>
+        <span class="label">الخدمات المطلوبة على الكشف</span>
+        <div class="check-grid">
+          <% services.forEach((s) => { %>
+          <label class="check">
+            <input type="checkbox" name="service_ids" value="<%= s.id %>"
+              <%= (form.service_ids ? [].concat(form.service_ids).map(String).includes(String(s.id)) : false) ? 'checked' : '' %>>
+            <span><%= s.name %> <small class="muted">— <%= s.category %> (<span class="num"><%= s.code %></span>)</small></span>
+          </label>
+          <% }) %>
+        </div>
+        <small class="hint">تقدر تفتح الكشف من غير خدمات وتضيفها بعدين من صفحة الكشف.</small>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">فتح الكشف</button>
+        <a class="btn btn-outline" href="/visits">إلغاء</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>إزاي بتشتغل المنظومة</h2>
+    <ol class="steps">
+      <li>الكشف بياخد كود واحد زي <span class="num">VIS-2026-0001</span>.</li>
+      <li>كل خدمة بتتحط على الكشف بتاخد كود خدمة زي <span class="num">SVC-2026-0001</span> وبتتربط بالكشف.</li>
+      <li>الخدمة اللي مش محتاجة موافقة أو متغطية بموافقة مسبقة بتتوافق فورًا وبتتولّد مطالبة، وغيرها بيروح لقسم الموافقات.</li>
+      <li>مقدم الخدمة بيقدّم المطالبات في باتش، وكل خدمة بتاخد رقم إنفويس حسب ترتيبها في الباتش.</li>
+      <li>الكليمز بتعرض كود الكشف + كود الخدمة + رقم الإنفويس، وكلهم بيفتحوا صفحاتهم.</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    document.querySelectorAll('.mic-btn').forEach(function (btn) {
+      if (!SR) return;
+      btn.hidden = false;
+      btn.addEventListener('click', function () {
+        var field = btn.parentElement.querySelector('[data-dictate]');
+        if (!field) return;
+        var rec = new SR();
+        rec.lang = 'ar-EG';
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        btn.textContent = '🎙️ بيتكلم…';
+        rec.onresult = function (e) {
+          var said = e.results[0][0].transcript;
+          field.value = (field.value ? field.value + ' ' : '') + said;
+        };
+        rec.onerror = function () { btn.textContent = '🎤 اكتب بالصوت'; };
+        rec.onend = function () { btn.textContent = '🎤 اكتب بالصوت'; };
+        rec.start();
+      });
+    });
+  })();
+</script>
+<%- include('../partials/footer') %>

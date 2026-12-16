@@ -1,0 +1,52 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الكشوف الإلكترونية</h1>
+    <p class="muted">
+      كل كشف إلكتروني بياخد كود واحد (زي <span class="num">VIS-2026-0001</span>)، وكل الخدمات اللي بيتكتبها الطبيب
+      — استشارة، أشعة، تحاليل، أدوية — بتتربط بالكشف ده وبتاخد كود خدمة خاص بيها.
+    </p>
+  </div>
+  <% if (canCreate) { %><a class="btn btn-primary" href="/visits/new">+ كشف إلكتروني جديد</a><% } %>
+</div>
+
+<div class="grid cols-3">
+  <div class="stat"><div class="label">كشوف مفتوحة</div><div class="value"><%= counts.open || 0 %></div></div>
+  <div class="stat"><div class="label">إجمالي الكشوف</div><div class="value"><%= counts.total || 0 %></div></div>
+  <div class="stat"><div class="label">الكشوف بتوصل لكل الخدمات والكليمز</div><div class="value sm">كود واحد للكشف</div></div>
+</div>
+
+<div class="tabs">
+  <a href="/visits" class="<%= status ? '' : 'active' %>">الكل</a>
+  <a href="/visits?status=open" class="<%= status === 'open' ? 'active' : '' %>">مفتوحة</a>
+  <a href="/visits?status=closed" class="<%= status === 'closed' ? 'active' : '' %>">مقفولة</a>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty">مفيش كشوف في القسم ده لسه.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>كود الكشف</th><th>المشترك</th><th>مقدم الخدمة</th><th>الطبيب</th><th>التاريخ</th><th>الخدمات</th><th>القيمة التقديرية</th><th>مطالبات</th><th>الحالة</th><th></th></tr></thead>
+      <tbody>
+        <% rows.forEach((v) => { %>
+        <tr>
+          <td class="num"><a href="/visits/<%= v.id %>"><%= v.visit_no %></a></td>
+          <td><%= v.member_name %><% if (v.employee_no) { %><br><small class="muted num"><%= v.employee_no %></small><% } %></td>
+          <td><%= v.provider_name %></td>
+          <td><%= v.doctor_name || '—' %></td>
+          <td class="num"><%= v.visit_date %></td>
+          <td class="num"><%= v.services_count %></td>
+          <td class="num"><%= formatEGP(v.total_piasters || 0) %></td>
+          <td class="num"><%= v.claims_count %></td>
+          <td><span class="badge <%= v.status === 'open' ? 'ok' : 'info' %>"><%= VISIT_STATUS[v.status] %></span></td>
+          <td><a class="btn btn-outline btn-sm" href="/visits/<%= v.id %>">تفاصيل</a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

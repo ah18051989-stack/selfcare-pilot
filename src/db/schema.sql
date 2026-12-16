@@ -263,3 +263,38 @@ CREATE INDEX IF NOT EXISTS idx_appointments_provider ON appointments(provider_id
 CREATE INDEX IF NOT EXISTS idx_preauth_member ON pre_authorizations(member_id, valid_to DESC);
 CREATE INDEX IF NOT EXISTS idx_preauth_status ON pre_authorizations(status, valid_to);
 CREATE INDEX IF NOT EXISTS idx_preauth_services ON pre_authorization_services(service_id);
+
+-- ===== منظومة الكشف الإلكتروني =====
+-- كل كشف بياخد كود واحد، وكل خدمة (استشارة/أشعة/تحاليل/دواء) بتتربط بالكشف ده.
+CREATE TABLE IF NOT EXISTS visits (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  visit_no    TEXT NOT NULL UNIQUE,
+  member_id   INTEGER NOT NULL REFERENCES users(id),
+  provider_id INTEGER NOT NULL REFERENCES providers(id),
+  doctor_id   INTEGER REFERENCES users(id),
+  visit_date  TEXT NOT NULL,
+  complaint   TEXT,
+  diagnosis   TEXT,
+  plan        TEXT,
+  notes       TEXT,
+  status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  created_by  INTEGER REFERENCES users(id),
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+-- باتش تقديم المطالبات من مقدم الخدمة: كل خدمة في الباتش بتاخد رقم إنفويس حسب ترتيبها
+CREATE TABLE IF NOT EXISTS claim_batches (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_no    TEXT NOT NULL UNIQUE,
+  provider_id INTEGER NOT NULL REFERENCES providers(id),
+  note        TEXT,
+  created_by  INTEGER REFERENCES users(id),
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_visits_member ON visits(member_id, visit_date DESC);
+CREATE INDEX IF NOT EXISTS idx_visits_provider ON visits(provider_id, visit_date DESC);
+CREATE INDEX IF NOT EXISTS idx_requests_visit ON approval_requests(visit_id);
+CREATE INDEX IF NOT EXISTS idx_claim_batches_provider ON claim_batches(provider_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_claims_batch ON claims(batch_id);

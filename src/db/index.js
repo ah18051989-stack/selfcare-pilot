@@ -88,6 +88,10 @@ export function migrate(db) {
   addColumn(db, 'approval_requests', 'unit_price_piasters', 'INTEGER');
   addColumn(db, 'approval_requests', 'created_by', 'INTEGER');
   addColumn(db, 'approval_requests', 'pre_auth_id', 'INTEGER');
+  addColumn(db, 'approval_requests', 'visit_id', 'INTEGER');
+  addColumn(db, 'approval_requests', 'service_code', 'TEXT');
+  addColumn(db, 'claims', 'batch_id', 'INTEGER');
+  addColumn(db, 'claims', 'batch_position', 'INTEGER');
   addColumn(db, 'approval_requests', 'source', "TEXT NOT NULL DEFAULT 'member'");
   addColumn(db, 'claims', 'unit_price_piasters', 'INTEGER');
   addColumn(db, 'services', 'description', 'TEXT');

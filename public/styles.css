@@ -343,3 +343,28 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 /* ===== صندوق القواعد في طلب مقدم الخدمة ===== */
 .rules-box { border: 1px solid var(--line); border-radius: 12px; padding: .7rem .9rem; background: #f8fbfc; }
 .rules-box .breakdown td { padding: .3rem 0; font-size: .88rem; }
+
+/* شبكة اختيار الخدمات في الكشف الإلكتروني */
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+  max-height: 320px;
+  overflow: auto;
+  padding: 0.25rem;
+}
+.check-grid .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border, #e2e8ec);
+  border-radius: 10px;
+  font-weight: 400;
+  background: #fff;
+}
+.check-grid .check input { margin-top: 0.2rem; }
+.mic-btn { margin-top: 0.35rem; }
+.steps { margin: 0; padding-inline-start: 1.2rem; line-height: 1.9; color: var(--muted, #5a6b76); }
+.steps li { margin-bottom: 0.35rem; }

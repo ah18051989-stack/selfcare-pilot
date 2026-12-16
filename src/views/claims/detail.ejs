@@ -12,6 +12,9 @@
     <h2>بيانات المطالبة</h2>
     <dl class="kv">
       <dt>الخدمة</dt><dd><%= claim.service_name %> — <span class="num"><%= claim.service_code %></span></dd>
+      <dt>كود الخدمة</dt><dd class="num"><% if (claim.svc_code) { %><a href="/s/<%= claim.svc_code %>"><%= claim.svc_code %></a><% } else { %>—<% } %></dd>
+      <dt>كود الكشف</dt><dd class="num"><% if (claim.visit_no) { %><a href="/v/<%= claim.visit_no %>"><%= claim.visit_no %></a> <small class="muted">(<%= claim.visit_date %>)</small><% } else { %>—<% } %></dd>
+      <dt>باتش التقديم</dt><dd class="num"><%= claim.batch_no || '—' %><% if (claim.batch_position) { %> — ترتيب <%= claim.batch_position %><% } %></dd>
       <dt>مقدم الخدمة</dt><dd><%= claim.provider_name %></dd>
       <dt>التوصية الطبية</dt><dd style="font-weight:400"><%= claim.medical_recommendation %></dd>
       <dt>المبلغ التقديري وقت الموافقة</dt><dd class="num"><%= formatEGP(claim.estimated_amount_piasters) %></dd>

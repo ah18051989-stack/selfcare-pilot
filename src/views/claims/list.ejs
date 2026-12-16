@@ -29,13 +29,16 @@
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>المطالبة</th><th>المشترك</th><th>الخدمة</th>
+        <tr><th>المطالبة</th><th>كود الخدمة</th><th>كود الكشف</th><th>رقم الإنفويس</th><th>المشترك</th><th>الخدمة</th>
         <th>قيمة الفاتورة</th><th>صافي الوثيقة</th><th>المسدّد</th><th>الحالة</th><th></th></tr>
       </thead>
       <tbody>
         <% rows.forEach((c) => { %>
         <tr>
-          <td class="num"><%= c.claim_no %></td>
+          <td class="num"><a href="/claims/<%= c.id %>"><%= c.claim_no %></a></td>
+          <td class="num"><% if (c.svc_code) { %><a href="/s/<%= c.svc_code %>"><%= c.svc_code %></a><% } else { %>—<% } %></td>
+          <td class="num"><% if (c.visit_no) { %><a href="/v/<%= c.visit_no %>"><%= c.visit_no %></a><% } else { %>—<% } %></td>
+          <td class="num"><%= c.invoice_no || '—' %></td>
           <td><%= c.member_name %></td>
           <td><%= c.service_name %><br><small class="muted"><%= c.provider_name %></small></td>
           <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>

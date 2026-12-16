@@ -24,12 +24,17 @@ const loadClaim = (db, cid) => q.get(db, `
          p.name AS provider_name, p.type AS provider_type,
          m.full_name AS member_name, m.email AS member_email, m.employee_no,
          ar.request_no, ar.medical_recommendation, ar.estimated_amount_piasters,
+         ar.service_code AS svc_code, ar.visit_id,
+         v.visit_no, v.visit_date,
+         cb.batch_no,
          cu.full_name AS calculated_by_name
   FROM claims c
   JOIN services s ON s.id = c.service_id
   JOIN providers p ON p.id = c.provider_id
   JOIN users m ON m.id = c.member_id
   JOIN approval_requests ar ON ar.id = c.approval_request_id
+  LEFT JOIN visits v ON v.id = ar.visit_id
+  LEFT JOIN claim_batches cb ON cb.id = c.batch_id
   LEFT JOIN users cu ON cu.id = c.calculated_by
   WHERE c.id = ?`, cid);
 
@@ -43,11 +48,15 @@ export default function claimsRoutes(db) {
     const where = tab === 'all' ? '1 = 1' : 'c.status = ?';
     const params = tab === 'all' ? [] : [tab];
     const rows = q.all(db, `
-      SELECT c.*, s.name AS service_name, p.name AS provider_name, m.full_name AS member_name
+      SELECT c.*, s.name AS service_name, p.name AS provider_name, m.full_name AS member_name,
+             ar.service_code AS svc_code, ar.request_no, v.visit_no, v.id AS visit_id, cb.batch_no
       FROM claims c
       JOIN services s ON s.id = c.service_id
       JOIN providers p ON p.id = c.provider_id
       JOIN users m ON m.id = c.member_id
+      JOIN approval_requests ar ON ar.id = c.approval_request_id
+      LEFT JOIN visits v ON v.id = ar.visit_id
+      LEFT JOIN claim_batches cb ON cb.id = c.batch_id
       WHERE ${where}
       ORDER BY CASE c.status WHEN 'received' THEN 0 WHEN 'calculated' THEN 1 WHEN 'partially_paid' THEN 2 ELSE 3 END,
                c.created_at DESC, c.id DESC

@@ -973,3 +973,166 @@ test('موافقة مسبقة: تعديل المدة والعدد بيتسجل �
     assert.ok(after.reason.includes('زيادة الجلسات'));
   } finally { await app.close(); }
 });
+
+
+// ===== منظومة الكشف الإلكتروني =====
+const dayIso = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+
+const openVisit = (client, { memberId, serviceIds, date = dayIso(0), complaint = 'ألم ومتابعة', diagnosis = 'تشخيص مبدئي', plan = 'خطة علاج' }) =>
+  client.post('/visits', {
+    member_id: String(memberId), visit_date: date, complaint, diagnosis, plan,
+    service_ids: serviceIds.map(String),
+  });
+
+test('الكشف الإلكتروني: كشف بكود واحد وخدمات بأكواد مترابطة', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
+    const services = q.all(app.db, "SELECT * FROM services WHERE code IN ('LAB-CBC','RAD-MRI') ORDER BY id");
+
+    const hosp = new Client(app.base);
+    await hosp.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const form = await hosp.get('/visits/new');
+    assert.equal(form.status, 200);
+    assert.ok(form.text.includes('mic-btn'), 'زرار المايك لازم يكون في الفورم');
+
+    const made = await openVisit(hosp, { memberId: member.id, serviceIds: services.map((s) => s.id) });
+    assert.equal(made.status, 303);
+
+    const visit = q.get(app.db, 'SELECT * FROM visits ORDER BY id DESC LIMIT 1');
+    assert.match(visit.visit_no, /^VIS-\d{4}-\d{4}$/);
+    assert.equal(Number(visit.provider_id), Number(hospital.id));
+
+    const rows = q.all(app.db, 'SELECT * FROM approval_requests WHERE visit_id = ? ORDER BY id', visit.id);
+    assert.equal(rows.length, 2);
+    for (const row of rows) {
+      assert.match(row.service_code, /^SVC-\d{4}-\d{4}$/);
+      assert.equal(Number(row.member_id), Number(member.id));
+    }
+
+    const detail = await hosp.get('/visits/' + visit.id);
+    assert.equal(detail.status, 200);
+    assert.ok(detail.text.includes(visit.visit_no));
+    for (const row of rows) assert.ok(detail.text.includes(row.service_code));
+
+    // أكواد الخدمة والكشف بيرحّلوا للصفحة الصح حسب الحساب
+    const memberClient = new Client(app.base);
+    await memberClient.login('member@demo.local');
+    const memberVisit = await memberClient.get('/visits');
+    assert.equal(memberVisit.status, 200);
+    assert.ok(memberVisit.text.includes(visit.visit_no));
+    const memberService = await memberClient.get('/s/' + rows[0].service_code);
+    assert.equal(memberService.status, 303);
+    assert.equal(memberService.location, `/member/requests/${rows[0].id}`);
+    const memberVisitLink = await memberClient.get('/v/' + visit.visit_no);
+    assert.equal(memberVisitLink.location, `/visits/${visit.id}`);
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    const staffService = await approvals.get('/s/' + rows[0].service_code);
+    assert.equal(staffService.location, `/approvals/${rows[0].id}`);
+    const approvalPage = await approvals.get('/approvals/' + rows[0].id);
+    assert.ok(approvalPage.text.includes(rows[0].service_code));
+    assert.ok(approvalPage.text.includes(visit.visit_no));
+  } finally { await app.close(); }
+});
+
+test('الكشف الإلكتروني: الخدمة المتغطية بموافقة مسبقة بتتوافق فورًا وبتتولّد مطالبة', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'PHYSIO-06'");
+
+    // موافقة مسبقة سارية على الخدمة عند المستشفى
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    await approvals.post('/preauth', {
+      member_id: String(member.id), service_ids: [String(service.id)], provider_id: String(hospital.id),
+      kind: 'standard', valid_from: dayIso(-1), valid_to: dayIso(60),
+      quantity_limit: '3', amount_cap: '5000', reason: 'موافقة على جلسات العلاج الطبيعي.', notes: '',
+    });
+
+    const hosp = new Client(app.base);
+    await hosp.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const made = await openVisit(hosp, { memberId: member.id, serviceIds: [service.id] });
+    assert.equal(made.status, 303);
+
+    const row = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
+    assert.equal(row.status, 'approved');
+    assert.ok(row.pre_auth_id, 'الطلب لازم يتغطى بالموافقة المسبقة');
+    const claim = q.get(app.db, 'SELECT * FROM claims WHERE approval_request_id = ?', row.id);
+    assert.ok(claim, 'لازم تتولّد مطالبة');
+  } finally { await app.close(); }
+});
+
+test('الكشف الإلكتروني: الطبيب بيفتح كشوف لمشتركيه بس، والإقفال بيمنع الإضافة', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const doctor = q.get(app.db, "SELECT * FROM providers WHERE type = 'doctor' AND name LIKE '%أحمد%' LIMIT 1");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
+
+    const doc = new Client(app.base);
+    await doc.login('doctor.ortho@demo.local', PROVIDER_PASSWORD);
+    const okVisit = await openVisit(doc, { memberId: member.id, serviceIds: [service.id] });
+    assert.equal(okVisit.status, 303);
+
+    // مشترك مش مرتبط بالطبيب
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    await admin.post('/admin/users', {
+      full_name: 'مشترك تاني', email: 'other.member@demo.local', role: 'member', password: 'OtherMember@123', employee_no: 'EMP-7777',
+    });
+    const other = q.get(app.db, "SELECT * FROM users WHERE email = 'other.member@demo.local'");
+    const refused = await openVisit(doc, { memberId: other.id, serviceIds: [service.id] });
+    assert.equal(refused.status, 400);
+
+    const visit = q.get(app.db, 'SELECT * FROM visits ORDER BY id DESC LIMIT 1');
+    const closed = await doc.post(`/visits/${visit.id}/close`, {});
+    assert.equal(closed.status, 303);
+    const after = q.get(app.db, 'SELECT * FROM visits WHERE id = ?', visit.id);
+    assert.equal(after.status, 'closed');
+    const add = await doc.post(`/visits/${visit.id}/services`, { service_id: String(service.id) });
+    assert.equal(add.status, 409);
+  } finally { await app.close(); }
+});
+
+test('باتش المطالبات: أرقام إنفويس مرتبة وبتظهر في الكليمز', async () => {
+  const app = await boot();
+  try {
+    const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
+    const pending = q.all(app.db, 'SELECT * FROM claims WHERE provider_id = ? AND batch_id IS NULL ORDER BY id', hospital.id);
+    assert.ok(pending.length >= 2, 'محتاجين مطالبتين على الأقل للاختبار');
+
+    const hosp = new Client(app.base);
+    await hosp.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const page = await hosp.get('/batches');
+    assert.equal(page.status, 200);
+
+    const made = await hosp.post('/batches', {
+      claim_ids: pending.slice(0, 2).map((c) => String(c.id)), note: 'باتش اختبار',
+    });
+    assert.equal(made.status, 303);
+
+    const batch = q.get(app.db, 'SELECT * FROM claim_batches ORDER BY id DESC LIMIT 1');
+    assert.match(batch.batch_no, /^BT-\d{4}-\d{4}$/);
+    const batched = q.all(app.db, 'SELECT * FROM claims WHERE batch_id = ? ORDER BY batch_position', batch.id);
+    assert.equal(batched.length, 2);
+    assert.equal(batched[0].invoice_no, `${batch.batch_no}-01`);
+    assert.equal(batched[1].invoice_no, `${batch.batch_no}-02`);
+
+    // الكليمز بتعرض كود الخدمة وكود الكشف ورقم الإنفويس
+    const claimsClient = new Client(app.base);
+    await claimsClient.login('claims@demo.local');
+    const list = await claimsClient.get('/claims');
+    assert.ok(list.text.includes(batched[0].invoice_no));
+    const detail = await claimsClient.get('/claims/' + batched[0].id);
+    assert.equal(detail.status, 200);
+    assert.ok(detail.text.includes(batched[0].invoice_no));
+    assert.ok(detail.text.includes(batch.batch_no));
+    const req = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', batched[0].approval_request_id);
+    assert.ok(detail.text.includes(req.service_code));
+  } finally { await app.close(); }
+});

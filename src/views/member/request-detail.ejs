@@ -11,6 +11,8 @@
   <div class="card">
     <h2>بيانات الطلب</h2>
     <dl class="kv">
+      <dt>كود الخدمة</dt><dd class="num"><% if (request.svc_code) { %><a href="/s/<%= request.svc_code %>"><%= request.svc_code %></a><% } else { %>—<% } %></dd>
+      <% if (request.visit_id) { %><dt>كود الكشف</dt><dd class="num"><a href="/visits/<%= request.visit_id %>"><%= request.visit_no || 'فتح الكشف' %></a></dd><% } %>
       <dt>الخدمة</dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
       <dt>مقدم الخدمة</dt><dd><%= request.provider_name %></dd>
       <dt>المبلغ التقديري</dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>

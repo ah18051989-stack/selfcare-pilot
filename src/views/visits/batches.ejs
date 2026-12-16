@@ -1,0 +1,96 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>باتش المطالبات</h1>
+    <p class="muted">
+      اختار الخدمات اللي عايز تقدّمها في باتش واحد. كل خدمة بتاخد رقم إنفويس حسب ترتيبها في الباتش
+      (مثال: <span class="num">BT-2026-0001-01</span>)، والكود بيظهر في الكليمز مع كود الكشف وكود الخدمة.
+    </p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">
+    <h2>خدمات جاهزة للتقديم</h2>
+    <span class="muted small"><%= pending.length %> خدمة</span>
+  </div>
+  <% if (!pending.length) { %>
+    <div class="empty">مفيش خدمات مستحقة للتقديم دلوقتي.</div>
+  <% } else { %>
+  <form method="post" action="/batches" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>المطالبة</th><th>كود الخدمة</th><th>كود الكشف</th><th>الخدمة</th><th>المشترك</th><th>الحالة</th><th>القيمة</th></tr></thead>
+        <tbody>
+          <% pending.forEach((c) => { %>
+          <tr>
+            <td><input type="checkbox" name="claim_ids" value="<%= c.id %>" checked></td>
+            <td class="num"><a href="/claims/<%= c.id %>"><%= c.claim_no %></a></td>
+            <td class="num"><% if (c.service_code) { %><a href="/s/<%= c.service_code %>"><%= c.service_code %></a><% } else { %>—<% } %></td>
+            <td class="num"><% if (c.visit_no) { %><a href="/visits/<%= c.visit_id %>"><%= c.visit_no %></a><% } else { %>—<% } %></td>
+            <td><%= c.service_name %></td>
+            <td><%= c.member_name %><% if (c.employee_no) { %> <small class="muted num">(<%= c.employee_no %>)</small><% } %></td>
+            <td><span class="badge <%= tone(c.status) %>"><%= CLAIM_STATUS[c.status] %></span></td>
+            <td class="num"><%= formatEGP(c.unit_price_piasters || 0) %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <div class="form-grid">
+      <label><span>ملاحظة على الباتش (اختياري)</span><input name="note" maxlength="300" placeholder="مثال: مطالبات الأسبوع الثاني من ديسمبر"></label>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">تقديم الباتش</button></div>
+  </form>
+  <% } %>
+</div>
+
+<div class="card">
+  <div class="section-title">
+    <h2>الباتشات المقدّمة</h2>
+    <span class="muted small"><%= batches.length %> باتش</span>
+  </div>
+  <% if (!batches.length) { %>
+    <div class="empty">لسه مفيش باتشات مقدّمة.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>كود الباتش</th><th>عدد الخدمات</th><th>القيمة</th><th>ملاحظة</th><th>قدّمه</th><th>التاريخ</th></tr></thead>
+      <tbody>
+        <% batches.forEach((b) => { %>
+        <tr>
+          <td class="num"><%= b.batch_no %></td>
+          <td class="num"><%= b.claims_count %></td>
+          <td class="num"><%= formatEGP(b.total_piasters || 0) %></td>
+          <td><%= b.note || '—' %></td>
+          <td><%= b.created_by_name || '—' %></td>
+          <td class="num"><%= formatDateTime(b.created_at) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section-title" style="margin-top:1rem"><h2 style="font-size:1rem">الخدمات وأرقام الإنفويس</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>رقم الإنفويس</th><th>المطالبة</th><th>كود الخدمة</th><th>كود الكشف</th><th>الخدمة</th><th>المشترك</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <% batchClaims.forEach((c) => { %>
+        <tr>
+          <td class="num"><%= c.invoice_no %></td>
+          <td class="num"><a href="/claims/<%= c.id %>"><%= c.claim_no %></a></td>
+          <td class="num"><% if (c.service_code) { %><a href="/s/<%= c.service_code %>"><%= c.service_code %></a><% } else { %>—<% } %></td>
+          <td class="num"><% if (c.visit_no) { %><a href="/v/<%= c.visit_no %>"><%= c.visit_no %></a><% } else { %>—<% } %></td>
+          <td><%= c.service_name %></td>
+          <td><%= c.member_name %></td>
+          <td><span class="badge <%= tone(c.status) %>"><%= CLAIM_STATUS[c.status] %></span></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

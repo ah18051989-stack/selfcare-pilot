@@ -23,14 +23,15 @@ const DECISION = {
 };
 
 const loadRequest = (db, rid) => q.get(db, `
-  SELECT ar.*, s.name AS service_name, s.code AS service_code,
+  SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, s.code AS service_code,
          COALESCE(ar.unit_price_piasters, s.contract_price_piasters) AS contract_price_piasters,
          s.patient_share_bps, s.patient_share_cap_piasters, s.admin_fee_bps,
          p.name AS provider_name, p.type AS provider_type,
          m.full_name AS member_name, m.email AS member_email, m.employee_no,
          cb.full_name AS created_by_name, cb.role AS created_by_role,
          u.full_name AS decided_by_name,
-         c.id AS claim_id, c.claim_no, c.status AS claim_status
+         c.id AS claim_id, c.claim_no, c.status AS claim_status,
+         v.visit_no, v.id AS visit_id, v.visit_date
   FROM approval_requests ar
   JOIN services s ON s.id = ar.service_id
   JOIN providers p ON p.id = ar.provider_id
@@ -38,6 +39,7 @@ const loadRequest = (db, rid) => q.get(db, `
   LEFT JOIN users u ON u.id = ar.decided_by
   LEFT JOIN users cb ON cb.id = ar.created_by
   LEFT JOIN claims c ON c.approval_request_id = ar.id
+  LEFT JOIN visits v ON v.id = ar.visit_id
   WHERE ar.id = ?`, rid);
 
 export default function approvalsRoutes(db) {

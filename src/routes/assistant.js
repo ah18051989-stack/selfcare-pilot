@@ -8,6 +8,7 @@ import { effectivePrice, providerScope, PROVIDER_TYPES } from '../lib/pricing.js
 import { DOC_TYPES } from './documents.js';
 import { findApplicable, consumeAuth, createClaimForRequest } from '../lib/preauth.js';
 import { text, id, HttpError } from '../lib/validate.js';
+import { nextServiceCode } from '../lib/codes.js';
 
 const SELF_TITLE = 'مساعدك';
 
@@ -323,7 +324,7 @@ export default function assistantRoutes(db) {
       preAuth ? `موافقة مسبقة سارية رقم ${preAuth.auth_no}.` : null,
       preAuth ? preAuth.id : null, now, now);
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
-      q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
+      q.run(db, 'UPDATE approval_requests SET request_no = ?, service_code = ? WHERE id = ?', no, nextServiceCode(db), ins.lastId);
       audit(db, user.id, 'request.created', 'approval_request', ins.lastId,
         { request_no: no, viaAssistant: true, preAuth: preAuth ? preAuth.auth_no : null });
       let claimNo = null;

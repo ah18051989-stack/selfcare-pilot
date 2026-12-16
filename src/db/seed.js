@@ -209,6 +209,52 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       }
     }
 
+    // ===== أكواد الخدمات والكشوف الإلكترونية =====
+    requestIds.forEach((r, i) => {
+      q.run(db, 'UPDATE approval_requests SET service_code = ? WHERE id = ?',
+        `SVC-${year}-${String(i + 1).padStart(4, '0')}`, r.id);
+    });
+
+    // كشف في المستشفى (رنين على المخ) وكشف في العيادة (دواء مزمن + استشارة)
+    const visitSeed = [
+      {
+        no: 1, providerKey: 'hospital', day: 2, indexes: [0],
+        complaint: 'صداع مزمن مع دوخة من 3 أسابيع.',
+        diagnosis: 'صداع مزمن — محتاج استبعاد مشكلة في الأوعية الدموية.',
+        plan: 'رنين مغناطيسي على المخ بالصبغة، ومتابعة بعد النتيجة.',
+        notes: 'المشترك بيعاني من حساسية ضد الصبغة؟ لا.',
+      },
+      {
+        no: 2, providerKey: 'clinic', day: 12, indexes: [5, 6],
+        complaint: 'متابعة ضغط الدم وصداع خفيف.',
+        diagnosis: 'ارتفاع ضغط الدم المزمن — مستقر على العلاج الحالي.',
+        plan: 'صرف أدوية الضغط الشهرية + استشارة باطنة للمتابعة.',
+        notes: 'المتابعة الجاية بعد شهر مع تحليل صورة دم.',
+      },
+    ];
+    for (const v of visitSeed) {
+      const visitNo = `VIS-${year}-${String(v.no).padStart(4, '0')}`;
+      const ins = q.run(db, `INSERT INTO visits
+        (visit_no, member_id, provider_id, doctor_id, visit_date, complaint, diagnosis, plan, notes, status, created_by, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?)`,
+      visitNo, uid.member, pid[v.providerKey], null,
+      new Date(Date.now() - v.day * 86400000).toISOString().slice(0, 10),
+      v.complaint, v.diagnosis, v.plan, v.notes, uid[v.providerKey === 'hospital' ? 'hospital@demo.local' : 'doctor.internal@demo.local'],
+      daysAgo(v.day, 9), daysAgo(v.day, 9));
+      for (const idx of v.indexes) {
+        if (requestIds[idx]) {
+          q.run(db, 'UPDATE approval_requests SET visit_id = ? WHERE id = ?', ins.lastId, requestIds[idx].id);
+        }
+      }
+    }
+
+    // أي طلب لسه من غير كود خدمة (زي الطلب اللي قدّمه مقدم الخدمة) بياخد كود
+    const noCode = q.all(db, 'SELECT id FROM approval_requests WHERE service_code IS NULL ORDER BY id');
+    noCode.forEach((row, i) => {
+      q.run(db, 'UPDATE approval_requests SET service_code = ? WHERE id = ?',
+        `SVC-${year}-${String(requestIds.length + i + 1).padStart(4, '0')}`, row.id);
+    });
+
     // ===== المطالبات الناتجة عن الطلبات المعتمدة =====
     const approved = requestIds.filter((x) => x.status === 'approved');
     const claimsSeed = [
@@ -222,6 +268,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
     ];
 
     let claimSeq = 0;
+    const claimIds = [];
     for (const [idx, invoiceNo, invoiceAmount, paid, status, reason, day] of claimsSeed) {
       const reqRow = approved[idx];
       const s = serviceByCode[reqRow.code];
@@ -255,6 +302,20 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
                    VALUES (?,?,?,?,?,?,?)`,
         r.lastId, paidAmount, 'bank_transfer', 'TRF-' + String(8000 + r.lastId), status === 'paid' ? 'سداد كامل' : 'سداد جزئي', uid.claims, daysAgo(Math.max(0, day - 2), 14));
       }
+      claimIds.push({ id: r.lastId, providerKey: reqRow.providerKey });
+    }
+
+    // ===== باتش تقديم مطالبات من مقدم الخدمة (العيادة) =====
+    const clinicClaims = claimIds.filter((c) => c.providerKey === 'clinic').slice(0, 2);
+    if (clinicClaims.length) {
+      const batchNo = `BT-${year}-0001`;
+      const b = q.run(db, `INSERT INTO claim_batches (batch_no, provider_id, note, created_by, created_at)
+                           VALUES (?,?,?,?,?)`,
+      batchNo, pid.clinic, 'مطالبات الأسبوع الأول من الشهر', uid['doctor.internal@demo.local'], daysAgo(3, 12));
+      clinicClaims.forEach((c, i) => {
+        q.run(db, 'UPDATE claims SET batch_id = ?, batch_position = ?, invoice_no = ? WHERE id = ?',
+          b.lastId, i + 1, `${batchNo}-${String(i + 1).padStart(2, '0')}`, c.id);
+      });
     }
 
     // ===== الوثائق =====
@@ -349,10 +410,10 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
 
 export function wipe(db) {
   tx(db, () => {
-    for (const t of ['pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents', 'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'price_list_items', 'services', 'users', 'providers']) {
+    for (const t of ['claim_batches', 'visits', 'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents', 'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'price_list_items', 'services', 'users', 'providers']) {
       db.exec(`DELETE FROM ${t};`);
     }
-    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('pre_authorization_services','pre_authorizations','appointments','assistant_messages','assistant_threads','documents','payments','payment_batches','claims','approval_requests','notifications','sessions','audit_events','price_list_items','services','users','providers');");
+    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('claim_batches','visits','pre_authorization_services','pre_authorizations','appointments','assistant_messages','assistant_threads','documents','payments','payment_batches','claims','approval_requests','notifications','sessions','audit_events','price_list_items','services','users','providers');");
   });
 }
 

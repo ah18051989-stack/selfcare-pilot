@@ -17,6 +17,7 @@ export function buildNav(db, user, currentPath = '') {
       items: [
         { label: 'طلباتي', href: '/member', icon: 'home', exact: true },
         { label: 'طلب موافقة جديد', href: '/member/requests/new', icon: 'plus' },
+        { label: 'كشوفي', href: '/visits', icon: 'clipboard' },
         { label: 'مطالباتي', href: '/member/claims', icon: 'wallet' },
         { label: 'موافقاتي المسبقة', href: '/preauth', icon: 'shield' },
         { label: 'الوثائق', href: '/documents', icon: 'doc' },
@@ -30,6 +31,7 @@ export function buildNav(db, user, currentPath = '') {
       items: [
         { label: 'طلبات الموافقة', href: '/approvals', icon: 'clipboard', exact: true, badge: open || null },
         { label: 'الموافقات المسبقة', href: '/preauth', icon: 'shield' },
+        { label: 'الكشوف الإلكترونية', href: '/visits', icon: 'clipboard' },
         { label: 'الوثائق', href: '/documents', icon: 'doc' },
         { label: 'كتالوج الخدمات', href: '/catalog', icon: 'list' },
       ],
@@ -40,6 +42,7 @@ export function buildNav(db, user, currentPath = '') {
       title: 'قسم الكليمز',
       items: [
         { label: 'الكليمز', href: '/claims', icon: 'wallet', exact: true, badge: pending || null },
+        { label: 'الكشوف الإلكترونية', href: '/visits', icon: 'clipboard' },
         { label: 'الدفع', href: '/payments', icon: 'cash' },
         { label: 'الوثائق', href: '/documents', icon: 'doc' },
         { label: 'كتالوج الخدمات', href: '/catalog', icon: 'list' },
@@ -58,6 +61,9 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'نظرة عامة', href: '/portal', icon: 'home', exact: true },
         { label: 'طلبات الموافقة', href: '/portal/requests', icon: 'clipboard', badge: open || null },
         { label: 'طلب موافقة جديد', href: '/portal/requests/new', icon: 'plus' },
+        { label: 'الكشوف الإلكترونية', href: '/visits', icon: 'clipboard' },
+        { label: 'كشف إلكتروني جديد', href: '/visits/new', icon: 'plus' },
+        { label: 'باتش المطالبات', href: '/batches', icon: 'upload' },
         { label: 'المطالبات', href: '/portal/claims', icon: 'wallet', badge: claimsOpen || null },
         { label: 'قائمة الأسعار', href: '/portal/prices', icon: 'tag' },
         { label: 'الموافقات المسبقة', href: '/preauth', icon: 'shield' },
@@ -72,6 +78,7 @@ export function buildNav(db, user, currentPath = '') {
       items: [
         { label: 'نظرة عامة', href: '/admin', icon: 'home', exact: true, badge: open || null },
         { label: 'الموافقات المسبقة', href: '/preauth', icon: 'shield' },
+        { label: 'الكشوف الإلكترونية', href: '/visits', icon: 'clipboard' },
         { label: 'المستخدمون والصلاحيات', href: '/admin/users', icon: 'users' },
         { label: 'الوثائق', href: '/documents', icon: 'doc' },
         { label: 'سجل الحركات', href: '/admin/audit', icon: 'chart' },

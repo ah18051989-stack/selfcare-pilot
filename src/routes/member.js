@@ -9,6 +9,7 @@ import { effectivePrice, priceMatrix, providerLabel } from '../lib/pricing.js';
 import { docsFor } from './documents.js';
 import { findApplicable, consumeAuth, createClaimForRequest, authState, authStateLabel } from '../lib/preauth.js';
 import { text, id, HttpError } from '../lib/validate.js';
+import { nextServiceCode } from '../lib/codes.js';
 
 const STATUS_LABEL = {
   pending: 'قيد المراجعة',
@@ -30,7 +31,7 @@ export default function memberRoutes(db) {
         COUNT(*) AS total
       FROM approval_requests WHERE member_id = ?`, req.user.id);
     const requests = q.all(db, `
-      SELECT ar.*, s.name AS service_name, s.code AS service_code, p.name AS provider_name,
+      SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, s.code AS service_code, p.name AS provider_name,
              c.claim_no, c.status AS claim_status, c.patient_share_piasters, c.net_payable_piasters
       FROM approval_requests ar
       JOIN services s ON s.id = ar.service_id
@@ -151,7 +152,7 @@ export default function memberRoutes(db) {
       preAuth ? preAuth.id : null,
       req.user.id, now, now);
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
-      q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
+      q.run(db, 'UPDATE approval_requests SET request_no = ?, service_code = ? WHERE id = ?', no, nextServiceCode(db), ins.lastId);
       audit(db, req.user.id, 'request.created', 'approval_request', ins.lastId,
         { request_no: no, estimated, unitPrice: priceInfo.price, preAuth: preAuth ? preAuth.auth_no : null });
 
@@ -193,18 +194,20 @@ export default function memberRoutes(db) {
   r.get('/requests/:id', (req, res) => {
     const rid = id(req.params.id, { field: 'الطلب' });
     const row = q.get(db, `
-      SELECT ar.*, s.name AS service_name, s.code AS service_code,
+      SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, s.code AS service_code,
              COALESCE(ar.unit_price_piasters, s.contract_price_piasters) AS contract_price_piasters,
              s.patient_share_bps, s.patient_share_cap_piasters, s.admin_fee_bps,
              p.name AS provider_name, p.type AS provider_type,
              u.full_name AS decided_by_name,
              c.id AS claim_id, c.claim_no, c.status AS claim_status, c.patient_share_piasters,
-             c.net_payable_piasters, c.paid_piasters, c.invoice_amount_piasters
+             c.net_payable_piasters, c.paid_piasters, c.invoice_amount_piasters,
+             v.visit_no, v.visit_date
       FROM approval_requests ar
       JOIN services s ON s.id = ar.service_id
       JOIN providers p ON p.id = ar.provider_id
       LEFT JOIN users u ON u.id = ar.decided_by
       LEFT JOIN claims c ON c.approval_request_id = ar.id
+      LEFT JOIN visits v ON v.id = ar.visit_id
       WHERE ar.id = ? AND ar.member_id = ?`, rid, req.user.id);
     if (!row) throw new HttpError(404, 'الطلب غير موجود.');
     res.render('member/request-detail', {
