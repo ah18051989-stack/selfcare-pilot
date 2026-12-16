@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { q, tx, isEmpty, openDb, migrate } from './index.js';
 import { computeClaim } from '../lib/money.js';
 import { loadConfig } from '../config.js';
+import { dispenseDrugs } from '../lib/dispense.js';
 
 const iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 const daysAgo = (n, hour = 10, minute = 0) => {
@@ -30,6 +31,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['scan', 'مركز الشروق للأشعة', 'scan', 'القاهرة', null, null],
       ['drOrtho', 'د. أحمد سمير', 'doctor', 'القاهرة', 'hospital', 'استشاري جراحة العظام'],
       ['drInternal', 'د. منى فتحي', 'doctor', 'القاهرة', 'hospital', 'استشاري الباطنة العامة'],
+      ['pharmacy', 'صيدليات النيل — فرع المعادي', 'pharmacy', 'القاهرة', null, null],
     ];
     const pid = {};
     for (const [key, name, type, city, parentKey, specialty] of providers) {
@@ -48,6 +50,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['hospital@demo.local', 'إدارة مستشفى النيل', 'provider', null, pid.hospital, providerHash],
       ['doctor.ortho@demo.local', 'د. أحمد سمير', 'provider', null, pid.drOrtho, providerHash],
       ['doctor.internal@demo.local', 'د. منى فتحي', 'provider', null, pid.drInternal, providerHash],
+      ['pharmacy@demo.local', 'محمد صابر', 'provider', null, pid.pharmacy, providerHash],
     ];
     const uid = {};
     for (const [mail, name, role, emp, providerId, hashValue] of users) {
@@ -255,6 +258,29 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
         `SVC-${year}-${String(requestIds.length + i + 1).padStart(4, '0')}`, row.id);
     });
 
+    // ===== كتالوج الأدوية =====
+    // [code, trade, ingredient, form, strength, publicPrice, contractPrice, shareBps, cap]
+    const drugSeed = [
+      ['DRG-0001', 'كونكور 5 مجم', 'بيسوبرولول فومارات', 'أقراص', '5 مجم', 4500, 3600, 1500, 2000],
+      ['DRG-0002', 'جلوكوفاج 500 مجم', 'ميتفورمين هيدروكلوريد', 'أقراص', '500 مجم', 3200, 2500, 1500, 1500],
+      ['DRG-0003', 'أموكسيل 500 مجم', 'أموكسيسيلين', 'كبسولات', '500 مجم', 6000, 4800, 2000, 2000],
+      ['DRG-0004', 'بروفين 400 مجم', 'إيبوبروفين', 'أقراص', '400 مجم', 2800, 2200, 2500, 1000],
+      ['DRG-0005', 'فنتولين بخاخ', 'سالبوتامول', 'بخاخ', '100 ميكروجرام', 8500, 6800, 1500, 2000],
+      ['DRG-0006', 'لوسك 20 مجم', 'أوميبرازول', 'كبسولات', '20 مجم', 5200, 4100, 2000, 1500],
+      ['DRG-0007', 'زيرتك 10 مجم', 'سيتريزين هيدروكلوريد', 'أقراص', '10 مجم', 3000, 2400, 2500, 1000],
+      ['DRG-0008', 'أوجمنتين 1 جم', 'أموكسيسيلين + كلافولانيك', 'أقراص', '1 جم', 11500, 9200, 2000, 2500],
+    ];
+    const did = {};
+    for (const [code, trade, ingredient, form, strength, publicPrice, contractPrice, shareBps, cap] of drugSeed) {
+      const r = q.run(db, `INSERT INTO drugs
+        (code, trade_name, active_ingredient, form, strength, public_price_piasters,
+         contract_price_piasters, patient_share_bps, patient_share_cap_piasters, chronic)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      code, trade, ingredient, form, strength, publicPrice, contractPrice, shareBps, cap,
+      ['DRG-0001', 'DRG-0002', 'DRG-0005'].includes(code) ? 1 : 0);
+      did[code] = r.lastId;
+    }
+
     // ===== المطالبات الناتجة عن الطلبات المعتمدة =====
     const approved = requestIds.filter((x) => x.status === 'approved');
     const claimsSeed = [
@@ -316,6 +342,22 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
         q.run(db, 'UPDATE claims SET batch_id = ?, batch_position = ?, invoice_no = ? WHERE id = ?',
           b.lastId, i + 1, `${batchNo}-${String(i + 1).padStart(2, '0')}`, c.id);
       });
+    }
+
+    // ===== صرف أدوية تجريبي =====
+    {
+      const chronicAuth = q.get(db, "SELECT * FROM pre_authorizations WHERE kind = 'chronic' ORDER BY id LIMIT 1");
+      const drugs = q.all(db, "SELECT * FROM drugs WHERE code IN ('DRG-0001','DRG-0002') ORDER BY code");
+      if (drugs.length) {
+        dispenseDrugs(db, {
+          member: { id: uid.member, full_name: 'منى إبراهيم', employee_no: 'EMP-1001', email: 'member@demo.local' },
+          pharmacyId: pid.pharmacy,
+          pharmacistId: uid['pharmacy@demo.local'],
+          lines: drugs.map((drug) => ({ drug, quantity: 1 })),
+          preAuthId: chronicAuth ? chronicAuth.id : null,
+          note: 'صرف شهري لأدوية الضغط والسكر',
+        });
+      }
     }
 
     // ===== الوثائق =====
@@ -410,10 +452,10 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
 
 export function wipe(db) {
   tx(db, () => {
-    for (const t of ['claim_batches', 'visits', 'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents', 'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'price_list_items', 'services', 'users', 'providers']) {
+    for (const t of ['dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits', 'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents', 'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'price_list_items', 'services', 'users', 'providers']) {
       db.exec(`DELETE FROM ${t};`);
     }
-    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('claim_batches','visits','pre_authorization_services','pre_authorizations','appointments','assistant_messages','assistant_threads','documents','payments','payment_batches','claims','approval_requests','notifications','sessions','audit_events','price_list_items','services','users','providers');");
+    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('dispense_items','dispenses','drugs','claim_batches','visits','pre_authorization_services','pre_authorizations','appointments','assistant_messages','assistant_threads','documents','payments','payment_batches','claims','approval_requests','notifications','sessions','audit_events','price_list_items','services','users','providers');");
   });
 }
 

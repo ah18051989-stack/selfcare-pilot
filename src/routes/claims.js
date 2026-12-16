@@ -27,6 +27,7 @@ const loadClaim = (db, cid) => q.get(db, `
          ar.service_code AS svc_code, ar.visit_id,
          v.visit_no, v.visit_date,
          cb.batch_no,
+         ds.id AS dispense_id, ds.dispense_no,
          cu.full_name AS calculated_by_name
   FROM claims c
   JOIN services s ON s.id = c.service_id
@@ -35,6 +36,7 @@ const loadClaim = (db, cid) => q.get(db, `
   JOIN approval_requests ar ON ar.id = c.approval_request_id
   LEFT JOIN visits v ON v.id = ar.visit_id
   LEFT JOIN claim_batches cb ON cb.id = c.batch_id
+  LEFT JOIN dispenses ds ON ds.claim_id = c.id
   LEFT JOIN users cu ON cu.id = c.calculated_by
   WHERE c.id = ?`, cid);
 

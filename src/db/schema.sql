@@ -298,3 +298,53 @@ CREATE INDEX IF NOT EXISTS idx_visits_provider ON visits(provider_id, visit_date
 CREATE INDEX IF NOT EXISTS idx_requests_visit ON approval_requests(visit_id);
 CREATE INDEX IF NOT EXISTS idx_claim_batches_provider ON claim_batches(provider_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_claims_batch ON claims(batch_id);
+
+-- ===== نظام صرف الأدوية الموحد =====
+CREATE TABLE IF NOT EXISTS drugs (
+  id                        INTEGER PRIMARY KEY AUTOINCREMENT,
+  code                      TEXT NOT NULL UNIQUE,
+  trade_name                TEXT NOT NULL,
+  active_ingredient         TEXT NOT NULL,
+  form                      TEXT,
+  strength                  TEXT,
+  public_price_piasters     INTEGER NOT NULL CHECK (public_price_piasters > 0),
+  contract_price_piasters   INTEGER NOT NULL CHECK (contract_price_piasters > 0),
+  patient_share_bps         INTEGER NOT NULL DEFAULT 0 CHECK (patient_share_bps BETWEEN 0 AND 10000),
+  patient_share_cap_piasters INTEGER,
+  chronic                   INTEGER NOT NULL DEFAULT 0,
+  active                    INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS dispenses (
+  id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+  dispense_no              TEXT NOT NULL UNIQUE,
+  member_id                INTEGER NOT NULL REFERENCES users(id),
+  pharmacy_id              INTEGER NOT NULL REFERENCES providers(id),
+  pharmacist_id            INTEGER REFERENCES users(id),
+  pre_auth_id              INTEGER REFERENCES pre_authorizations(id),
+  request_id               INTEGER REFERENCES approval_requests(id),
+  claim_id                 INTEGER REFERENCES claims(id),
+  note                     TEXT,
+  total_public_piasters    INTEGER NOT NULL DEFAULT 0,
+  total_contract_piasters  INTEGER NOT NULL DEFAULT 0,
+  patient_share_piasters   INTEGER NOT NULL DEFAULT 0,
+  net_payable_piasters     INTEGER NOT NULL DEFAULT 0,
+  created_at               TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS dispense_items (
+  id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+  dispense_id             INTEGER NOT NULL REFERENCES dispenses(id) ON DELETE CASCADE,
+  drug_id                 INTEGER NOT NULL REFERENCES drugs(id),
+  quantity                INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+  unit_public_piasters    INTEGER NOT NULL,
+  unit_contract_piasters  INTEGER NOT NULL,
+  patient_share_piasters  INTEGER NOT NULL DEFAULT 0,
+  net_piasters            INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_dispenses_member ON dispenses(member_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_dispenses_pharmacy ON dispenses(pharmacy_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_dispenses_preauth ON dispenses(pre_auth_id);
+CREATE INDEX IF NOT EXISTS idx_dispense_items_dispense ON dispense_items(dispense_id);
+CREATE INDEX IF NOT EXISTS idx_dispense_items_drug ON dispense_items(drug_id);

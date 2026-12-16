@@ -1,0 +1,45 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>كتالوج الأدوية</h1>
+    <p class="muted">كل دواء بكود ثابت (DRG-0001)، بسعر الجمهور وسعر التعاقد ونسبة تحمّل المشترك وسقفها.</p>
+  </div>
+  <form method="get" action="/drugs" class="search-form">
+    <input name="q" value="<%= term %>" placeholder="ابحث بالكود أو الاسم التجاري أو المادة الفعالة">
+    <button class="btn btn-primary" type="submit">بحث</button>
+  </form>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty">مفيش أدوية مطابقة للبحث.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>كود الدواء</th><th>الاسم التجاري</th><th>المادة الفعالة</th><th>الشكل/التركيز</th>
+          <th>سعر الجمهور</th><% if (canSeeCost) { %><th>سعر التعاقد</th><% } %>
+          <th>تحمّل المشترك</th><th>سقف التحمّل</th><th>تحمّله للعلبة</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach((d) => { %>
+        <tr>
+          <td class="num"><%= d.code %></td>
+          <td><%= d.trade_name %><% if (d.chronic) { %> <span class="badge info">مزمن</span><% } %></td>
+          <td><%= d.active_ingredient %></td>
+          <td><%= [d.form, d.strength].filter(Boolean).join(' — ') || '—' %></td>
+          <td class="num"><%= formatEGP(d.public_price_piasters) %></td>
+          <% if (canSeeCost) { %><td class="num"><%= formatEGP(d.contract_price_piasters) %></td><% } %>
+          <td class="num"><%= formatPct(d.patient_share_bps) %></td>
+          <td class="num"><%= d.patient_share_cap_piasters === null ? 'مفيش' : formatEGP(d.patient_share_cap_piasters) %></td>
+          <td class="num"><%= formatEGP(d.unitShare) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

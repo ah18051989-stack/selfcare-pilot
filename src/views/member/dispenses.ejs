@@ -1,0 +1,41 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>صرفاتي</h1>
+    <p class="muted">كل صرف دواء من أي صيدلية في الشبكة: الأدوية، تحمّلك اللي دفعته، والمطالبة المرتبطة.</p>
+  </div>
+  <a class="btn btn-outline" href="/drugs">كتالوج الأدوية</a>
+</div>
+
+<div class="grid cols-3">
+  <div class="stat"><div class="label">عدد الصرفات</div><div class="value"><%= totals.total || 0 %></div></div>
+  <div class="stat"><div class="label">إجمالي تحمّلي</div><div class="value sm num"><%= formatEGP(totals.share || 0) %></div></div>
+  <div class="stat"><div class="label">إجمالي سعر الجمهور</div><div class="value sm num"><%= formatEGP(totals.public_total || 0) %></div></div>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty">لسه مفيش صرف أدوية على حسابك.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>كود الصرف</th><th>الأدوية</th><th>الصيدلية</th><th>سعر الجمهور</th><th>تحمّلي</th><th>المطالبة</th><th>الموافقة</th><th>التاريخ</th></tr></thead>
+      <tbody>
+        <% rows.forEach((d) => { %>
+        <tr>
+          <td class="num"><a href="/dispense/<%= d.id %>"><%= d.dispense_no %></a></td>
+          <td><%= d.drugs || '—' %></td>
+          <td><%= d.pharmacy_name %></td>
+          <td class="num"><%= formatEGP(d.total_public_piasters) %></td>
+          <td class="num"><%= formatEGP(d.patient_share_piasters) %></td>
+          <td class="num"><% if (d.claim_no) { %><a href="/member/claims"><%= d.claim_no %></a><% } else { %>—<% } %></td>
+          <td class="num"><% if (d.auth_no) { %><a href="/preauth/<%= d.pre_auth_id %>"><%= d.auth_no %></a><% } else { %>—<% } %></td>
+          <td class="num"><%= formatDateTime(d.created_at) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

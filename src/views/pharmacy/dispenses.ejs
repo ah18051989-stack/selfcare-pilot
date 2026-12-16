@@ -1,0 +1,50 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>صرف الأدوية</h1>
+    <p class="muted">
+      صرف موحّد على كل الصيدليات: كل صرف بياخد كود (DSP-2026-0001)، وبيتولّد عليه مطالبة للصيدلية،
+      وبيتخصم من الموافقة المزمنة لو موجودة.
+    </p>
+  </div>
+  <% if (canDispense) { %><a class="btn btn-primary" href="/dispense/new">+ صرف جديد</a><% } %>
+</div>
+
+<div class="grid cols-3">
+  <div class="stat"><div class="label">عدد عمليات الصرف</div><div class="value"><%= totals.total || 0 %></div></div>
+  <div class="stat"><div class="label">تحمّل المشتركين</div><div class="value sm num"><%= formatEGP(totals.share || 0) %></div></div>
+  <div class="stat"><div class="label">صافي المستحق للصيدليات</div><div class="value sm num"><%= formatEGP(totals.net || 0) %></div></div>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty">لسه مفيش عمليات صرف.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>كود الصرف</th><th>المشترك</th><th>الصيدلية</th><th>الأصناف</th><th>سعر الجمهور</th>
+        <th>سعر التعاقد</th><th>تحمّل المشترك</th><th>صافي المطالبة</th><th>المطالبة</th><th>الموافقة</th><th>التاريخ</th></tr>
+      </thead>
+      <tbody>
+        <% rows.forEach((d) => { %>
+        <tr>
+          <td class="num"><a href="/dispense/<%= d.id %>"><%= d.dispense_no %></a></td>
+          <td><%= d.member_name %><% if (d.employee_no) { %><br><small class="muted num"><%= d.employee_no %></small><% } %></td>
+          <td><%= d.pharmacy_name %></td>
+          <td class="num"><%= d.items_count %></td>
+          <td class="num"><%= formatEGP(d.total_public_piasters) %></td>
+          <td class="num"><%= formatEGP(d.total_contract_piasters) %></td>
+          <td class="num"><%= formatEGP(d.patient_share_piasters) %></td>
+          <td class="num"><%= formatEGP(d.net_payable_piasters) %></td>
+          <td class="num"><% if (d.claim_no) { %><a href="/claims/<%= d.claim_id %>"><%= d.claim_no %></a><% } else { %>—<% } %></td>
+          <td class="num"><% if (d.auth_no) { %><a href="/preauth/<%= d.pre_auth_id %>"><%= d.auth_no %></a><% } else { %>—<% } %></td>
+          <td class="num"><%= formatDateTime(d.created_at) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

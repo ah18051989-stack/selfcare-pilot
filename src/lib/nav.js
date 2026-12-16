@@ -20,6 +20,8 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'طلب موافقة جديد', href: '/member/requests/new', icon: 'plus' },
         { label: 'كشوفي', href: '/visits', icon: 'clipboard' },
         { label: 'مطالباتي', href: '/member/claims', icon: 'wallet' },
+        { label: 'صرفاتي', href: '/member/dispenses', icon: 'pill' },
+        { label: 'كتالوج الأدوية', href: '/drugs', icon: 'list' },
         { label: 'الوثائق', href: '/documents', icon: 'doc' },
         { label: 'كتالوج الخدمات', href: '/catalog', icon: 'list' },
       ],
@@ -43,12 +45,32 @@ export function buildNav(db, user, currentPath = '') {
       items: [
         { label: 'الكليمز', href: '/claims', icon: 'wallet', exact: true, badge: pending || null },
         { label: 'الكشوف الإلكترونية', href: '/visits', icon: 'clipboard' },
+        { label: 'صرف الأدوية', href: '/dispense', icon: 'pill' },
+        { label: 'كتالوج الأدوية', href: '/drugs', icon: 'list' },
         { label: 'الدفع', href: '/payments', icon: 'cash' },
         { label: 'الوثائق', href: '/documents', icon: 'doc' },
         { label: 'كتالوج الخدمات', href: '/catalog', icon: 'list' },
       ],
     });
   } else if (user.role === 'provider') {
+    const providerRow = q.get(db, 'SELECT type FROM providers WHERE id = ?', user.provider_id);
+    if (providerRow && providerRow.type === 'pharmacy') {
+      const pendingRx = countOf(db, 'SELECT COUNT(*) AS c FROM dispenses WHERE pharmacy_id = ?', user.provider_id);
+      groups.push({
+        title: 'بوابة الصيدلية',
+        items: [
+          { label: 'نظرة عامة', href: '/portal', icon: 'home', exact: true },
+          { label: 'الصرف', href: '/dispense', icon: 'pill', badge: pendingRx || null },
+          { label: 'صرف جديد', href: '/dispense/new', icon: 'plus' },
+          { label: 'كتالوج الأدوية', href: '/drugs', icon: 'list' },
+          { label: 'المطالبات', href: '/portal/claims', icon: 'wallet' },
+          { label: 'الدفعات', href: '/portal/payments', icon: 'cash' },
+          { label: 'الوثائق', href: '/documents', icon: 'doc' },
+        ],
+      });
+      groups.push({ title: 'الحساب', items: [assistant, bell] });
+      return groups;
+    }
     const scope = [Number(user.provider_id)];
     const kids = q.all(db, 'SELECT id FROM providers WHERE parent_id = ?', user.provider_id).map((r) => Number(r.id));
     const ids = scope.concat(kids);
@@ -80,6 +102,8 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'الموافقات', href: '/approvals', icon: 'clipboard' },
         { label: 'الموافقات المسبقة', href: '/preauth', icon: 'shield', sub: true },
         { label: 'الكشوف الإلكترونية', href: '/visits', icon: 'clipboard' },
+        { label: 'صرف الأدوية', href: '/dispense', icon: 'pill' },
+        { label: 'كتالوج الأدوية', href: '/drugs', icon: 'list' },
         { label: 'المستخدمون والصلاحيات', href: '/admin/users', icon: 'users' },
         { label: 'الوثائق', href: '/documents', icon: 'doc' },
         { label: 'سجل الحركات', href: '/admin/audit', icon: 'chart' },

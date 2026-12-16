@@ -1,0 +1,71 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>إيصال صرف <span class="num"><%= row.dispense_no %></span></h1>
+    <p class="muted">
+      <%= row.member_name %><% if (row.employee_no) { %> (رقم وظيفي <span class="num"><%= row.employee_no %></span>)<% } %>
+      — <%= row.pharmacy_name %> — <span class="num"><%= formatDateTime(row.created_at) %></span>
+    </p>
+  </div>
+  <a class="btn btn-outline" href="/dispense">سجل الصرف</a>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">سعر الجمهور</div><div class="value sm num"><%= formatEGP(row.total_public_piasters) %></div></div>
+  <div class="stat"><div class="label">سعر التعاقد</div><div class="value sm num"><%= formatEGP(row.total_contract_piasters) %></div></div>
+  <div class="stat"><div class="label">تحمّل المشترك</div><div class="value sm num"><%= formatEGP(row.patient_share_piasters) %></div></div>
+  <div class="stat"><div class="label">صافي مطالبة الصيدلية</div><div class="value sm num"><%= formatEGP(row.net_payable_piasters) %></div></div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>بيانات الصرف</h2>
+    <dl class="kv">
+      <dt>كود الصرف</dt><dd class="num"><%= row.dispense_no %></dd>
+      <dt>الصيدلية</dt><dd><%= row.pharmacy_name %></dd>
+      <dt>الصيدلي</dt><dd><%= row.pharmacist_name || '—' %></dd>
+      <dt>كود الخدمة</dt><dd class="num"><% if (row.service_code) { %><a href="/s/<%= row.service_code %>"><%= row.service_code %></a><% } else { %>—<% } %></dd>
+      <dt>الطلب</dt><dd class="num"><% if (row.request_no) { %><a href="/s/<%= row.request_no %>"><%= row.request_no %></a><% } else { %>—<% } %></dd>
+      <dt>المطالبة</dt><dd class="num"><% if (row.claim_no) { %><a href="/claims/<%= row.claim_id %>"><%= row.claim_no %></a><% } else { %>—<% } %></dd>
+      <dt>الموافقة المسبقة</dt><dd class="num"><% if (row.auth_no) { %><a href="/preauth/<%= row.pre_auth_id %>"><%= row.auth_no %></a><% } else { %>بدون موافقة<% } %></dd>
+      <% if (row.note) { %><dt>ملاحظة</dt><dd><%= row.note %></dd><% } %>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>حالة المطالبة</h2>
+    <dl class="kv">
+      <dt>الحالة</dt><dd><span class="badge <%= tone(row.claim_status) %>"><%= CLAIM_STATUS[row.claim_status] || '—' %></span></dd>
+      <dt>صافي المطالبة</dt><dd class="num"><%= formatEGP(row.net_payable_piasters) %></dd>
+      <dt>المسدّد</dt><dd class="num"><%= formatEGP(row.paid_piasters || 0) %></dd>
+    </dl>
+    <% if (canOpenClaim && row.claim_id) { %>
+    <div class="actions-row"><a class="btn btn-outline" href="/claims/<%= row.claim_id %>">فتح المطالبة</a></div>
+    <% } %>
+    <p class="hint">الصرف بيتسجل في سجل المشترك، والمطالبة بتوصل لقسم الكليمز تلقائيًا.</p>
+  </div>
+</div>
+
+<div class="card">
+  <h2>الأدوية المصروفة</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>كود الدواء</th><th>الدواء</th><th>المادة الفعالة</th><th>الكمية</th><th>سعر الجمهور</th><th>سعر التعاقد</th><th>تحمّل المشترك</th><th>صافي الصيدلية</th></tr></thead>
+      <tbody>
+        <% items.forEach((it) => { %>
+        <tr>
+          <td class="num"><%= it.drug_code %></td>
+          <td><%= it.trade_name %></td>
+          <td><%= it.active_ingredient %></td>
+          <td class="num"><%= it.quantity %></td>
+          <td class="num"><%= formatEGP(it.unit_public_piasters * it.quantity) %></td>
+          <td class="num"><%= formatEGP(it.unit_contract_piasters * it.quantity) %></td>
+          <td class="num"><%= formatEGP(it.patient_share_piasters) %></td>
+          <td class="num"><%= formatEGP(it.net_piasters) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/footer') %>

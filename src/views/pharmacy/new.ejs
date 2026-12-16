@@ -1,0 +1,129 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>صرف أدوية جديد</h1>
+    <p class="muted">اكتب كود المشترك (الرقم الوظيفي) أو رقمه، واختار الأدوية — والنظام بيحسب تحمّل المشترك وبيخصم من الموافقة المزمنة.</p>
+  </div>
+  <a class="btn btn-outline" href="/dispense">سجل الصرف</a>
+</div>
+
+<% if (error) { %><div class="flash flash-bad" style="margin-bottom:1rem"><%= error %></div><% } %>
+
+<div class="card">
+  <h2>١) المشترك</h2>
+  <form method="get" action="/dispense/new" class="search-form">
+    <input name="member" value="<%= code %>" placeholder="كود المشترك — مثال: EMP-1001" required>
+    <button class="btn btn-primary" type="submit">بحث</button>
+  </form>
+  <% if (member) { %>
+  <div class="grid cols-3" style="margin-top:1rem">
+    <div class="stat"><div class="label">المشترك</div><div class="value sm"><%= member.full_name %></div></div>
+    <div class="stat"><div class="label">الرقم الوظيفي</div><div class="value sm num"><%= member.employee_no || '—' %></div></div>
+    <div class="stat"><div class="label">الإيميل</div><div class="value sm num"><%= member.email %></div></div>
+  </div>
+  <% } %>
+</div>
+
+<% if (member) { %>
+<div class="card">
+  <h2>٢) الموافقات المسبقة السارية</h2>
+  <% if (!auths.length) { %>
+    <div class="empty">مفيش موافقة مسبقة سارية للمشترك. الصرف هيتسجل مباشرة بتحمّل المشترك.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الرقم</th><th>النوع</th><th>الخدمات</th><th>المدة</th><th>المتبقي</th><th>السقف المتبقي</th></tr></thead>
+      <tbody>
+        <% auths.forEach((a) => { %>
+        <tr>
+          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info">مزمنة</span><% } %></td>
+          <td><%= a.kind === 'chronic' ? 'موافقة مزمنة متكررة' : 'موافقة مسبقة' %></td>
+          <td><%= a.service_names %></td>
+          <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
+          <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> من <%= a.quantity_limit %></td>
+          <td class="num"><%= a.amount_cap_piasters === null ? 'مفيش سقف' : formatEGP(Math.max(0, a.amount_cap_piasters - a.amount_used_piasters)) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<div class="card">
+  <h2>٣) الأدوية</h2>
+  <form method="get" action="/dispense/new" class="search-form">
+    <input type="hidden" name="member" value="<%= member.employee_no || member.id %>">
+    <input name="q" value="<%= term %>" placeholder="ابحث بكود الدواء أو الاسم التجاري أو المادة الفعالة">
+    <button class="btn btn-outline" type="submit">بحث</button>
+  </form>
+
+  <form method="post" action="/dispense" class="stack" style="margin-top:1rem">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="member_code" value="<%= member.employee_no || member.id %>">
+
+    <label><span>الموافقة المسبقة (اختياري)</span>
+      <select name="pre_auth_id">
+        <option value="">بدون موافقة — صرف مباشر</option>
+        <% auths.forEach((a) => { %>
+        <option value="<%= a.id %>"><%= a.auth_no %> — <%= a.kind === 'chronic' ? 'مزمنة' : 'مسبقة' %> — متبقي <%= Math.max(0, a.quantity_limit - a.quantity_used) %></option>
+        <% }) %>
+      </select>
+      <small class="hint">لو اخترت موافقة، بيتم خصم مرة من كميتها وقيمة الصرف من سقفها.</small>
+    </label>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>كود الدواء</th><th>الدواء</th><th>سعر الجمهور</th><th>سعر التعاقد</th><th>تحمّل العلبة</th><th>الكمية</th></tr></thead>
+        <tbody>
+          <% drugs.forEach((d) => { %>
+          <tr>
+            <td><input type="checkbox" name="drug_ids" value="<%= d.id %>"
+              <%= (form.drug_ids ? [].concat(form.drug_ids).map(String).includes(String(d.id)) : false) ? 'checked' : '' %>></td>
+            <td class="num"><%= d.code %></td>
+            <td><%= d.trade_name %> <small class="muted"><%= d.active_ingredient %></small></td>
+            <td class="num"><%= formatEGP(d.public_price_piasters) %></td>
+            <td class="num"><%= formatEGP(d.contract_price_piasters) %></td>
+            <td class="num"><%= formatEGP(d.unitShare) %></td>
+            <td><input name="qty_<%= d.id %>" value="1" dir="ltr" inputmode="numeric" style="width:5rem"></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="form-grid">
+      <label><span>ملاحظة على الصرف (اختياري)</span><input name="note" maxlength="300" placeholder="مثال: صرف شهري مع تعليمات الاستخدام"></label>
+      <label class="check" style="align-items:center">
+        <input type="checkbox" name="confirm_recent" value="1">
+        <span>تأكيد الصرف حتى لو فيه صرف حديث لنفس الدواء</span>
+      </label>
+    </div>
+
+    <div class="form-actions"><button class="btn btn-primary" type="submit">تنفيذ الصرف</button></div>
+  </form>
+</div>
+
+<% if (recent.length) { %>
+<div class="card">
+  <h2>آخر صرفات المشترك</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>كود الصرف</th><th>الأدوية</th><th>الصيدلية</th><th>تحمّله</th><th>التاريخ</th></tr></thead>
+      <tbody>
+        <% recent.forEach((d) => { %>
+        <tr>
+          <td class="num"><a href="/dispense/<%= d.id %>"><%= d.dispense_no %></a></td>
+          <td><%= d.drugs %></td>
+          <td><%= d.pharmacy_name %></td>
+          <td class="num"><%= formatEGP(d.patient_share_piasters) %></td>
+          <td class="num"><%= formatDateTime(d.created_at) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+<% } %>
+<%- include('../partials/footer') %>

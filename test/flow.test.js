@@ -86,16 +86,16 @@ const newRequest = (client, { serviceId, providerId, amount, rec = 'توصية �
     estimated_amount: String(amount),
   });
 
-test('البذور: 7 مستخدمين، 6 مقدمي خدمة، 6 خدمات، 12 طلب، 6 مطالبات', async () => {
+test('البذور: 8 مستخدمين، 7 مقدمي خدمة، 6 خدمات، 13 طلب، 7 مطالبات', async () => {
   const app = await boot();
   try {
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 7);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers').c, 6);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 8);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers').c, 7);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers WHERE type = ?', 'doctor').c, 2);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users WHERE role = ?', 'provider').c, 3);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users WHERE role = ?', 'provider').c, 4);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services').c, 6);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 12);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 6);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 13);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 7);
     assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM price_list_items').c >= 10);
     const statuses = q.all(app.db, 'SELECT DISTINCT status FROM approval_requests').map((r) => r.status).sort();
     assert.deepEqual(statuses, ['approved', 'documents_requested', 'pending', 'rejected']);
@@ -1134,5 +1134,176 @@ test('باتش المطالبات: أرقام إنفويس مرتبة وبتظه
     assert.ok(detail.text.includes(batch.batch_no));
     const req = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', batched[0].approval_request_id);
     assert.ok(detail.text.includes(req.service_code));
+  } finally { await app.close(); }
+});
+
+
+// ===== نظام صرف الأدوية =====
+const pharmacyClient = async (app) => {
+  const c = new Client(app.base);
+  await c.login('pharmacy@demo.local', PROVIDER_PASSWORD);
+  return c;
+};
+
+test('الصيدلية: صرف بكود المشترك وموافقة مزمنة، وتوليد مطالبة وخصم من الكمية', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const pharmacy = q.get(app.db, "SELECT * FROM providers WHERE type = 'pharmacy'");
+    const drug = q.get(app.db, "SELECT * FROM drugs WHERE code = 'DRG-0003'");
+
+    // موافقة مسبقة سارية تغطي روشتة الأدوية
+    const drugService = q.get(app.db, "SELECT * FROM services WHERE code = 'DRUG-30'");
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    await approvals.post('/preauth', {
+      member_id: String(member.id), service_ids: [String(drugService.id)], provider_id: '',
+      kind: 'chronic', valid_from: dayIso(0), valid_to: dayIso(150),
+      monthly_count: '1', amount_cap: '3000', reason: 'علاج مزمن: صرف شهري.', notes: '',
+    });
+    const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
+
+    const ph = await pharmacyClient(app);
+    const screen = await ph.get(`/dispense/new?member=${member.employee_no}`);
+    assert.equal(screen.status, 200);
+    assert.ok(screen.text.includes(auth.auth_no), 'لازم تظهر الموافقة السارية');
+    assert.ok(screen.text.includes(drug.code), 'لازم يظهر كود الدواء');
+
+    const claimsBefore = q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c;
+    const made = await ph.post('/dispense', {
+      member_code: member.employee_no, pre_auth_id: String(auth.id),
+      drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '2', note: 'صرف تجريبي',
+    });
+    assert.equal(made.status, 303);
+    assert.match(made.location, /^\/dispense\/\d+$/);
+
+    const disp = q.get(app.db, 'SELECT * FROM dispenses ORDER BY id DESC LIMIT 1');
+    assert.match(disp.dispense_no, /^DSP-\d{4}-\d{4}$/);
+    assert.equal(Number(disp.pharmacy_id), Number(pharmacy.id));
+    assert.ok(Number(disp.patient_share_piasters) > 0);
+    assert.ok(Number(disp.net_payable_piasters) > 0);
+
+    const items = q.all(app.db, 'SELECT * FROM dispense_items WHERE dispense_id = ?', disp.id);
+    assert.equal(items.length, 1);
+    assert.equal(items[0].quantity, 2);
+
+    const claim = q.get(app.db, 'SELECT * FROM claims WHERE id = ?', disp.claim_id);
+    assert.ok(claim, 'لازم تتولّد مطالبة');
+    assert.equal(claim.status, 'calculated');
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, claimsBefore + 1);
+
+    const after = q.get(app.db, 'SELECT * FROM pre_authorizations WHERE id = ?', auth.id);
+    assert.equal(Number(after.quantity_used), 1);
+    assert.ok(Number(after.amount_used_piasters) > 0);
+
+    // إيصال الصرف فيه الأكواد واللينكات
+    const receipt = await ph.get(made.location);
+    assert.equal(receipt.status, 200);
+    assert.ok(receipt.text.includes(disp.dispense_no));
+    assert.ok(receipt.text.includes(drug.code));
+    assert.ok(receipt.text.includes(claim.claim_no));
+    assert.ok(receipt.text.includes(auth.auth_no));
+
+    // المشترك بيشوف صرفاته
+    const memberClient = new Client(app.base);
+    await memberClient.login('member@demo.local');
+    const mine = await memberClient.get('/member/dispenses');
+    assert.equal(mine.status, 200);
+    assert.ok(mine.text.includes(disp.dispense_no));
+  } finally { await app.close(); }
+});
+
+test('الصيدلية: منع الصرف المكرر لنفس الروشتة ومنع تجاوز الكمية', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const drug = q.get(app.db, "SELECT * FROM drugs WHERE code = 'DRG-0004'");
+    const drugService = q.get(app.db, "SELECT * FROM services WHERE code = 'DRUG-30'");
+
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    await approvals.post('/preauth', {
+      member_id: String(member.id), service_ids: [String(drugService.id)], provider_id: '',
+      kind: 'chronic', valid_from: dayIso(0), valid_to: dayIso(150),
+      monthly_count: '1', amount_cap: '3000', reason: 'علاج مزمن للاختبار.', notes: '',
+    });
+    const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
+    const ph = await pharmacyClient(app);
+
+    const first = await ph.post('/dispense', {
+      member_code: member.employee_no, pre_auth_id: String(auth.id),
+      drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1', confirm_recent: '1',
+    });
+    assert.equal(first.status, 303);
+
+    // نفس الروشتة تاني → مرفوض
+    const second = await ph.post('/dispense', {
+      member_code: member.employee_no, pre_auth_id: String(auth.id),
+      drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1', confirm_recent: '1',
+    });
+    assert.equal(second.status, 409);
+    assert.ok(second.text.includes('اتصرفت قبل كده'));
+
+    // موافقة كمية 1 واتصرفت → مرفوضة
+    const auth2 = q.get(app.db, 'SELECT * FROM pre_authorizations WHERE id = ?', auth.id);
+    assert.equal(Number(auth2.quantity_used), 1);
+    const exhausted = await ph.post('/dispense', {
+      member_code: member.employee_no, pre_auth_id: String(auth.id),
+      drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1', confirm_recent: '1',
+    });
+    assert.equal(exhausted.status, 409);
+  } finally { await app.close(); }
+});
+
+test('الصيدلية: تنبيه الصرف الحديث لنفس الدواء ومحتاج تأكيد', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const drug = q.get(app.db, "SELECT * FROM drugs WHERE code = 'DRG-0007'");
+    const ph = await pharmacyClient(app);
+
+    const first = await ph.post('/dispense', {
+      member_code: member.employee_no, drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1',
+    });
+    assert.equal(first.status, 303);
+
+    const again = await ph.post('/dispense', {
+      member_code: member.employee_no, drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1',
+    });
+    assert.equal(again.status, 409);
+    assert.ok(again.text.includes('اتصرف قبل كده'));
+
+    const confirmed = await ph.post('/dispense', {
+      member_code: member.employee_no, drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1',
+      confirm_recent: '1',
+    });
+    assert.equal(confirmed.status, 303);
+  } finally { await app.close(); }
+});
+
+test('الصيدلية: الصرف لحساب الصيدلية بس، وكتالوج الأدوية متاح للكل', async () => {
+  const app = await boot();
+  try {
+    const drug = q.get(app.db, "SELECT * FROM drugs LIMIT 1");
+    const hospital = new Client(app.base);
+    await hospital.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const denied = await hospital.get('/dispense/new');
+    assert.equal(denied.status, 403);
+
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const catalog = await member.get('/drugs');
+    assert.equal(catalog.status, 200);
+    assert.ok(catalog.text.includes(drug.code));
+    assert.ok(catalog.text.includes(drug.trade_name));
+
+    const memberDispense = await member.get('/dispense');
+    assert.equal(memberDispense.status, 403);
+
+    const claims = new Client(app.base);
+    await claims.login('claims@demo.local');
+    const ledger = await claims.get('/dispense');
+    assert.equal(ledger.status, 200);
+    assert.ok(ledger.text.includes('DSP-'));
   } finally { await app.close(); }
 });

@@ -21,6 +21,7 @@ import paymentRoutes from './routes/payments.js';
 import assistantRoutes from './routes/assistant.js';
 import preAuthRoutes from './routes/preauth.js';
 import visitRoutes from './routes/visits.js';
+import pharmacyRoutes from './routes/pharmacy.js';
 import notificationRoutes from './routes/notifications.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -47,7 +48,7 @@ export function createApp({ db, config }) {
     ok: true,
     app: 'selfcare-pilot',
     version: pkg.version,
-    modules: ['auth', 'member', 'approvals', 'claims', 'network', 'pricing', 'portal', 'catalog', 'documents', 'payments', 'preauth', 'visits', 'assistant', 'admin'],
+    modules: ['auth', 'member', 'approvals', 'claims', 'network', 'pricing', 'portal', 'catalog', 'documents', 'payments', 'preauth', 'visits', 'pharmacy', 'assistant', 'admin'],
     time: new Date().toISOString(),
   }));
 
@@ -84,6 +85,7 @@ export function createApp({ db, config }) {
   app.use('/assistant', assistantRoutes(db, config));
   app.use('/preauth', preAuthRoutes(db, config));
   app.use('/', visitRoutes(db, config));
+  app.use('/', pharmacyRoutes(db, config));
   app.use('/admin', adminRoutes(db, config));
   app.use('/notifications', notificationRoutes(db, config));
 
