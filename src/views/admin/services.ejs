@@ -1,26 +1,45 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>الخدمات وأسعار التعاقد</h1>
-    <p class="muted">سعر التعاقد العام لكل خدمة ونسبة تحمل المريض وسقف التحمل. أسعار مقدمي الخدمة بتتحدد في قوائم الأسعار.</p>
+    <h1>كتالوج الخدمات</h1>
+    <p class="muted">قاموس الخدمات: التصنيف، الوحدة، سعر التعاقد، نسبة تحمل المريض، سقف التحمل، هل محتاجة موافقة مسبقة، والحد السنوي. أسعار كل مقدم خدمة بتتحدد في قوائم الأسعار.</p>
   </div>
-  <a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a>
+  <div class="actions-row">
+    <a class="btn btn-outline" href="/catalog">عرض الكتالوج</a>
+    <a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a>
+  </div>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">خدمات</div><div class="value"><%= services.length %></div></div>
+  <div class="stat"><div class="label">تصنيفات</div><div class="value"><%= new Set(services.map((s) => s.category)).size %></div></div>
+  <div class="stat"><div class="label">محتاجة موافقة مسبقة</div><div class="value"><%= services.filter((s) => s.requires_preapproval).length %></div></div>
+  <div class="stat"><div class="label">بأسعار خاصة عند مقدمين</div><div class="value"><%= services.filter((s) => s.providers_count > 0).length %></div></div>
 </div>
 
 <div class="card">
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الكود</th><th>الخدمة</th><th>التصنيف</th><th>سعر التعاقد</th><th>نسبة التحمل</th><th>سقف التحمل</th><th>مصاريف إدارية</th><th>مقدمون بأسعار خاصة</th><th>الحالة</th><th></th></tr></thead>
+      <thead>
+        <tr>
+          <th>الكود</th><th>الخدمة</th><th>التصنيف</th><th>الوحدة</th><th>سعر التعاقد</th>
+          <th>تحمّل المريض</th><th>سقف التحمل</th><th>مصاريف إدارية</th>
+          <th>موافقة مسبقة</th><th>حد سنوي</th><th>مقدمون بأسعار خاصة</th><th>الحالة</th><th></th>
+        </tr>
+      </thead>
       <tbody>
         <% services.forEach((s) => { %>
         <tr>
           <td class="num"><%= s.code %></td>
-          <td><%= s.name %></td>
+          <td><strong><%= s.name %></strong><% if (s.description) { %><br><small class="muted"><%= s.description %></small><% } %></td>
           <td><%= s.category %></td>
+          <td><%= s.unit || '—' %></td>
           <td class="num"><%= formatEGP(s.contract_price_piasters) %></td>
           <td><%= formatPct(s.patient_share_bps) %></td>
           <td class="num"><%= s.patient_share_cap_piasters === null ? '—' : formatEGP(s.patient_share_cap_piasters) %></td>
           <td><%= formatPct(s.admin_fee_bps) %></td>
+          <td><span class="badge <%= s.requires_preapproval ? 'warn' : 'ok' %>"><%= s.requires_preapproval ? 'مطلوبة' : 'مش مطلوبة' %></span></td>
+          <td class="num"><%= s.annual_limit_count ? s.annual_limit_count + ' مرة' : '—' %></td>
           <td class="num"><%= s.providers_count %></td>
           <td><span class="badge <%= s.active ? 'ok' : 'bad' %>"><%= s.active ? 'متاحة' : 'موقوفة' %></span></td>
           <td>
@@ -30,6 +49,30 @@
             </form>
           </td>
         </tr>
+        <tr class="row-edit">
+          <td colspan="13">
+            <details class="inline-details">
+              <summary>تعديل بيانات الكتالوج — <%= s.name %></summary>
+              <form method="post" action="/admin/services/<%= s.id %>/catalog" class="stack" style="margin-top:.7rem">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <div class="form-grid">
+                  <label><span>الوصف</span><input name="description" maxlength="300" value="<%= s.description || '' %>" placeholder="شرح مختصر للخدمة"></label>
+                  <label><span>الوحدة</span><input name="unit" maxlength="40" value="<%= s.unit || '' %>" placeholder="جلسة / تحليل / عملية"></label>
+                  <label><span>محتاجة موافقة مسبقة؟</span>
+                    <select name="requires_preapproval">
+                      <option value="1" <%= s.requires_preapproval ? 'selected' : '' %>>مطلوبة</option>
+                      <option value="0" <%= s.requires_preapproval ? '' : 'selected' %>>مش مطلوبة</option>
+                    </select>
+                  </label>
+                  <label><span>الحد السنوي (عدد المرات، اختياري)</span>
+                    <input name="annual_limit_count" dir="ltr" inputmode="numeric" value="<%= s.annual_limit_count || '' %>">
+                  </label>
+                </div>
+                <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">حفظ بيانات الكتالوج</button></div>
+              </form>
+            </details>
+          </td>
+        </tr>
         <% }) %>
       </tbody>
     </table>
@@ -37,17 +80,26 @@
 </div>
 
 <div class="card">
-  <h2>إضافة خدمة</h2>
+  <h2>إضافة خدمة للكتالوج</h2>
   <form method="post" action="/admin/services" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
       <label><span>الكود</span><input name="code" dir="ltr" maxlength="20" required></label>
       <label><span>اسم الخدمة</span><input name="name" maxlength="120" required></label>
-      <label><span>التصنيف</span><input name="category" maxlength="60" required></label>
+      <label><span>التصنيف</span><input name="category" maxlength="60" required placeholder="أشعة / تحاليل / عمليات"></label>
+      <label><span>الوصف (اختياري)</span><input name="description" maxlength="300"></label>
+      <label><span>الوحدة (اختياري)</span><input name="unit" maxlength="40" placeholder="جلسة / تحليل"></label>
       <label><span>سعر التعاقد (ج.م)</span><input name="contract_price" dir="ltr" inputmode="decimal" required></label>
       <label><span>نسبة تحمل المريض %</span><input name="patient_share_pct" dir="ltr" inputmode="decimal" value="0" required></label>
       <label><span>سقف التحمل (ج.م، اختياري)</span><input name="patient_share_cap" dir="ltr" inputmode="decimal"></label>
       <label><span>المصاريف الإدارية %</span><input name="admin_fee_pct" dir="ltr" inputmode="decimal" value="5" required></label>
+      <label><span>الحد السنوي (عدد المرات، اختياري)</span><input name="annual_limit_count" dir="ltr" inputmode="numeric"></label>
+      <label><span>محتاجة موافقة مسبقة؟</span>
+        <select name="requires_preapproval">
+          <option value="1">مطلوبة</option>
+          <option value="0">مش مطلوبة</option>
+        </select>
+      </label>
     </div>
     <div class="form-actions"><button class="btn btn-primary" type="submit">إضافة</button></div>
   </form>

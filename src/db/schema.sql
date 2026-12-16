@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS services (
   code                      TEXT NOT NULL UNIQUE,
   name                      TEXT NOT NULL,
   category                  TEXT NOT NULL,
+  description               TEXT,
+  unit                      TEXT,
+  requires_preapproval      INTEGER NOT NULL DEFAULT 1,
+  annual_limit_count        INTEGER,
   contract_price_piasters   INTEGER NOT NULL CHECK (contract_price_piasters > 0),
   patient_share_bps         INTEGER NOT NULL DEFAULT 0 CHECK (patient_share_bps BETWEEN 0 AND 10000),
   patient_share_cap_piasters INTEGER,
@@ -105,6 +109,39 @@ CREATE TABLE IF NOT EXISTS claims (
   updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
+-- سجل الوثائق: مستندات مرتبطة بطلب موافقة أو مطالبة (بيانات وصفية + حالة، مفيش ملفات ثنائية في النسخة دي)
+CREATE TABLE IF NOT EXISTS documents (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  entity_type   TEXT NOT NULL CHECK (entity_type IN ('request','claim')),
+  entity_id     INTEGER NOT NULL,
+  doc_type      TEXT NOT NULL,
+  title         TEXT NOT NULL,
+  status        TEXT NOT NULL CHECK (status IN ('requested','received','accepted','rejected')),
+  reference     TEXT,
+  note          TEXT,
+  requested_by  INTEGER REFERENCES users(id),
+  requested_at  TEXT,
+  uploaded_by   INTEGER REFERENCES users(id),
+  uploaded_at   TEXT,
+  reviewed_by   INTEGER REFERENCES users(id),
+  reviewed_at   TEXT,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+-- دفعات مجمّعة لمقدم خدمة (سداد أكتر من مطالبة في تحويل واحد)
+CREATE TABLE IF NOT EXISTS payment_batches (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_no       TEXT NOT NULL UNIQUE,
+  provider_id    INTEGER NOT NULL REFERENCES providers(id),
+  method         TEXT NOT NULL CHECK (method IN ('bank_transfer','cheque','cash')),
+  reference      TEXT,
+  note           TEXT,
+  total_piasters INTEGER NOT NULL DEFAULT 0,
+  claims_count   INTEGER NOT NULL DEFAULT 0,
+  created_by     INTEGER REFERENCES users(id),
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
 CREATE TABLE IF NOT EXISTS payments (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   claim_id       INTEGER NOT NULL REFERENCES claims(id) ON DELETE CASCADE,
@@ -112,8 +149,44 @@ CREATE TABLE IF NOT EXISTS payments (
   method         TEXT NOT NULL CHECK (method IN ('bank_transfer','cheque','cash')),
   reference      TEXT,
   note           TEXT,
+  batch_id       INTEGER REFERENCES payment_batches(id),
   created_by     INTEGER NOT NULL REFERENCES users(id),
   created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+-- المساعد الذكي: محادثات لكل حساب (مع نفسه أو مع مساعد حساب تاني) + الأفعال اللي نفّذها
+CREATE TABLE IF NOT EXISTS assistant_threads (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  peer_user_id INTEGER REFERENCES users(id),
+  kind         TEXT NOT NULL CHECK (kind IN ('self','peer')),
+  title        TEXT NOT NULL,
+  last_intent  TEXT,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS assistant_messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  thread_id  INTEGER NOT NULL REFERENCES assistant_threads(id) ON DELETE CASCADE,
+  author     TEXT NOT NULL CHECK (author IN ('user','assistant','peer')),
+  body       TEXT NOT NULL,
+  action     TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+-- المواعيد اللي المساعد بيحجزها للمشترك عند مقدم الخدمة
+CREATE TABLE IF NOT EXISTS appointments (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  member_id   INTEGER NOT NULL REFERENCES users(id),
+  provider_id INTEGER NOT NULL REFERENCES providers(id),
+  service_id  INTEGER REFERENCES services(id),
+  request_id  INTEGER REFERENCES approval_requests(id),
+  scheduled_at TEXT NOT NULL,
+  status      TEXT NOT NULL CHECK (status IN ('booked','completed','canceled')),
+  note        TEXT,
+  created_by  INTEGER REFERENCES users(id),
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -146,3 +219,10 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_prices_provider ON price_list_items(provider_id, service_id);
 CREATE INDEX IF NOT EXISTS idx_providers_parent ON providers(parent_id);
+CREATE INDEX IF NOT EXISTS idx_documents_entity ON documents(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_payments_batch ON payments(batch_id);
+CREATE INDEX IF NOT EXISTS idx_batches_provider ON payment_batches(provider_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_assistant_threads ON assistant_threads(owner_user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_assistant_messages ON assistant_messages(thread_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_appointments_member ON appointments(member_id, scheduled_at DESC);
+CREATE INDEX IF NOT EXISTS idx_appointments_provider ON appointments(provider_id, scheduled_at DESC);

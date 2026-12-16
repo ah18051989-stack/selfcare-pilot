@@ -6,6 +6,7 @@ import { notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
 import { effectivePrice, priceMatrix, providerLabel } from '../lib/pricing.js';
+import { docsFor } from './documents.js';
 import { text, id, HttpError } from '../lib/validate.js';
 
 const STATUS_LABEL = {
@@ -40,11 +41,17 @@ export default function memberRoutes(db) {
         COALESCE(SUM(c.patient_share_piasters), 0) AS my_share,
         COALESCE(SUM(c.paid_piasters), 0) AS paid
       FROM claims c WHERE c.member_id = ?`, req.user.id);
+    const appointments = q.all(db, `SELECT a.*, p.name AS provider_name, s.name AS service_name
+                                    FROM appointments a
+                                    JOIN providers p ON p.id = a.provider_id
+                                    LEFT JOIN services s ON s.id = a.service_id
+                                    WHERE a.member_id = ? ORDER BY a.scheduled_at DESC LIMIT 10`, req.user.id);
     res.render('member/dashboard', {
       title: 'طلباتي',
       stats: stats || {},
       totals: totals || {},
       requests,
+      appointments,
       STATUS_LABEL,
     });
   });
@@ -145,7 +152,12 @@ export default function memberRoutes(db) {
       LEFT JOIN claims c ON c.approval_request_id = ar.id
       WHERE ar.id = ? AND ar.member_id = ?`, rid, req.user.id);
     if (!row) throw new HttpError(404, 'الطلب غير موجود.');
-    res.render('member/request-detail', { title: row.request_no, request: row, STATUS_LABEL });
+    res.render('member/request-detail', {
+      title: row.request_no, request: row, STATUS_LABEL,
+      docs: docsFor(db, 'request', rid),
+      docEntity: { type: 'request', id: rid, back: `/member/requests/${rid}` },
+      canUpload: true, canRequest: false, canReview: false,
+    });
   });
 
   r.get('/claims', (req, res) => {

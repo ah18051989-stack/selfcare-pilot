@@ -5,6 +5,7 @@ import { notify, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
 import { text, id, oneOf, HttpError } from '../lib/validate.js';
+import { docsFor } from './documents.js';
 
 const STATUS_LABEL = {
   received: 'مستلمة (بانتظار التسعير)',
@@ -71,7 +72,12 @@ export default function claimsRoutes(db) {
       JOIN users u ON u.id = pm.created_by
       WHERE pm.claim_id = ? ORDER BY pm.created_at DESC, pm.id DESC`, cid);
     const remaining = Math.max(0, Number(claim.net_payable_piasters) - Number(claim.paid_piasters));
-    res.render('claims/detail', { title: claim.claim_no, claim, payments, remaining, STATUS_LABEL, METHODS });
+    res.render('claims/detail', {
+      title: claim.claim_no, claim, payments, remaining, STATUS_LABEL, METHODS,
+      docs: docsFor(db, 'claim', cid),
+      docEntity: { type: 'claim', id: cid, back: `/claims/${cid}` },
+      canUpload: true, canRequest: true, canReview: true,
+    });
   });
 
   r.post('/:id/calculate', (req, res) => {

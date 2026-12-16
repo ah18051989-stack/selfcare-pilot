@@ -429,3 +429,168 @@ test('الإشعارات: تظهر للمستخدم وتتقري', async () => {
     assert.equal(after, 0);
   } finally { await app.close(); }
 });
+
+test('المساعد: بيعمل طلب موافقة حقيقي ويقول القواعد والمستندات', async () => {
+  const app = await boot();
+  try {
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const page = await member.get('/assistant');
+    assert.equal(page.status, 200);
+    assert.ok(page.text.includes('مساعدك'));
+
+    const before = q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c;
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
+    const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
+    const made = await member.post('/assistant/actions/request', {
+      service_id: String(service.id),
+      provider_id: String(clinic.id),
+      amount: '450',
+      recommendation: 'ألم في الركبة من أسبوع ومحتاج استشارة عظام.',
+    });
+    assert.equal(made.status, 303);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, before + 1);
+
+    const created = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
+    assert.equal(created.status, 'pending');
+    assert.equal(created.unit_price_piasters, 40000);
+    assert.equal(created.patient_share_estimate_piasters, 8000);
+
+    const thread = q.get(app.db, "SELECT * FROM assistant_threads WHERE owner_user_id = (SELECT id FROM users WHERE email='member@demo.local') AND kind='self'");
+    const lastMsg = q.get(app.db, 'SELECT * FROM assistant_messages WHERE thread_id = ? ORDER BY id DESC LIMIT 1', thread.id);
+    assert.ok(lastMsg.body.includes('المستندات المطلوبة'));
+    assert.ok(lastMsg.body.includes(created.request_no));
+
+    const asked = await member.post('/assistant/message', { thread_id: String(thread.id), body: 'قواعد الرنين المغناطيسي والمستندات المطلوبة' });
+    assert.equal(asked.status, 303);
+    const rulesMsg = q.get(app.db, 'SELECT * FROM assistant_messages WHERE thread_id = ? ORDER BY id DESC LIMIT 1', thread.id);
+    assert.ok(rulesMsg.body.includes('أشعة') || rulesMsg.body.includes('رنين'));
+  } finally { await app.close(); }
+});
+
+test('المساعد: حجز موعد حقيقي وإرسال نتائج لمساعد الطبيب', async () => {
+  const app = await boot();
+  try {
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    await member.get('/assistant');
+
+    const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
+    const booked = await member.post('/assistant/actions/appointment', {
+      provider_id: String(hospital.id), date: '2027-01-05', time: '10:30', note: 'صباحًا',
+    });
+    assert.equal(booked.status, 303);
+    const appt = q.get(app.db, 'SELECT * FROM appointments ORDER BY id DESC LIMIT 1');
+    assert.equal(appt.status, 'booked');
+    assert.equal(appt.scheduled_at, '2027-01-05 10:30');
+    assert.equal(Number(appt.provider_id), Number(hospital.id));
+
+    const hospitalClient = new Client(app.base);
+    await hospitalClient.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const portal = await hospitalClient.get('/portal');
+    assert.ok(portal.text.includes('2027-01-05'));
+
+    const providerUser = q.get(app.db, "SELECT id FROM users WHERE email = 'hospital@demo.local'");
+    const reqRow = q.get(app.db, 'SELECT id FROM approval_requests WHERE provider_id = ? LIMIT 1', hospital.id);
+    const sent = await member.post('/assistant/actions/send', {
+      peer_user_id: String(providerUser.id),
+      entity_id: String(reqRow.id),
+      body: 'ابعت نتائج التحاليل للدكتور وخلّيه يرد عليّا',
+    });
+    assert.equal(sent.status, 303);
+
+    const memberThreads = q.all(app.db, "SELECT t.* FROM assistant_threads t JOIN users u ON u.id = t.owner_user_id WHERE u.email = 'member@demo.local' AND t.kind = 'peer'");
+    assert.equal(memberThreads.length, 1);
+    const providerThreads = q.all(app.db, "SELECT t.* FROM assistant_threads t JOIN users u ON u.id = t.owner_user_id WHERE u.email = 'hospital@demo.local' AND t.kind = 'peer'");
+    assert.equal(providerThreads.length, 1);
+    const mirrored = q.all(app.db, 'SELECT * FROM assistant_messages WHERE thread_id = ?', providerThreads[0].id);
+    assert.ok(mirrored.some((m) => m.author === 'peer' && m.body.includes('نتائج')));
+    assert.ok(mirrored.some((m) => m.author === 'assistant'));
+
+    const provClient = new Client(app.base);
+    await provClient.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const provAssistant = await provClient.get('/assistant');
+    assert.equal(provAssistant.status, 200);
+    const replied = await provClient.post('/assistant/message', { thread_id: String(providerThreads[0].id), body: 'تم استلام النتائج وهنراجعها' });
+    assert.equal(replied.status, 303);
+  } finally { await app.close(); }
+});
+
+test('صلاحيات المساعد: مقدم الخدمة مش بيعمل طلبات موافقة', async () => {
+  const app = await boot();
+  try {
+    const provider = new Client(app.base);
+    await provider.login('hospital@demo.local', PROVIDER_PASSWORD);
+    await provider.get('/assistant');
+    const service = q.get(app.db, 'SELECT * FROM services LIMIT 1');
+    const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
+    const res = await provider.post('/assistant/actions/request', {
+      service_id: String(service.id), provider_id: String(hospital.id), amount: '100', recommendation: 'محاولة غير مسموحة',
+    });
+    assert.equal(res.status, 403);
+  } finally { await app.close(); }
+});
+
+test('الوثائق: طلب مستند من الموافقات ورفعه من المشترك وقبوله', async () => {
+  const app = await boot();
+  try {
+    const reqRow = q.get(app.db, "SELECT ar.* FROM approval_requests ar WHERE ar.status = 'pending' LIMIT 1");
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    await approvals.get('/documents');
+    const requested = await approvals.post('/documents', {
+      entity_type: 'request', entity_id: String(reqRow.id), doc_type: 'medical_report',
+      title: 'تقرير الطبيب المعالج', as_request: '1', back: '/documents',
+    });
+    assert.equal(requested.status, 303);
+    const doc = q.get(app.db, "SELECT * FROM documents WHERE title = 'تقرير الطبيب المعالج' ORDER BY id DESC LIMIT 1");
+    assert.equal(doc.status, 'requested');
+
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    await member.get('/documents');
+    const uploaded = await member.post('/documents', {
+      entity_type: 'request', entity_id: String(reqRow.id), doc_type: 'medical_report',
+      title: 'تقرير الطبيب المعالج', reference: 'DOC-TEST-1', back: '/documents',
+    });
+    assert.equal(uploaded.status, 303);
+    const uploadedDoc = q.get(app.db, "SELECT * FROM documents WHERE reference = 'DOC-TEST-1'");
+    assert.equal(uploadedDoc.status, 'received');
+
+    const accepted = await approvals.post('/documents/' + uploadedDoc.id + '/status', { status: 'accepted', back: '/documents' });
+    assert.equal(accepted.status, 303);
+    assert.equal(q.get(app.db, 'SELECT status FROM documents WHERE id = ?', uploadedDoc.id).status, 'accepted');
+  } finally { await app.close(); }
+});
+
+test('الدفع: دفعة مجمعة بتسدد مطالبات مقدم خدمة مرة واحدة', async () => {
+  const app = await boot();
+  try {
+    const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
+    const openClaims = q.all(app.db, "SELECT * FROM claims WHERE provider_id = ? AND status IN ('calculated','partially_paid') AND net_payable_piasters > paid_piasters", clinic.id);
+    assert.ok(openClaims.length >= 1);
+
+    const claims = new Client(app.base);
+    await claims.login('claims@demo.local');
+    await claims.get('/payments?provider=' + clinic.id);
+    const ids = openClaims.map((c) => String(c.id));
+    const res = await claims.post('/payments/batch', {
+      provider_id: String(clinic.id), method: 'bank_transfer', reference: 'TRF-BATCH-TEST', claim_ids: ids,
+    });
+    assert.equal(res.status, 303);
+    const batch = q.get(app.db, 'SELECT * FROM payment_batches ORDER BY id DESC LIMIT 1');
+    assert.match(batch.batch_no, /^PAY-\d{4}-\d{4}$/);
+    assert.equal(batch.claims_count, ids.length);
+    for (const c of openClaims) {
+      const after = q.get(app.db, 'SELECT * FROM claims WHERE id = ?', c.id);
+      assert.equal(after.status, 'paid');
+      assert.equal(after.paid_piasters, after.net_payable_piasters);
+    }
+
+    const provider = new Client(app.base);
+    await provider.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const hospitalBatch = q.get(app.db, "SELECT b.* FROM payment_batches b JOIN providers p ON p.id = b.provider_id WHERE p.type = 'hospital' ORDER BY b.id DESC LIMIT 1");
+    const page = await provider.get('/portal/payments');
+    assert.ok(page.text.includes(hospitalBatch.batch_no));
+  } finally { await app.close(); }
+});

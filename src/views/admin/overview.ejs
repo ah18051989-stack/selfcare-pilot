@@ -1,8 +1,16 @@
 <%- include('../partials/header') %>
+<%
+  const maxMonth = Math.max(1, ...monthly.map((m) => Number(m.net)));
+  const maxCat = Math.max(1, ...byCategory.map((m) => Number(m.net)));
+  const maxProv = Math.max(1, ...topProviders.map((m) => Number(m.net)));
+  const totalDecided = Number(decisions.approved || 0) + Number(decisions.rejected || 0);
+  const approvalRate = totalDecided ? Math.round((Number(decisions.approved || 0) / totalDecided) * 100) : 0;
+  const totalReqs = Math.max(1, Number(decisions.open_count || 0) + totalDecided);
+%>
 <div class="page-head">
   <div>
-    <h1>لوحة المسؤول</h1>
-    <p class="muted">نظرة شاملة على الشبكة الطبية والتسعير وحسابات المستخدمين وحالة الطلبات والمطالبات.</p>
+    <h1>لوحة المؤشرات</h1>
+    <p class="muted">صورة سريعة على الاستهلاك والموافقات والمطالبات والسداد، وعلى الشبكة الطبية والتسعير.</p>
   </div>
   <div class="actions-row">
     <a class="btn btn-outline" href="/admin/providers">الشبكة الطبية</a>
@@ -12,16 +20,105 @@
 
 <div class="grid cols-4">
   <div class="stat"><div class="label">طلبات مفتوحة</div><div class="value"><%= stats.open_requests || 0 %></div></div>
+  <div class="stat"><div class="label">نسبة الموافقة</div><div class="value"><%= approvalRate %>%</div></div>
+  <div class="stat"><div class="label">متوسط وقت القرار</div><div class="value sm"><%= decisions.avg_hours ? decisions.avg_hours + ' ساعة' : '—' %></div></div>
   <div class="stat"><div class="label">مطالبات مفتوحة</div><div class="value"><%= stats.open_claims || 0 %></div></div>
-  <div class="stat"><div class="label">مقدمو خدمة نشطون</div><div class="value"><%= stats.providers || 0 %></div></div>
-  <div class="stat"><div class="label">إجمالي المسدّد</div><div class="value sm num"><%= formatEGP(stats.paid_out || 0) %></div></div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">مستخدمون نشطون</div><div class="value"><%= stats.users || 0 %></div></div>
-  <div class="stat"><div class="label">حسابات مقدمي خدمة</div><div class="value"><%= stats.provider_users || 0 %></div></div>
-  <div class="stat"><div class="label">خدمات مسعّرة</div><div class="value"><%= stats.services || 0 %></div></div>
-  <div class="stat"><div class="label">بنود أسعار خاصة</div><div class="value"><%= stats.prices || 0 %></div></div>
+  <div class="stat"><div class="label">إجمالي صافي المستحق</div><div class="value sm num"><%= formatEGP(stats.billed || 0) %></div></div>
+  <div class="stat"><div class="label">إجمالي المسدّد</div><div class="value sm num"><%= formatEGP(stats.paid_out || 0) %></div></div>
+  <div class="stat"><div class="label">مقدمو خدمة / أطباء</div><div class="value"><%= stats.providers || 0 %> / <%= stats.doctors || 0 %></div></div>
+  <div class="stat"><div class="label">وثائق مطلوبة</div><div class="value"><%= docStats.requested || 0 %></div></div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>صافي المستحق شهريًا</h2>
+    <% if (!monthly.length) { %>
+      <div class="empty">مفيش مطالبات لسه.</div>
+    <% } else { %>
+    <div class="bars">
+      <% monthly.forEach((m) => { %>
+      <div class="bar-row">
+        <span class="bar-label num"><%= m.ym %></span>
+        <span class="bar-track"><span class="bar-fill" style="width:<%= (Number(m.net) / maxMonth * 100).toFixed(1) %>%"></span></span>
+        <span class="bar-value num"><%= formatEGP(m.net) %></span>
+      </div>
+      <% }) %>
+    </div>
+    <p class="hint">المبلغ = صافي المستحق لمقدمي الخدمة بعد الخصم والمصاريف الإدارية وتحمل المريض.</p>
+    <% } %>
+  </div>
+
+  <div class="card">
+    <h2>الاستهلاك حسب التصنيف</h2>
+    <% if (!byCategory.length) { %>
+      <div class="empty">مفيش بيانات لسه.</div>
+    <% } else { %>
+    <div class="bars">
+      <% byCategory.forEach((c) => { %>
+      <div class="bar-row">
+        <span class="bar-label"><%= c.category %></span>
+        <span class="bar-track"><span class="bar-fill alt" style="width:<%= (Number(c.net) / maxCat * 100).toFixed(1) %>%"></span></span>
+        <span class="bar-value num"><%= formatEGP(c.net) %></span>
+      </div>
+      <% }) %>
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>أعلى مقدمي الخدمة بالمستحقات</h2>
+    <% if (!topProviders.length) { %>
+      <div class="empty">مفيش مطالبات لسه.</div>
+    <% } else { %>
+    <div class="bars">
+      <% topProviders.forEach((p) => { %>
+      <div class="bar-row">
+        <span class="bar-label"><%= p.name %></span>
+        <span class="bar-track"><span class="bar-fill" style="width:<%= (Number(p.net) / maxProv * 100).toFixed(1) %>%"></span></span>
+        <span class="bar-value num"><%= formatEGP(p.net) %></span>
+      </div>
+      <% }) %>
+    </div>
+    <p class="hint">المسدّد منهم: <span class="num"><%= formatEGP(topProviders.reduce((s, p) => s + Number(p.paid), 0)) %></span></p>
+    <% } %>
+  </div>
+
+  <div class="card">
+    <h2>حالة الموافقات والمستندات</h2>
+    <div class="bars">
+      <div class="bar-row">
+        <span class="bar-label">طلبات مفتوحة</span>
+        <span class="bar-track"><span class="bar-fill warn" style="width:<%= (Number(decisions.open_count || 0) / totalReqs * 100).toFixed(1) %>%"></span></span>
+        <span class="bar-value num"><%= decisions.open_count || 0 %></span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">معتمدة</span>
+        <span class="bar-track"><span class="bar-fill" style="width:<%= (Number(decisions.approved || 0) / totalReqs * 100).toFixed(1) %>%"></span></span>
+        <span class="bar-value num"><%= decisions.approved || 0 %></span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">مرفوضة</span>
+        <span class="bar-track"><span class="bar-fill bad" style="width:<%= (Number(decisions.rejected || 0) / totalReqs * 100).toFixed(1) %>%"></span></span>
+        <span class="bar-value num"><%= decisions.rejected || 0 %></span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">وثائق مطلوبة</span>
+        <span class="bar-track"><span class="bar-fill warn" style="width:<%= (Number(docStats.requested || 0) / Math.max(1, Number(docStats.total || 0)) * 100).toFixed(1) %>%"></span></span>
+        <span class="bar-value num"><%= docStats.requested || 0 %></span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">وثائق مستلمة</span>
+        <span class="bar-track"><span class="bar-fill alt" style="width:<%= (Number(docStats.received || 0) / Math.max(1, Number(docStats.total || 0)) * 100).toFixed(1) %>%"></span></span>
+        <span class="bar-value num"><%= docStats.received || 0 %></span>
+      </div>
+    </div>
+    <div class="form-actions"><a class="btn btn-outline btn-sm" href="/documents">الوثائق</a></div>
+  </div>
 </div>
 
 <div class="grid cols-2">

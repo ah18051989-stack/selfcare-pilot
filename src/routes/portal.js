@@ -3,6 +3,7 @@ import { q } from '../db/index.js';
 import { requireProvider } from '../lib/auth.js';
 import { providerScope, priceListFor, PROVIDER_TYPES, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { id, HttpError } from '../lib/validate.js';
+import { docsFor } from './documents.js';
 
 const STATUS_LABEL = {
   pending: 'قيد المراجعة',
@@ -63,9 +64,15 @@ export default function portalRoutes(db) {
                               WHERE c.provider_id IN (${m})
                               ORDER BY c.created_at DESC, c.id DESC LIMIT 6`, ...scope);
     const prices = priceListFor(db, provider.id);
+    const appointments = q.all(db, `SELECT a.*, u.full_name AS member_name, s.name AS service_name
+                                    FROM appointments a
+                                    JOIN users u ON u.id = a.member_id
+                                    LEFT JOIN services s ON s.id = a.service_id
+                                    WHERE a.provider_id IN (${m})
+                                    ORDER BY a.scheduled_at DESC LIMIT 10`, ...scope);
     res.render('portal/dashboard', {
       title: 'بوابة مقدم الخدمة',
-      provider, parent, children, stats: stats || {}, requests, claims, prices,
+      provider, parent, children, stats: stats || {}, requests, claims, prices, appointments,
       STATUS_LABEL, CLAIM_LABEL, PROVIDER_TYPES,
       ownPriceCount: prices.filter((p) => p.own).length,
     });
@@ -115,7 +122,12 @@ export default function portalRoutes(db) {
                            LEFT JOIN claims c ON c.approval_request_id = ar.id
                            WHERE ar.id = ? AND ar.provider_id IN (${m})`, rid, ...scope);
     if (!row) throw new HttpError(404, 'الطلب غير موجود أو مش تابع لمقدم الخدمة ده.');
-    res.render('portal/request-detail', { title: row.request_no, provider, request: row, STATUS_LABEL });
+    res.render('portal/request-detail', {
+      title: row.request_no, provider, request: row, STATUS_LABEL,
+      docs: docsFor(db, 'request', rid),
+      docEntity: { type: 'request', id: rid, back: `/portal/requests/${rid}` },
+      canUpload: true, canRequest: false, canReview: false,
+    });
   });
 
   r.get('/claims', (req, res) => {
@@ -167,6 +179,34 @@ export default function portalRoutes(db) {
     const remaining = Math.max(0, Number(claim.net_payable_piasters) - Number(claim.paid_piasters));
     res.render('portal/claim-detail', {
       title: claim.claim_no, provider, claim, payments, remaining, CLAIM_LABEL,
+      METHODS: { bank_transfer: 'تحويل بنكي', cheque: 'شيك', cash: 'نقدي' },
+      docs: docsFor(db, 'claim', cid),
+      docEntity: { type: 'claim', id: cid, back: `/portal/claims/${cid}` },
+      canUpload: true, canRequest: false, canReview: false,
+    });
+  });
+
+  r.get('/payments', (req, res) => {
+    const { provider, scope } = context(req);
+    const m = marks(scope);
+    const batches = q.all(db, `SELECT b.* FROM payment_batches b
+                               WHERE b.provider_id IN (${m})
+                               ORDER BY b.created_at DESC, b.id DESC LIMIT 40`, ...scope);
+    const payments = q.all(db, `SELECT pm.*, c.claim_no, s.name AS service_name, b.batch_no
+                                FROM payments pm
+                                JOIN claims c ON c.id = pm.claim_id
+                                JOIN services s ON s.id = c.service_id
+                                LEFT JOIN payment_batches b ON b.id = pm.batch_id
+                                WHERE c.provider_id IN (${m})
+                                ORDER BY pm.created_at DESC, pm.id DESC LIMIT 100`, ...scope);
+    const totals = q.get(db, `SELECT
+        COALESCE((SELECT SUM(paid_piasters) FROM claims WHERE provider_id IN (${m})), 0) AS paid_total,
+        COALESCE((SELECT SUM(net_payable_piasters) FROM claims WHERE provider_id IN (${m}) AND status <> 'rejected'), 0) AS net_total,
+        COALESCE((SELECT SUM(net_payable_piasters - paid_piasters) FROM claims WHERE provider_id IN (${m}) AND status IN ('calculated','partially_paid')), 0) AS due_total,
+        (SELECT COUNT(*) FROM payment_batches WHERE provider_id IN (${m})) AS batches_count
+      `, ...scope, ...scope, ...scope, ...scope);
+    res.render('portal/payments', {
+      title: 'الدفعات', provider, batches, payments, totals: totals || {},
       METHODS: { bank_transfer: 'تحويل بنكي', cheque: 'شيك', cash: 'نقدي' },
     });
   });

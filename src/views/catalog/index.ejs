@@ -1,0 +1,66 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>كتالوج الخدمات</h1>
+    <p class="muted">كل الخدمات المعتمدة في لائحة العلاج: التصنيف، سعر التعاقد، نسبة تحمل المريض، وهل محتاجة موافقة مسبقة.</p>
+  </div>
+  <form method="get" action="/catalog" class="search-form">
+    <input type="search" name="q" value="<%= search %>" placeholder="ابحث باسم الخدمة أو الكود…" aria-label="بحث">
+    <% if (category) { %><input type="hidden" name="category" value="<%= category %>"><% } %>
+    <button class="btn btn-primary btn-sm" type="submit">بحث</button>
+  </form>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">خدمات</div><div class="value"><%= totals.services || 0 %></div></div>
+  <div class="stat"><div class="label">تصنيفات</div><div class="value"><%= totals.categories || 0 %></div></div>
+  <div class="stat"><div class="label">أسعار خاصة لمقدمي الخدمة</div><div class="value"><%= totals.prices || 0 %></div></div>
+  <div class="stat"><div class="label">خدمات محتاجة موافقة مسبقة</div><div class="value"><%= rows.filter((r) => r.service.requires_preapproval).length %></div></div>
+</div>
+
+<div class="tabs">
+  <a href="/catalog<%= search ? '?q=' + encodeURIComponent(search) : '' %>" class="<%= category ? '' : 'active' %>">كل التصنيفات</a>
+  <% categories.forEach((c) => { %>
+    <a href="/catalog?category=<%= encodeURIComponent(c.category) %><%= search ? '&q=' + encodeURIComponent(search) : '' %>"
+       class="<%= category === c.category ? 'active' : '' %>"><%= c.category %> (<%= c.c %>)</a>
+  <% }) %>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty">مفيش خدمات مطابقة للبحث.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>الكود</th><th>الخدمة</th><th>التصنيف</th><th>الوحدة</th>
+          <th>سعر التعاقد</th>
+          <% if (isProvider) { %><th>سعرك</th><% } %>
+          <th>تحمّل المريض</th><th>سقف التحمل</th><th>موافقة مسبقة</th><th>حد سنوي</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach(({ service: s, myPrice }) => { %>
+        <tr>
+          <td class="num"><%= s.code %></td>
+          <td>
+            <strong><%= s.name %></strong>
+            <% if (s.description) { %><br><small class="muted"><%= s.description %></small><% } %>
+          </td>
+          <td><%= s.category %></td>
+          <td><%= s.unit || '—' %></td>
+          <td class="num"><%= formatEGP(s.contract_price_piasters) %></td>
+          <% if (isProvider) { %><td class="num"><strong><%= formatEGP(myPrice) %></strong></td><% } %>
+          <td><%= formatPct(s.patient_share_bps) %></td>
+          <td class="num"><%= s.patient_share_cap_piasters === null ? '—' : formatEGP(s.patient_share_cap_piasters) %></td>
+          <td><span class="badge <%= s.requires_preapproval ? 'warn' : 'ok' %>"><%= s.requires_preapproval ? 'مطلوبة' : 'مش مطلوبة' %></span></td>
+          <td class="num"><%= s.annual_limit_count ? s.annual_limit_count + ' مرة' : '—' %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

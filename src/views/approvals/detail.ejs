@@ -85,4 +85,5 @@
   <div class="form-actions"><a class="btn btn-outline" href="/approvals">رجوع للقائمة</a></div>
 </div>
 <% } %>
+<%- include('../partials/documents', { docs, entityType: docEntity.type, entityId: docEntity.id, back: docEntity.back, canUpload, canRequest, canReview }) %>
 <%- include('../partials/footer') %>

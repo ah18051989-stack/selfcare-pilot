@@ -1,0 +1,82 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الوثائق</h1>
+    <p class="muted">مستندات الطلبات والمطالبات: مطلوبة، مستلمة، مقبولة أو مرفوضة — مع سجل مين طلبها ومين رفعها.</p>
+  </div>
+  <% if (user.role === 'approvals' || user.role === 'claims' || user.role === 'admin') { %>
+  <a class="btn btn-outline" href="/approvals">طلبات الموافقة</a>
+  <% } %>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">مطلوبة</div><div class="value"><%= counts.requested || 0 %></div></div>
+  <div class="stat"><div class="label">مستلمة</div><div class="value"><%= counts.received || 0 %></div></div>
+  <div class="stat"><div class="label">مقبولة</div><div class="value"><%= counts.accepted || 0 %></div></div>
+  <div class="stat"><div class="label">مرفوضة</div><div class="value"><%= counts.rejected || 0 %></div></div>
+</div>
+
+<div class="tabs">
+  <a href="/documents" class="<%= status ? '' : 'active' %>">الكل</a>
+  <% Object.entries(DOC_STATUS).forEach(([key, label]) => { %>
+    <a href="/documents?status=<%= key %>" class="<%= status === key ? 'active' : '' %>"><%= label %></a>
+  <% }) %>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty">مفيش مستندات في القسم ده.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>المستند</th><th>النوع</th><th>مرتبط بـ</th><th>المشترك</th><th>مقدم الخدمة</th><th>الحالة</th><th>التاريخ</th><th>ملاحظات</th><th></th></tr></thead>
+      <tbody>
+        <% rows.forEach((d) => { %>
+        <tr>
+          <td>
+            <strong><%= d.title %></strong>
+            <% if (d.reference) { %><br><small class="muted num"><%= d.reference %></small><% } %>
+          </td>
+          <td><%= DOC_TYPES[d.doc_type] || d.doc_type %></td>
+          <td class="num">
+            <% if (d.entity_type === 'request') { %>
+              <a href="/approvals/<%= d.entity_id %>"><%= d.entity_no %></a>
+            <% } else { %>
+              <a href="/claims/<%= d.entity_id %>"><%= d.entity_no %></a>
+            <% } %>
+          </td>
+          <td><%= d.member_name || '—' %></td>
+          <td><%= d.provider_name || '—' %></td>
+          <td><span class="badge <%= d.status === 'accepted' ? 'ok' : d.status === 'rejected' ? 'bad' : d.status === 'received' ? 'info' : 'warn' %>"><%= DOC_STATUS[d.status] %></span></td>
+          <td class="num"><%= formatDate(d.created_at) %></td>
+          <td><%= d.note || '—' %></td>
+          <td>
+            <% if (canReview && (d.status === 'received' || d.status === 'requested')) { %>
+            <div class="cell-actions">
+              <% if (d.status === 'received') { %>
+              <form method="post" action="/documents/<%= d.id %>/status" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input type="hidden" name="status" value="accepted">
+                <input type="hidden" name="back" value="/documents<%= status ? '?status=' + status : '' %>">
+                <button class="btn btn-primary btn-sm" type="submit">قبول</button>
+              </form>
+              <form method="post" action="/documents/<%= d.id %>/status" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input type="hidden" name="status" value="rejected">
+                <input type="hidden" name="back" value="/documents<%= status ? '?status=' + status : '' %>">
+                <button class="btn btn-ghost btn-sm btn-plain" type="submit">رفض</button>
+              </form>
+              <% } else { %>
+              <span class="muted small">بانتظار الرفع</span>
+              <% } %>
+            </div>
+            <% } %>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

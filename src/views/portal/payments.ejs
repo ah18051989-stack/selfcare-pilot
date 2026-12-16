@@ -1,0 +1,66 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الدفعات</h1>
+    <p class="muted">كل المبالغ اللي اتحوّلت لك أو لمستشفاك، مطابقة مع المطالبات.</p>
+  </div>
+  <a class="btn btn-outline" href="/portal/claims">المطالبات</a>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">إجمالي المسدّد</div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
+  <div class="stat"><div class="label">عدد الدفعات</div><div class="value"><%= totals.batches_count || 0 %></div></div>
+  <div class="stat"><div class="label">إجمالي المستحق</div><div class="value sm num"><%= formatEGP(totals.net_total || 0) %></div></div>
+  <div class="stat"><div class="label">المتبقي</div><div class="value sm num"><%= formatEGP(totals.due_total || 0) %></div></div>
+</div>
+
+<div class="card">
+  <h2>الدفعات المجمّعة</h2>
+  <% if (!batches.length) { %>
+    <div class="empty">مفيش دفعات مجمّعة لسه.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الدفعة</th><th>التاريخ</th><th>مطالبات</th><th>الإجمالي</th><th>الطريقة</th><th>المرجع</th></tr></thead>
+      <tbody>
+        <% batches.forEach((b) => { %>
+        <tr>
+          <td class="num"><%= b.batch_no %></td>
+          <td class="num"><%= formatDate(b.created_at) %></td>
+          <td class="num"><%= b.claims_count %></td>
+          <td class="num"><%= formatEGP(b.total_piasters) %></td>
+          <td><%= METHODS[b.method] || b.method %></td>
+          <td class="num"><%= b.reference || '—' %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<div class="card">
+  <h2>حركات السداد</h2>
+  <% if (!payments.length) { %>
+    <div class="empty">مفيش سداد مسجّل لسه.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>التاريخ</th><th>المطالبة</th><th>الخدمة</th><th>المبلغ</th><th>الطريقة</th><th>الدفعة</th></tr></thead>
+      <tbody>
+        <% payments.forEach((p) => { %>
+        <tr>
+          <td class="num"><%= formatDateTime(p.created_at) %></td>
+          <td class="num"><%= p.claim_no %></td>
+          <td><%= p.service_name %></td>
+          <td class="num"><%= formatEGP(p.amount_piasters) %></td>
+          <td><%= METHODS[p.method] || p.method %></td>
+          <td class="num"><%= p.batch_no || 'سداد فردي' %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

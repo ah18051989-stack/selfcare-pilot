@@ -32,6 +32,30 @@ export default function adminRoutes(db) {
     const recentEvents = q.all(db, `SELECT a.*, u.full_name AS actor_name FROM audit_events a
                                     LEFT JOIN users u ON u.id = a.actor_id
                                     ORDER BY a.id DESC LIMIT 8`);
+    const monthly = q.all(db, `SELECT substr(c.created_at, 1, 7) AS ym,
+        COUNT(*) AS claims, COALESCE(SUM(c.net_payable_piasters), 0) AS net,
+        COALESCE(SUM(c.paid_piasters), 0) AS paid
+      FROM claims c WHERE c.status <> 'rejected'
+      GROUP BY ym ORDER BY ym DESC LIMIT 6`).reverse();
+    const byCategory = q.all(db, `SELECT s.category,
+        COUNT(*) AS claims, COALESCE(SUM(c.net_payable_piasters), 0) AS net
+      FROM claims c JOIN services s ON s.id = c.service_id
+      WHERE c.status <> 'rejected'
+      GROUP BY s.category ORDER BY net DESC LIMIT 6`);
+    const topProviders = q.all(db, `SELECT p.name, COUNT(c.id) AS claims,
+        COALESCE(SUM(c.net_payable_piasters), 0) AS net, COALESCE(SUM(c.paid_piasters), 0) AS paid
+      FROM claims c JOIN providers p ON p.id = c.provider_id
+      GROUP BY p.id ORDER BY net DESC LIMIT 5`);
+    const decisions = q.get(db, `SELECT
+        SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
+        SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
+        SUM(CASE WHEN status IN ('pending','documents_requested') THEN 1 ELSE 0 END) AS open_count,
+        ROUND(AVG(CASE WHEN decided_at IS NOT NULL THEN (julianday(decided_at) - julianday(created_at)) * 24 END), 1) AS avg_hours
+      FROM approval_requests`);
+    const docStats = q.get(db, `SELECT
+        SUM(CASE WHEN status = 'requested' THEN 1 ELSE 0 END) AS requested,
+        SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS received,
+        COUNT(*) AS total FROM documents`);
     const recentRequests = q.all(db, `SELECT ar.*, s.name AS service_name, p.name AS provider_name, m.full_name AS member_name
                                       FROM approval_requests ar
                                       JOIN services s ON s.id = ar.service_id
@@ -44,6 +68,7 @@ export default function adminRoutes(db) {
     res.render('admin/overview', {
       title: 'لوحة المسؤول',
       stats: stats || {}, recentEvents, recentRequests, network,
+      monthly, byCategory, topProviders, decisions: decisions || {}, docStats: docStats || {},
       PROVIDER_TYPES, ROLE_LABEL,
     });
   });
@@ -247,11 +272,46 @@ export default function adminRoutes(db) {
     if (capRaw && !cap) throw new HttpError(400, 'سقف التحمل غير صحيح (سيبه فاضي لو مفيش سقف).');
     if (q.get(db, 'SELECT id FROM services WHERE code = ?', code)) throw new HttpError(409, 'كود الخدمة مستخدم بالفعل.');
 
+    const description = String(req.body.description || '').trim().slice(0, 300) || null;
+    const unit = String(req.body.unit || '').trim().slice(0, 40) || null;
+    const requiresPreapproval = String(req.body.requires_preapproval || '1') === '0' ? 0 : 1;
+    const limitRaw = String(req.body.annual_limit_count || '').trim();
+    let annualLimit = null;
+    if (limitRaw) {
+      const n = Number(limitRaw);
+      if (!Number.isInteger(n) || n <= 0 || n > 365) throw new HttpError(400, 'الحد السنوي لازم رقم صحيح من 1 إلى 365 (أو سيبه فاضي).');
+      annualLimit = n;
+    }
+
     const ins = q.run(db, `INSERT INTO services
-      (code, name, category, contract_price_piasters, patient_share_bps, patient_share_cap_piasters, admin_fee_bps)
-      VALUES (?,?,?,?,?,?,?)`, code, name, category, price, shareBps, cap, adminBps);
+      (code, name, category, description, unit, requires_preapproval, annual_limit_count,
+       contract_price_piasters, patient_share_bps, patient_share_cap_piasters, admin_fee_bps)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    code, name, category, description, unit, requiresPreapproval, annualLimit, price, shareBps, cap, adminBps);
     audit(db, req.user.id, 'service.created', 'service', ins.lastId, { code, name, price, shareBps, cap, adminBps });
     setFlash(db, req, `تم إضافة الخدمة ${name}.`);
+    res.redirect(303, '/admin/services');
+  });
+
+  // تعديل بيانات الكتالوج (وصف/وحدة/موافقة مسبقة/حد سنوي)
+  r.post('/services/:id/catalog', (req, res) => {
+    const sid = id(req.params.id, { field: 'الخدمة' });
+    const service = q.get(db, 'SELECT * FROM services WHERE id = ?', sid);
+    if (!service) throw new HttpError(404, 'الخدمة غير موجودة.');
+    const description = String(req.body.description || '').trim().slice(0, 300) || null;
+    const unit = String(req.body.unit || '').trim().slice(0, 40) || null;
+    const requiresPreapproval = String(req.body.requires_preapproval || '') === '1' ? 1 : 0;
+    const limitRaw = String(req.body.annual_limit_count || '').trim();
+    let annualLimit = null;
+    if (limitRaw) {
+      const n = Number(limitRaw);
+      if (!Number.isInteger(n) || n <= 0 || n > 365) throw new HttpError(400, 'الحد السنوي لازم رقم صحيح من 1 إلى 365 (أو سيبه فاضي).');
+      annualLimit = n;
+    }
+    q.run(db, `UPDATE services SET description = ?, unit = ?, requires_preapproval = ?, annual_limit_count = ? WHERE id = ?`,
+      description, unit, requiresPreapproval, annualLimit, sid);
+    audit(db, req.user.id, 'service.catalog_updated', 'service', sid, { description, unit, requiresPreapproval, annualLimit });
+    setFlash(db, req, `تم تحديث بيانات «${service.name}» في الكتالوج.`);
     res.redirect(303, '/admin/services');
   });
 

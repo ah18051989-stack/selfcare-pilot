@@ -87,6 +87,11 @@ export function migrate(db) {
   addColumn(db, 'providers', 'created_at', 'TEXT');
   addColumn(db, 'approval_requests', 'unit_price_piasters', 'INTEGER');
   addColumn(db, 'claims', 'unit_price_piasters', 'INTEGER');
+  addColumn(db, 'services', 'description', 'TEXT');
+  addColumn(db, 'services', 'unit', 'TEXT');
+  addColumn(db, 'services', 'requires_preapproval', 'INTEGER NOT NULL DEFAULT 1');
+  addColumn(db, 'services', 'annual_limit_count', 'INTEGER');
+  addColumn(db, 'payments', 'batch_id', 'INTEGER');
   // 2) الفهارس بعد ما الأعمدة والجداول بقت بالشكل الجديد
   db.exec(schema);
 }

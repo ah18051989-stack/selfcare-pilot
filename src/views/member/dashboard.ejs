@@ -53,4 +53,27 @@
   </div>
   <% } %>
 </div>
+<% if (appointments && appointments.length) { %>
+<div class="card">
+  <div class="section-title">
+    <h2>مواعيدي</h2>
+    <a class="btn btn-outline btn-sm" href="/assistant">مساعدك</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الموعد</th><th>مقدم الخدمة</th><th>الخدمة</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <% appointments.forEach((a) => { %>
+        <tr>
+          <td class="num"><%= a.scheduled_at %></td>
+          <td><%= a.provider_name %></td>
+          <td><%= a.service_name || '—' %></td>
+          <td><span class="badge <%= a.status === 'booked' ? 'ok' : 'info' %>"><%= a.status === 'booked' ? 'محجوز' : a.status === 'completed' ? 'تم' : 'ملغي' %></span></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
 <%- include('../partials/footer') %>

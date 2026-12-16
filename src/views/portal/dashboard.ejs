@@ -117,4 +117,27 @@
     </table>
   </div>
 </div>
+<% if (appointments && appointments.length) { %>
+<div class="card">
+  <div class="section-title">
+    <h2>المواعيد المحجوزة</h2>
+    <span class="muted small">حجوزات اتسجلت عن طريق مساعد المشتركين</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الموعد</th><th>المشترك</th><th>الخدمة</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <% appointments.forEach((a) => { %>
+        <tr>
+          <td class="num"><%= a.scheduled_at %></td>
+          <td><%= a.member_name %></td>
+          <td><%= a.service_name || '—' %></td>
+          <td><span class="badge <%= a.status === 'booked' ? 'ok' : 'info' %>"><%= a.status === 'booked' ? 'محجوز' : a.status === 'completed' ? 'تم' : 'ملغي' %></span></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
 <%- include('../partials/footer') %>

@@ -15,6 +15,10 @@ import approvalsRoutes from './routes/approvals.js';
 import claimsRoutes from './routes/claims.js';
 import adminRoutes from './routes/admin.js';
 import portalRoutes from './routes/portal.js';
+import catalogRoutes from './routes/catalog.js';
+import documentRoutes, { DOC_TYPES, DOC_STATUS } from './routes/documents.js';
+import paymentRoutes from './routes/payments.js';
+import assistantRoutes from './routes/assistant.js';
 import notificationRoutes from './routes/notifications.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -41,7 +45,7 @@ export function createApp({ db, config }) {
     ok: true,
     app: 'selfcare-pilot',
     version: pkg.version,
-    modules: ['auth', 'member', 'approvals', 'claims', 'network', 'pricing', 'portal', 'admin'],
+    modules: ['auth', 'member', 'approvals', 'claims', 'network', 'pricing', 'portal', 'catalog', 'documents', 'payments', 'assistant', 'admin'],
     time: new Date().toISOString(),
   }));
 
@@ -51,6 +55,8 @@ export function createApp({ db, config }) {
     res.locals.ROLE_LABEL = ROLE_LABEL;
     res.locals.ROLE_HOME = ROLE_HOME;
     res.locals.PROVIDER_TYPES = PROVIDER_TYPES;
+    res.locals.DOC_TYPES = DOC_TYPES;
+    res.locals.DOC_STATUS = DOC_STATUS;
     res.locals.formatEGP = formatEGP;
     res.locals.formatPct = formatPct;
     res.locals.formatDate = formatDate;
@@ -70,6 +76,10 @@ export function createApp({ db, config }) {
   app.use('/approvals', approvalsRoutes(db, config));
   app.use('/claims', claimsRoutes(db, config));
   app.use('/portal', portalRoutes(db, config));
+  app.use('/catalog', catalogRoutes(db, config));
+  app.use('/documents', documentRoutes(db, config));
+  app.use('/payments', paymentRoutes(db, config));
+  app.use('/assistant', assistantRoutes(db, config));
   app.use('/admin', adminRoutes(db, config));
   app.use('/notifications', notificationRoutes(db, config));
 

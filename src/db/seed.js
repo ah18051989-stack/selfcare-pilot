@@ -60,19 +60,22 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
     // ===== الخدمات =====
     // [code, name, category, contract_price, share%, cap, admin%]
     const services = [
-      ['CONSULT-01', 'استشارة تخصصية', 'عيادات خارجية', 40000, 2000, 10000, 500],
-      ['LAB-CBC', 'صورة دم كاملة (CBC)', 'تحاليل', 15000, 1000, 5000, 500],
-      ['RAD-MRI', 'رنين مغناطيسي على المخ', 'أشعة', 350000, 2000, 50000, 500],
-      ['SURG-APP', 'استئصال الزائدة الدودية', 'عمليات', 1800000, 1000, 150000, 300],
-      ['DRUG-30', 'روشتة أدوية شهرية (مزمن)', 'أدوية', 90000, 1500, 15000, 200],
-      ['PHYSIO-06', 'علاج طبيعي - 6 جلسات', 'علاج طبيعي', 120000, 2500, 20000, 500],
+      // [code, name, category, price, shareBps, cap, adminBps, description, unit, requiresPreapproval, annualLimit]
+      ['CONSULT-01', 'استشارة تخصصية', 'عيادات خارجية', 40000, 2000, 10000, 500, 'استشارة عند طبيب متخصص في العيادة الخارجية', 'زيارة', 1, 12],
+      ['LAB-CBC', 'صورة دم كاملة (CBC)', 'تحاليل', 15000, 1000, 5000, 500, 'تحليل صورة دم كاملة بالمعمل', 'تحليل', 0, 24],
+      ['RAD-MRI', 'رنين مغناطيسي على المخ', 'أشعة', 350000, 2000, 50000, 500, 'أشعة رنين مغناطيسي على المخ بالصبغة', 'فحص', 1, 2],
+      ['SURG-APP', 'استئصال الزائدة الدودية', 'عمليات', 1800000, 1000, 150000, 300, 'عملية استئصال الزائدة الدودية بالمنظار', 'عملية', 1, 1],
+      ['DRUG-30', 'روشتة أدوية شهرية (مزمن)', 'أدوية', 90000, 1500, 15000, 200, 'روشتة أدوية الأمراض المزمنة لمدة شهر', 'روشتة', 0, 12],
+      ['PHYSIO-06', 'علاج طبيعي - 6 جلسات', 'علاج طبيعي', 120000, 2500, 20000, 500, 'برنامج علاج طبيعي من 6 جلسات', 'برنامج', 1, 2],
     ];
     const sid = {};
     const serviceByCode = {};
-    for (const [code, name, category, price, shareBps, cap, adminBps] of services) {
+    for (const [code, name, category, price, shareBps, cap, adminBps, description, unit, requiresPreapproval, annualLimit] of services) {
       const r = q.run(db, `INSERT INTO services
-        (code, name, category, contract_price_piasters, patient_share_bps, patient_share_cap_piasters, admin_fee_bps)
-        VALUES (?,?,?,?,?,?,?)`, code, name, category, price, shareBps, cap, adminBps);
+        (code, name, category, description, unit, requires_preapproval, annual_limit_count,
+         contract_price_piasters, patient_share_bps, patient_share_cap_piasters, admin_fee_bps)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      code, name, category, description, unit, requiresPreapproval, annualLimit, price, shareBps, cap, adminBps);
       sid[code] = r.lastId;
       serviceByCode[code] = { id: r.lastId, contract_price_piasters: price, patient_share_bps: shareBps, patient_share_cap_piasters: cap, admin_fee_bps: adminBps, name };
     }
@@ -193,6 +196,75 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       }
     }
 
+    // ===== الوثائق =====
+    const reqRows = q.all(db, 'SELECT id, request_no, status FROM approval_requests ORDER BY id');
+    const claimRows = q.all(db, 'SELECT id, claim_no, provider_id FROM claims ORDER BY id');
+    const docSeed = [
+      ['request', reqRows[0].id, 'imaging', 'تقرير أشعة مقطعية على المخ', 'received', 'DOC-' + year + '-1001', 'مرفوع من المشترك', 2, 1],
+      ['request', reqRows[0].id, 'medical_report', 'تقرير الطبيب المعالج', 'requested', null, 'مطلوب قبل القرار', 1, null],
+      ['request', reqRows[2].id, 'medical_report', 'تقرير الطبيب المعالج', 'received', 'DOC-' + year + '-1002', null, 6, 5],
+      ['request', reqRows[2].id, 'lab_result', 'تحاليل صورة الدم', 'accepted', 'DOC-' + year + '-1003', 'مطابق للمطلوب', 6, 4],
+      ['claim', claimRows[1].id, 'invoice', 'فاتورة المستشفى', 'received', 'INV-' + year + '-0731', 'بانتظار المراجعة المالية', 11, 11],
+      ['claim', claimRows[2].id, 'invoice', 'فاتورة العيادة', 'accepted', 'INV-' + year + '-0698', null, 15, 14],
+      ['claim', claimRows[3].id, 'invoice', 'فاتورة الرنين المغناطيسي', 'accepted', 'INV-' + year + '-0512', null, 21, 20],
+    ];
+    for (const [entityType, entityId, docType, title, status, reference, note, reqDay, upDay] of docSeed) {
+      q.run(db, `INSERT INTO documents
+        (entity_type, entity_id, doc_type, title, status, reference, note,
+         requested_by, requested_at, uploaded_by, uploaded_at, reviewed_by, reviewed_at, created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      entityType, entityId, docType, title, status, reference, note,
+      uid.approvals, daysAgo(reqDay, 10), upDay ? uid.member : null, upDay ? daysAgo(upDay, 11) : null,
+      status === 'accepted' ? uid.claims : null, status === 'accepted' ? daysAgo(Math.max(0, upDay - 1), 12) : null,
+      daysAgo(reqDay, 10));
+    }
+
+    // ===== مواعيد ومساعد الحساب =====
+    const nextWeek = new Date();
+    nextWeek.setUTCDate(nextWeek.getUTCDate() + 5);
+    const apptDate = nextWeek.toISOString().slice(0, 10) + ' 11:00';
+    q.run(db, `INSERT INTO appointments (member_id, provider_id, service_id, scheduled_at, status, note, created_by, created_at)
+               VALUES (?,?,?,?, 'booked', ?, ?, ?)`,
+    uid.member, pid.drOrtho, sid['CONSULT-01'], apptDate, 'متابعة نتيجة الأشعة', uid.member, daysAgo(1, 12));
+
+    // محادثة بين مساعد المشترك ومساعد المستشفى (نفس المحادثة من الجهتين)
+    const peerMember = q.run(db, `INSERT INTO assistant_threads (owner_user_id, peer_user_id, kind, title, created_at, updated_at)
+                                  VALUES (?,?, 'peer', ?, ?, ?)`,
+    uid.member, uid['hospital@demo.local'], 'محادثة مع مساعد إدارة مستشفى النيل', daysAgo(2, 10), daysAgo(2, 10));
+    const peerHospital = q.run(db, `INSERT INTO assistant_threads (owner_user_id, peer_user_id, kind, title, created_at, updated_at)
+                                    VALUES (?,?, 'peer', ?, ?, ?)`,
+    uid['hospital@demo.local'], uid.member, 'محادثة مع مساعد منى إبراهيم', daysAgo(2, 10), daysAgo(2, 10));
+
+    const peerBody = 'ابعت نتائج أشعة الرنين للدكتور بخصوص الطلب REQ-' + year + '-0001. بخصوص الطلب REQ-' + year + '-0001 (رنين مغناطيسي على المخ) — النتائج المرفقة: تقرير أشعة مقطعية على المخ.';
+    const peerReply = 'استلمت رسالة منى إبراهيم. هتتراجع مع ملف الطلب، وأي تحديث هيوصلك هنا وفي حسابك.';
+    q.run(db, 'INSERT INTO assistant_messages (thread_id, author, body, action, created_at) VALUES (?,?,?,?,?)',
+      peerMember.lastId, 'user', 'ابعت نتائج أشعة الرنين للدكتور بخصوص الطلب REQ-' + year + '-0001', null, daysAgo(2, 10));
+    q.run(db, 'INSERT INTO assistant_messages (thread_id, author, body, action, created_at) VALUES (?,?,?,?,?)',
+      peerMember.lastId, 'peer', peerBody, null, daysAgo(2, 10));
+    q.run(db, 'INSERT INTO assistant_messages (thread_id, author, body, action, created_at) VALUES (?,?,?,?,?)',
+      peerMember.lastId, 'assistant', peerReply, null, daysAgo(2, 10));
+    q.run(db, 'INSERT INTO assistant_messages (thread_id, author, body, action, created_at) VALUES (?,?,?,?,?)',
+      peerHospital.lastId, 'peer', peerBody, null, daysAgo(2, 10));
+    q.run(db, 'INSERT INTO assistant_messages (thread_id, author, body, action, created_at) VALUES (?,?,?,?,?)',
+      peerHospital.lastId, 'assistant', peerReply, null, daysAgo(2, 10));
+
+    // ===== دفعة سداد مجمعة لمستشفى النيل =====
+    const hospitalPayments = q.all(db, `SELECT pm.id, pm.amount_piasters FROM payments pm
+                                        JOIN claims c ON c.id = pm.claim_id WHERE c.provider_id = ?`, pid.hospital);
+    if (hospitalPayments.length) {
+      const total = hospitalPayments.reduce((sum, p) => sum + Number(p.amount_piasters), 0);
+      const batch = q.run(db, `INSERT INTO payment_batches
+        (batch_no, provider_id, method, reference, note, total_piasters, claims_count, created_by, created_at)
+        VALUES (?,?,?,?,?,?,?,?,?)`,
+      'TMP-BATCH', pid.hospital, 'bank_transfer', 'TRF-BATCH-' + year, 'دفعة سداد مستحقات', total,
+      hospitalPayments.length, uid.claims, daysAgo(2, 14));
+      q.run(db, 'UPDATE payment_batches SET batch_no = ? WHERE id = ?',
+        `PAY-${year}-${String(batch.lastId).padStart(4, '0')}`, batch.lastId);
+      for (const p of hospitalPayments) {
+        q.run(db, 'UPDATE payments SET batch_id = ? WHERE id = ?', batch.lastId, p.id);
+      }
+    }
+
     // ===== إشعارات وهمية =====
     const notifications = [
       [uid.approvals, 'طلب موافقة جديد', 'منى إبراهيم قدّمت طلب REQ-' + year + '-0001 — رنين مغناطيسي على المخ.', '/approvals'],
@@ -216,10 +288,10 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
 
 export function wipe(db) {
   tx(db, () => {
-    for (const t of ['payments', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'price_list_items', 'services', 'users', 'providers']) {
+    for (const t of ['appointments', 'assistant_messages', 'assistant_threads', 'documents', 'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'price_list_items', 'services', 'users', 'providers']) {
       db.exec(`DELETE FROM ${t};`);
     }
-    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('payments','claims','approval_requests','notifications','sessions','audit_events','price_list_items','services','users','providers');");
+    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('appointments','assistant_messages','assistant_threads','documents','payments','payment_batches','claims','approval_requests','notifications','sessions','audit_events','price_list_items','services','users','providers');");
   });
 }
 

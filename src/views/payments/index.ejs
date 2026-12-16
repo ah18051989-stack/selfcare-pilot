@@ -1,0 +1,151 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الدفع</h1>
+    <p class="muted">سداد مستحقات مقدمي الخدمة: دفعة واحدة تقدر تسدد بيها كل المطالبات المحسوبة لمقدم خدمة، أو سداد مطالبة لوحدها من شاشتها.</p>
+  </div>
+  <a class="btn btn-outline" href="/claims">الكليمز</a>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">إجمالي المسدّد</div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
+  <div class="stat"><div class="label">عدد الدفعات المسجلة</div><div class="value"><%= totals.payments_count || 0 %></div></div>
+  <div class="stat"><div class="label">دفعات مجمّعة</div><div class="value"><%= batches.length %></div></div>
+  <div class="stat"><div class="label">مقدمون عليهم مستحقات</div><div class="value"><%= dueByProvider.length %></div></div>
+</div>
+
+<% if (canPay) { %>
+<div class="card">
+  <h2>تسجيل دفعة</h2>
+  <form method="get" action="/payments" class="actions-row" style="margin-bottom:.8rem">
+    <label style="flex:1;max-width:380px">
+      <span>مقدم الخدمة</span>
+      <select name="provider" onchange="this.form.submit()">
+        <option value="">— اختار مقدم خدمة —</option>
+        <% providers.forEach((p) => { %>
+          <option value="<%= p.id %>" <%= Number(p.id) === Number(providerId) ? 'selected' : '' %>><%= p.name %></option>
+        <% }) %>
+      </select>
+    </label>
+    <noscript><button class="btn btn-outline" type="submit">عرض</button></noscript>
+  </form>
+
+  <% if (!providerId) { %>
+    <div class="empty">اختار مقدم خدمة عشان تشوف المطالبات المستحقة وتسجّل الدفعة.</div>
+  <% } else if (!openClaims.length) { %>
+    <div class="empty">مفيش مطالبات مستحقة لمقدم الخدمة ده.</div>
+  <% } else { %>
+  <form method="post" action="/payments/batch" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="provider_id" value="<%= providerId %>">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>المطالبة</th><th>المشترك</th><th>الخدمة</th><th>صافي المستحق</th><th>المسدّد</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+        <tbody>
+          <% openClaims.forEach((c) => { %>
+          <tr>
+            <td><input type="checkbox" name="claim_ids" value="<%= c.id %>" checked aria-label="اختيار المطالبة"></td>
+            <td class="num"><a href="/claims/<%= c.id %>"><%= c.claim_no %></a></td>
+            <td><%= c.member_name %></td>
+            <td><%= c.service_name %></td>
+            <td class="num"><%= formatEGP(c.net_payable_piasters) %></td>
+            <td class="num"><%= formatEGP(c.paid_piasters) %></td>
+            <td class="num"><%= formatEGP(c.net_payable_piasters - c.paid_piasters) %></td>
+            <td><span class="badge <%= tone(c.status) %>"><%= CLAIM_LABEL[c.status] %></span></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <div class="form-grid">
+      <label><span>طريقة السداد</span>
+        <select name="method" required>
+          <% Object.entries(METHODS).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %>
+        </select>
+      </label>
+      <label><span>المرجع (رقم التحويل/الشيك)</span><input name="reference" dir="ltr" maxlength="100" placeholder="TRF-12345"></label>
+      <label><span>ملاحظات</span><input name="note" maxlength="300" placeholder="دفعة شهر ديسمبر"></label>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">تسجيل الدفعة على المطالبات المختارة</button></div>
+    <p class="hint">كل مطالبة بتتسدد بكامل المتبقي عليها، والدفعة بتظهر في سجل مقدم الخدمة وفي سجل المشترك.</p>
+  </form>
+  <% } %>
+</div>
+<% } %>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>المستحقات حسب مقدم الخدمة</h2>
+    <% if (!dueByProvider.length) { %>
+      <div class="empty">مفيش مستحقات مفتوحة.</div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>مقدم الخدمة</th><th>مطالبات</th><th>المستحق</th><th></th></tr></thead>
+        <tbody>
+          <% dueByProvider.forEach((d) => { %>
+          <tr>
+            <td><%= d.name %></td>
+            <td class="num"><%= d.claims_count %></td>
+            <td class="num"><%= formatEGP(d.due) %></td>
+            <td><a class="btn btn-outline btn-sm" href="/payments?provider=<%= d.id %>">سداد</a></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+
+  <div class="card">
+    <h2>الدفعات المجمّعة</h2>
+    <% if (!batches.length) { %>
+      <div class="empty">مفيش دفعات مجمّعة لسه.</div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>الدفعة</th><th>مقدم الخدمة</th><th>مطالبات</th><th>الإجمالي</th><th>الطريقة</th><th></th></tr></thead>
+        <tbody>
+          <% batches.forEach((b) => { %>
+          <tr>
+            <td class="num"><a href="/payments/<%= b.id %>"><%= b.batch_no %></a></td>
+            <td><%= b.provider_name %></td>
+            <td class="num"><%= b.claims_count %></td>
+            <td class="num"><%= formatEGP(b.total_piasters) %></td>
+            <td><%= METHODS[b.method] || b.method %></td>
+            <td class="num"><%= formatDate(b.created_at) %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<div class="card">
+  <h2>آخر حركات السداد</h2>
+  <% if (!payments.length) { %>
+    <div class="empty">مفيش حركات سداد مسجّلة.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>التاريخ</th><th>المطالبة</th><th>مقدم الخدمة</th><th>المبلغ</th><th>الطريقة</th><th>المرجع</th><th>الدفعة</th></tr></thead>
+      <tbody>
+        <% payments.forEach((p) => { %>
+        <tr>
+          <td class="num"><%= formatDateTime(p.created_at) %></td>
+          <td class="num"><%= p.claim_no %></td>
+          <td><%= p.provider_name %></td>
+          <td class="num"><%= formatEGP(p.amount_piasters) %></td>
+          <td><%= METHODS[p.method] || p.method %></td>
+          <td class="num"><%= p.reference || '—' %></td>
+          <td class="num"><%= p.batch_no || 'سداد فردي' %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

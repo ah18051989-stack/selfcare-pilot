@@ -1,0 +1,37 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>الدفعة <span class="num"><%= batch.batch_no %></span></h1>
+    <p class="muted"><%= batch.provider_name %> — <%= formatDateTime(batch.created_at) %><% if (batch.by_name) { %> — سجّلها <%= batch.by_name %><% } %></p>
+  </div>
+  <a class="btn btn-outline" href="/payments">رجوع للدفع</a>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">الإجمالي</div><div class="value sm num"><%= formatEGP(batch.total_piasters) %></div></div>
+  <div class="stat"><div class="label">عدد المطالبات</div><div class="value"><%= batch.claims_count %></div></div>
+  <div class="stat"><div class="label">الطريقة</div><div class="value sm"><%= METHODS[batch.method] || batch.method %></div></div>
+  <div class="stat"><div class="label">المرجع</div><div class="value sm num"><%= batch.reference || '—' %></div></div>
+</div>
+
+<div class="card">
+  <h2>المطالبات المسددة في الدفعة</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>المطالبة</th><th>المشترك</th><th>الخدمة</th><th>صافي المستحق</th><th>المسدد في الدفعة</th></tr></thead>
+      <tbody>
+        <% items.forEach((i) => { %>
+        <tr>
+          <td class="num"><%= i.claim_no %></td>
+          <td><%= i.member_name %></td>
+          <td><%= i.service_name %></td>
+          <td class="num"><%= formatEGP(i.net_payable_piasters) %></td>
+          <td class="num"><%= formatEGP(i.amount_piasters) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% if (batch.note) { %><p class="hint">ملاحظات: <%= batch.note %></p><% } %>
+</div>
+<%- include('../partials/footer') %>
