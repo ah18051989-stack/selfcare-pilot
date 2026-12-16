@@ -74,7 +74,7 @@
 
     <div class="table-wrap">
       <table>
-        <thead><tr><th></th><th>كود الدواء</th><th>الدواء</th><th>سعر الجمهور</th><th>سعر التعاقد</th><th>تحمّل العلبة</th><th>الكمية</th></tr></thead>
+        <thead><tr><th></th><th>كود الدواء</th><th>الدواء</th><th>العبوة</th><th>سعر الجمهور</th><th>سعر التعاقد</th><th>تحمّل العبوة</th><th>الجرعة في المرة</th><th>مرات/يوم</th><th>عدد الأيام</th></tr></thead>
         <tbody>
           <% drugs.forEach((d) => { %>
           <tr>
@@ -82,10 +82,16 @@
               <%= (form.drug_ids ? [].concat(form.drug_ids).map(String).includes(String(d.id)) : false) ? 'checked' : '' %>></td>
             <td class="num"><%= d.code %></td>
             <td><%= d.trade_name %> <small class="muted"><%= d.active_ingredient %></small></td>
+            <td><small><%= d.packLabel %></small></td>
             <td class="num"><%= formatEGP(d.public_price_piasters) %></td>
             <td class="num"><%= formatEGP(d.contract_price_piasters) %></td>
             <td class="num"><%= formatEGP(d.unitShare) %></td>
-            <td><input name="qty_<%= d.id %>" value="1" dir="ltr" inputmode="numeric" style="width:5rem"></td>
+            <td><input class="dose-in" name="dose_<%= d.id %>" value="1" dir="ltr" inputmode="decimal" style="width:4.5rem"
+                 data-drug="<%= d.id %>" data-unit="<%= d.unit_label || 'وحدة' %>" data-capacity="<%= d.pack.capacity %>"
+                 data-pack="<%= d.packType %>" data-price="<%= d.contract_price_piasters %>" data-public="<%= d.public_price_piasters %>"
+                 data-share-bps="<%= d.patient_share_bps %>" data-share-cap="<%= d.patient_share_cap_piasters === null ? '' : d.patient_share_cap_piasters %>"></td>
+            <td><input class="times-in" name="times_<%= d.id %>" value="1" dir="ltr" inputmode="numeric" style="width:4rem"></td>
+            <td><input class="days-in" name="days_<%= d.id %>" value="1" dir="ltr" inputmode="numeric" style="width:4rem"></td>
           </tr>
           <% }) %>
         </tbody>
@@ -98,6 +104,12 @@
         <input type="checkbox" name="confirm_recent" value="1">
         <span>تأكيد الصرف حتى لو فيه صرف حديث لنفس الدواء</span>
       </label>
+    </div>
+
+    <div class="card" style="box-shadow:none;border:1px dashed var(--border,#dbe4e8)">
+      <h2 style="font-size:1rem">تفصيل الصرف قبل التأكيد</h2>
+      <div id="preview" class="table-wrap"><p class="muted">اختار الأدوية واكتب الجرعة والمدة عشان يظهر التفصيل.</p></div>
+      <div id="preview-total" class="hint"></div>
     </div>
 
     <div class="form-actions"><button class="btn btn-primary" type="submit">تنفيذ الصرف</button></div>
@@ -126,4 +138,66 @@
 </div>
 <% } %>
 <% } %>
+
+<script>
+  (function () {
+    var box = document.getElementById('preview');
+    var totalBox = document.getElementById('preview-total');
+    if (!box) return;
+    function fmt(p) { return (Number(p) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ج.م'; }
+    function rows() {
+      return [].slice.call(document.querySelectorAll('.dose-in')).map(function (dose) {
+        var tr = dose.closest('tr');
+        var cb = tr.querySelector('input[name="drug_ids"]');
+        if (!cb || !cb.checked) return null;
+        var id = dose.getAttribute('data-drug');
+        var times = Number((tr.querySelector('.times-in') || {}).value) || 1;
+        var days = Number((tr.querySelector('.days-in') || {}).value) || 1;
+        var d = Number(dose.value) || 1;
+        var capacity = Number(dose.getAttribute('data-capacity')) || 1;
+        var price = Number(dose.getAttribute('data-price')) || 0;
+        var publicPrice = Number(dose.getAttribute('data-public')) || 0;
+        var bps = Number(dose.getAttribute('data-share-bps')) || 0;
+        var capRaw = dose.getAttribute('data-share-cap');
+        var totalUnits = Math.ceil(d * times * days);
+        var packs = Math.max(1, Math.ceil(totalUnits / capacity));
+        var unitShare = Math.round(price * bps / 10000);
+        if (capRaw !== '') unitShare = Math.min(unitShare, Number(capRaw));
+        var share = unitShare * packs;
+        var contract = price * packs;
+        return {
+          name: tr.querySelector('td:nth-child(3)').textContent.trim(),
+          unit: dose.getAttribute('data-unit'), pack: dose.getAttribute('data-pack'),
+          dose: d, times: times, days: days, totalUnits: totalUnits, packs: packs,
+          contract: contract, publicPrice: publicPrice * packs, share: share,
+        };
+      }).filter(Boolean);
+    }
+    function render() {
+      var list = rows();
+      if (!list.length) {
+        box.innerHTML = '<p class="muted">اختار الأدوية واكتب الجرعة والمدة عشان يظهر التفصيل.</p>';
+        totalBox.textContent = '';
+        return;
+      }
+      var html = '<table><thead><tr><th>الدواء</th><th>الجرعة × المدة</th><th>إجمالي الوحدات</th><th>عدد العبوات</th><th>سعر التعاقد</th><th>تحمّل المشترك</th></tr></thead><tbody>';
+      var totalContract = 0; var totalShare = 0;
+      list.forEach(function (r) {
+        totalContract += r.contract; totalShare += r.share;
+        html += '<tr><td>' + r.name + '</td><td class="num">' + r.dose + ' ' + r.unit + ' × ' + r.times + '/يوم × ' + r.days + ' يوم</td>'
+          + '<td class="num">' + r.totalUnits + ' ' + r.unit + '</td>'
+          + '<td class="num">' + r.packs + ' ' + r.pack + '</td>'
+          + '<td class="num">' + fmt(r.contract) + '</td>'
+          + '<td class="num">' + fmt(r.share) + '</td></tr>';
+      });
+      html += '</tbody></table>';
+      box.innerHTML = html;
+      totalBox.textContent = 'الإجمالي: سعر التعاقد ' + fmt(totalContract) + ' — تحمّل المشترك ' + fmt(totalShare)
+        + ' — صافي مطالبة الصيدلية ' + fmt(totalContract - totalShare) + '.';
+    }
+    document.addEventListener('input', render);
+    document.addEventListener('change', render);
+    render();
+  })();
+</script>
 <%- include('../partials/footer') %>

@@ -5,11 +5,12 @@ import {
   loginBlocked, recordLoginFail, resetLoginFails, ROLE_HOME, COOKIE_NAME,
 } from '../lib/auth.js';
 import { audit } from '../lib/notify.js';
+import { homeFor } from '../lib/perms.js';
 
-const safeNext = (next, role) => {
+const safeNext = (next, user) => {
   const n = String(next || '');
   if (n.startsWith('/') && !n.startsWith('//')) return n;
-  return ROLE_HOME[role] || '/';
+  return homeFor(user, ROLE_HOME[user.role] || '/');
 };
 
 export default function authRoutes(db, config) {
@@ -17,11 +18,11 @@ export default function authRoutes(db, config) {
 
   r.get('/', (req, res) => {
     if (!req.user) return res.redirect(302, '/login');
-    res.redirect(302, ROLE_HOME[req.user.role] || '/login');
+    res.redirect(302, homeFor(req.user, ROLE_HOME[req.user.role] || '/login'));
   });
 
   r.get('/login', (req, res) => {
-    if (req.user) return res.redirect(302, ROLE_HOME[req.user.role]);
+    if (req.user) return res.redirect(302, homeFor(req.user, ROLE_HOME[req.user.role]));
     res.render('login', {
       title: 'تسجيل الدخول',
       error: null,
@@ -61,7 +62,7 @@ export default function authRoutes(db, config) {
     const session = createSession(db, user.id, config.sessionTtlHours);
     res.setHeader('Set-Cookie', sessionCookie(session.token, session.expires, config.cookieSecure));
     audit(db, user.id, 'login.success', 'user', user.id, { role: user.role });
-    res.redirect(302, safeNext(next, user.role));
+    res.redirect(302, safeNext(next, user));
   });
 
   r.post('/logout', (req, res) => {

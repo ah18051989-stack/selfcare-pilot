@@ -1,6 +1,7 @@
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
+import { requirePerm } from '../lib/perms.js';
 import { audit, notify, notifyRole, notifyProvider } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { providerScope } from '../lib/pricing.js';
@@ -63,6 +64,7 @@ function loadEntityForUser(db, user, entityType, entityId) {
 export default function documentRoutes(db) {
   const r = express.Router();
   r.use(requireAuth);
+  r.use(requirePerm('documents', 'view'));
 
   r.get('/', (req, res) => {
     const u = req.user;

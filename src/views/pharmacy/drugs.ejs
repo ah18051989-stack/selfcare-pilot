@@ -18,7 +18,7 @@
     <table>
       <thead>
         <tr>
-          <th>كود الدواء</th><th>الاسم التجاري</th><th>المادة الفعالة</th><th>الشكل/التركيز</th>
+          <th>كود الدواء</th><th>الاسم التجاري</th><th>المادة الفعالة</th><th>الشكل/التركيز</th><th>العبوة</th>
           <th>سعر الجمهور</th><% if (canSeeCost) { %><th>سعر التعاقد</th><% } %>
           <th>تحمّل المشترك</th><th>سقف التحمّل</th><th>تحمّله للعلبة</th>
         </tr>
@@ -30,6 +30,7 @@
           <td><%= d.trade_name %><% if (d.chronic) { %> <span class="badge info">مزمن</span><% } %></td>
           <td><%= d.active_ingredient %></td>
           <td><%= [d.form, d.strength].filter(Boolean).join(' — ') || '—' %></td>
+          <td><small><%= d.packLabel %></small></td>
           <td class="num"><%= formatEGP(d.public_price_piasters) %></td>
           <% if (canSeeCost) { %><td class="num"><%= formatEGP(d.contract_price_piasters) %></td><% } %>
           <td class="num"><%= formatPct(d.patient_share_bps) %></td>

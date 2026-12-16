@@ -4,9 +4,11 @@
     <h1>طلبات الموافقة</h1>
     <p class="muted">راجع التوصية الطبية وقرار التحمل قبل ما توافق أو ترفض أو تطلب مستندات.</p>
   </div>
+  <% if (can('preauth', 'create')) { %>
   <div class="actions-row">
     <a class="btn btn-primary" href="/preauth#issue-form">+ إصدار موافقة مسبقة</a>
   </div>
+  <% } %>
 </div>
 
 <%- include('../partials/approvals-tabs') %>

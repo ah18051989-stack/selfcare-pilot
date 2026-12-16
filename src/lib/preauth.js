@@ -53,12 +53,12 @@ export function findApplicable(db, { memberId, serviceId, providerId, amountPias
   return null;
 }
 
-export function consumeAuth(db, auth, amountPiasters = 0) {
+export function consumeAuth(db, auth, amountPiasters = 0, count = 1) {
   q.run(db, `UPDATE pre_authorizations
-             SET quantity_used = quantity_used + 1,
+             SET quantity_used = quantity_used + ?,
                  amount_used_piasters = amount_used_piasters + ?,
                  updated_at = ?
-             WHERE id = ?`, Number(amountPiasters) || 0, nowIso(), auth.id);
+             WHERE id = ?`, Math.max(1, Number(count) || 1), Number(amountPiasters) || 0, nowIso(), auth.id);
 }
 
 // إنشاء مطالبة مرتبطة بطلب موافقة (مستخدمة في الموافقة اليدوية والموافقة المسبقة والتلقائية)

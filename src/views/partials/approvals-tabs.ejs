@@ -3,7 +3,13 @@
   const tabLinks = locals.tabLinks || {};
   const activeTab = locals.activeTab || 'requests';
 %>
+<% if (can('requests', 'view') || can('preauth', 'view')) { %>
 <div class="tabs module-tabs">
+  <% if (can('requests', 'view')) { %>
   <a href="<%= tabLinks.requests || '/approvals' %>" class="<%= activeTab === 'requests' ? 'active' : '' %>">طلبات الموافقة</a>
+  <% } %>
+  <% if (can('preauth', 'view')) { %>
   <a href="<%= tabLinks.preauth || '/preauth' %>" class="<%= activeTab === 'preauth' ? 'active' : '' %>">الموافقات المسبقة</a>
+  <% } %>
 </div>
+<% } %>

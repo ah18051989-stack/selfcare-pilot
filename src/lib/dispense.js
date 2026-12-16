@@ -2,7 +2,7 @@ import { q } from '../db/index.js';
 import { nowIso } from './dates.js';
 import { nextCode } from './codes.js';
 import { findApplicable, authState, consumeAuth, createClaimForRequest } from './preauth.js';
-import { lineShare } from './drugs.js';
+import { lineShare, computePack } from './drugs.js';
 import { notify, notifyRole, audit } from './notify.js';
 
 export const nextDispenseNo = (db) => nextCode(db, { table: 'dispenses', column: 'dispense_no', prefix: 'DSP' });
@@ -59,13 +59,15 @@ export function dispenseDrugs(db, {
   const pharmacy = q.get(db, 'SELECT * FROM providers WHERE id = ?', pharmacyId);
   if (!pharmacy) { const e = new Error('الصيدلية غير موجودة.'); e.status = 404; throw e; }
 
-  const items = lines.map(({ drug, quantity }) => {
-    const qty = Math.max(1, Math.min(99, Number(quantity) || 1));
-    const { share } = lineShare(drug, qty);
-    const contract = Number(drug.contract_price_piasters) * qty;
-    const publicPrice = Number(drug.public_price_piasters) * qty;
+  const items = lines.map(({ drug, dosePerIntake, timesPerDay, days }) => {
+    const pack = computePack(drug, { dosePerIntake, timesPerDay, days });
+    const { share } = lineShare(drug, pack.packs);
+    const contract = Number(drug.contract_price_piasters) * pack.packs;
+    const publicPrice = Number(drug.public_price_piasters) * pack.packs;
     return {
-      drug, quantity: qty, publicPrice, contract, share,
+      drug, pack,
+      quantity: pack.packs,
+      publicPrice, contract, share,
       net: contract - share,
     };
   });
@@ -84,6 +86,12 @@ export function dispenseDrugs(db, {
     if (authState(auth) !== 'active') { const e = new Error('الموافقة المسبقة مش سارية.'); e.status = 409; throw e; }
     if (Number(auth.quantity_used) >= Number(auth.quantity_limit)) {
       const e = new Error('الموافقة المسبقة استُهلكت بالكامل.'); e.status = 409; throw e;
+    }
+    const neededDispenses = items.reduce((sum, i) => sum + Math.max(1, Math.ceil(i.pack.days / 30)), 0);
+    const remaining = Number(auth.quantity_limit) - Number(auth.quantity_used);
+    if (neededDispenses > remaining) {
+      const e = new Error(`المدة المطلوبة (${neededDispenses} صرف) أكبر من المتبقي في الموافقة (${remaining} صرف). قلّل المدة أو اطلب موافقة إضافية.`);
+      e.status = 409; throw e;
     }
     if (auth.amount_cap_piasters !== null
       && Number(auth.amount_used_piasters) + totalContract > Number(auth.amount_cap_piasters)) {
@@ -110,7 +118,7 @@ export function dispenseDrugs(db, {
     VALUES (?,?,?,?,?,?,?,?, 'approved', ?, ?, ?, 'pharmacy', ?, ?, ?, ?)`,
   'TMP-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8),
   member.id, service.id, pharmacyId,
-  `صرف أدوية من ${pharmacy.name}: ${items.map((i) => `${i.drug.trade_name} ×${i.quantity}`).join('، ')}`,
+  `صرف أدوية من ${pharmacy.name}: ${items.map((i) => `${i.drug.trade_name} (${i.pack.dosePerIntake} ${i.pack.unitLabel} × ${i.pack.timesPerDay}/يوم لمدة ${i.pack.days} يوم = ${i.quantity} ${i.pack.packType})`).join('، ')}`,
   totalContract, totalContract, totalShare, now,
   auth ? `صرف بموجب الموافقة المسبقة ${auth.auth_no}.` : 'صرف أدوية مباشر من الصيدلية.',
   pharmacistId, serviceCode, auth ? auth.id : null, now, now);
@@ -137,13 +145,16 @@ export function dispenseDrugs(db, {
 
   for (const item of items) {
     q.run(db, `INSERT INTO dispense_items
-      (dispense_id, drug_id, quantity, unit_public_piasters, unit_contract_piasters, patient_share_piasters, net_piasters)
-      VALUES (?,?,?,?,?,?,?)`,
-    dispIns.lastId, item.drug.id, item.quantity, item.drug.public_price_piasters,
+      (dispense_id, drug_id, quantity, dose_per_intake, times_per_day, days, total_units,
+       unit_public_piasters, unit_contract_piasters, patient_share_piasters, net_piasters)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    dispIns.lastId, item.drug.id, item.quantity, item.pack.dosePerIntake, item.pack.timesPerDay,
+    item.pack.days, item.pack.totalUnits, item.drug.public_price_piasters,
     item.drug.contract_price_piasters, item.share, item.net);
   }
 
-  if (auth) consumeAuth(db, auth, totalContract);
+  const consumedEvents = items.reduce((sum, i) => sum + Math.max(1, Math.ceil(i.pack.days / 30)), 0);
+  if (auth) consumeAuth(db, auth, totalContract, consumedEvents);
 
   audit(db, pharmacistId, 'dispense.created', 'dispense', dispIns.lastId, {
     dispense_no: dispenseNo, claim_no: claim.claimNo, request_no: requestNo,
@@ -151,7 +162,7 @@ export function dispenseDrugs(db, {
   });
   notify(db, member.id, {
     title: `صرف أدوية ${dispenseNo}`,
-    body: `${pharmacy.name}: ${items.map((i) => `${i.drug.trade_name} ×${i.quantity}`).join('، ')} — تحمّلك ${(totalShare / 100).toFixed(2)} ج.م.`,
+    body: `${pharmacy.name}: ${items.map((i) => `${i.drug.trade_name} (${i.quantity} ${i.pack.packType})`).join('، ')} — تحمّلك ${(totalShare / 100).toFixed(2)} ج.م.`,
     link: `/member/dispenses`,
   });
   notifyRole(db, 'claims', {
@@ -167,7 +178,8 @@ export function dispenseDrugs(db, {
 }
 
 export const dispenseItems = (db, dispenseId) => q.all(db, `
-  SELECT di.*, d.code AS drug_code, d.trade_name, d.active_ingredient, d.form, d.strength
+  SELECT di.*, d.code AS drug_code, d.trade_name, d.active_ingredient, d.form, d.strength,
+         d.unit_label, d.pack_size, d.pack_type, d.drops_per_ml
   FROM dispense_items di JOIN drugs d ON d.id = di.drug_id
   WHERE di.dispense_id = ? ORDER BY di.id`, dispenseId);
 

@@ -1,10 +1,11 @@
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
+import { requirePerm } from '../lib/perms.js';
 import { providerScope } from '../lib/pricing.js';
 import { formatEGP } from '../lib/money.js';
 import { id, HttpError } from '../lib/validate.js';
-import { searchDrugs, loadDrug, lineShare, DRUG_FORMS } from '../lib/drugs.js';
+import { searchDrugs, loadDrug, lineShare, computePack, packLabel, DRUG_FORMS, PACK_TYPES, UNIT_LABELS } from '../lib/drugs.js';
 import {
   findMember, activeAuths, recentDrugDispense, recentAuthDispense,
   dispenseDrugs, dispenseItems, loadDispense,
@@ -30,11 +31,11 @@ export default function pharmacyRoutes(db) {
   };
 
   // ===== كتالوج الأدوية (متاح لكل الحسابات) =====
-  r.get('/drugs', (req, res) => {
+  r.get('/drugs', requirePerm('catalog', 'view'), (req, res) => {
     const term = String(req.query.q || '').trim();
     const rows = searchDrugs(db, term).map((d) => {
       const { unitShare } = lineShare(d, 1);
-      return { ...d, unitShare };
+      return { ...d, unitShare, packLabel: packLabel(d) };
     });
     res.render('pharmacy/drugs', {
       title: 'كتالوج الأدوية', rows, term, DRUG_FORMS,
@@ -43,7 +44,7 @@ export default function pharmacyRoutes(db) {
   });
 
   // ===== سجل الصرف =====
-  r.get('/dispense', (req, res) => {
+  r.get('/dispense', requirePerm('pharmacy', 'view'), (req, res) => {
     const user = req.user;
     const filters = [];
     const params = [];
@@ -74,13 +75,13 @@ export default function pharmacyRoutes(db) {
   });
 
   // ===== شاشة الصرف =====
-  r.get('/dispense/new', (req, res) => {
+  r.get('/dispense/new', requirePerm('pharmacy', 'create'), (req, res) => {
     requirePharmacist(req);
     const code = String(req.query.member || '').trim();
     const term = String(req.query.q || '').trim();
     const member = code ? findMember(db, code) : null;
     const auths = member ? activeAuths(db, member.id) : [];
-    const drugs = searchDrugs(db, term).map((d) => ({ ...d, unitShare: lineShare(d, 1).unitShare }));
+    const drugs = searchDrugs(db, term).map((d) => ({ ...d, unitShare: lineShare(d, 1).unitShare, packLabel: packLabel(d), pack: computePack(d, { dosePerIntake: 1, timesPerDay: 1, days: 1 }) }));
     const recent = member
       ? q.all(db, `SELECT d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name AS pharmacy_name,
                           GROUP_CONCAT(dr.trade_name, '، ') AS drugs
@@ -93,11 +94,12 @@ export default function pharmacyRoutes(db) {
       : [];
     res.render('pharmacy/new', {
       title: 'صرف أدوية', code, term, member, auths, drugs, recent,
+      DRUG_FORMS, PACK_TYPES, UNIT_LABELS,
       error: null, form: {},
     });
   });
 
-  r.post('/dispense', (req, res) => {
+  r.post('/dispense', requirePerm('pharmacy', 'create'), (req, res) => {
     requirePharmacist(req);
     const back = (error, status = 400) => {
       const code = String(req.body.member_code || '').trim();
@@ -105,13 +107,14 @@ export default function pharmacyRoutes(db) {
       return res.status(status).render('pharmacy/new', {
         title: 'صرف أدوية', code, term: '', member,
         auths: member ? activeAuths(db, member.id) : [],
-        drugs: searchDrugs(db, '').map((d) => ({ ...d, unitShare: lineShare(d, 1).unitShare })),
+        drugs: searchDrugs(db, '').map((d) => ({ ...d, unitShare: lineShare(d, 1).unitShare, packLabel: packLabel(d), pack: computePack(d, { dosePerIntake: 1, timesPerDay: 1, days: 1 }) })),
         recent: member ? q.all(db, `SELECT d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name AS pharmacy_name,
                           GROUP_CONCAT(dr.trade_name, '، ') AS drugs
                    FROM dispenses d JOIN providers p ON p.id = d.pharmacy_id
                    LEFT JOIN dispense_items di ON di.dispense_id = d.id
                    LEFT JOIN drugs dr ON dr.id = di.drug_id
                    WHERE d.member_id = ? GROUP BY d.id ORDER BY d.created_at DESC LIMIT 5`, member.id) : [],
+        DRUG_FORMS, PACK_TYPES, UNIT_LABELS,
         error, form: req.body,
       });
     };
@@ -129,8 +132,13 @@ export default function pharmacyRoutes(db) {
     for (const drugId of drugIds) {
       const drug = loadDrug(db, drugId);
       if (!drug) return back('فيه دواء غير متاح في الاختيار.');
-      const qty = Math.max(1, Math.min(99, Number(req.body[`qty_${drugId}`]) || 1));
-      lines.push({ drug, quantity: qty });
+      const dosePerIntake = Number(req.body[`dose_${drugId}`]) || 1;
+      const timesPerDay = Number(req.body[`times_${drugId}`]) || 1;
+      const days = Number(req.body[`days_${drugId}`]) || 1;
+      if (dosePerIntake <= 0 || timesPerDay <= 0 || days <= 0) {
+        return back('الجرعة وعدد المرات وعدد الأيام لازم يكونوا أكبر من صفر.');
+      }
+      lines.push({ drug, dosePerIntake, timesPerDay, days });
     }
 
     const preAuthId = req.body.pre_auth_id ? id(req.body.pre_auth_id, { field: 'الموافقة المسبقة' }) : null;
@@ -160,7 +168,7 @@ export default function pharmacyRoutes(db) {
   });
 
   // ===== إيصال الصرف =====
-  r.get('/dispense/:id', (req, res) => {
+  r.get('/dispense/:id', requirePerm('pharmacy', 'view'), (req, res) => {
     const did = id(req.params.id, { field: 'الصرف' });
     const row = loadDispense(db, did);
     if (!row) throw new HttpError(404, 'الصرف غير موجود.');
@@ -175,7 +183,7 @@ export default function pharmacyRoutes(db) {
   });
 
   // ===== صرف المشترك =====
-  r.get('/member/dispenses', (req, res) => {
+  r.get('/member/dispenses', requirePerm('pharmacy', 'view'), (req, res) => {
     if (req.user.role !== 'member') throw new HttpError(403, 'الصفحة دي للمشترك.');
     const rows = q.all(db, `
       SELECT d.*, p.name AS pharmacy_name, c.claim_no, pa.auth_no,

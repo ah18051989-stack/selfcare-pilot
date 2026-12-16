@@ -1,12 +1,14 @@
 import express from 'express';
 import { q } from '../db/index.js';
 import { requireAuth } from '../lib/auth.js';
+import { requirePerm } from '../lib/perms.js';
 import { effectivePrice } from '../lib/pricing.js';
 
 // كتالوج الخدمات: عرض موحّد لكل الحسابات، وبيظهر سعر مقدم الخدمة لو الحساب لمقدم خدمة
 export default function catalogRoutes(db) {
   const r = express.Router();
   r.use(requireAuth);
+  r.use(requirePerm('catalog', 'view'));
 
   r.get('/', (req, res) => {
     const search = String(req.query.q || '').trim();

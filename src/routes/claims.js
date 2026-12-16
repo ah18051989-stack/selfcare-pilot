@@ -1,6 +1,7 @@
 import express from 'express';
 import { q, tx } from '../db/index.js';
-import { requireRole, setFlash } from '../lib/auth.js';
+import { requireAuth, requireRole, setFlash } from '../lib/auth.js';
+import { requirePerm } from '../lib/perms.js';
 import { notify, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
@@ -42,7 +43,9 @@ const loadClaim = (db, cid) => q.get(db, `
 
 export default function claimsRoutes(db) {
   const r = express.Router();
-  r.use(requireRole('claims'));
+  r.use(requireAuth);
+  r.use(requireRole('claims', 'admin'));
+  r.use(requirePerm('claims', 'view'));
 
   r.get('/', (req, res) => {
     const allowed = ['all', 'received', 'calculated', 'partially_paid', 'paid', 'rejected'];
@@ -91,7 +94,7 @@ export default function claimsRoutes(db) {
     });
   });
 
-  r.post('/:id/calculate', (req, res) => {
+  r.post('/:id/calculate', requirePerm('claims', 'edit'), (req, res) => {
     const cid = id(req.params.id, { field: 'المطالبة' });
     const claim = loadClaim(db, cid);
     if (!claim) throw new HttpError(404, 'المطالبة غير موجودة.');
@@ -134,7 +137,7 @@ export default function claimsRoutes(db) {
     res.redirect(303, `/claims/${cid}`);
   });
 
-  r.post('/:id/pay', (req, res) => {
+  r.post('/:id/pay', requirePerm('claims', 'edit'), (req, res) => {
     const cid = id(req.params.id, { field: 'المطالبة' });
     const claim = loadClaim(db, cid);
     if (!claim) throw new HttpError(404, 'المطالبة غير موجودة.');
@@ -178,7 +181,7 @@ export default function claimsRoutes(db) {
     res.redirect(303, `/claims/${cid}`);
   });
 
-  r.post('/:id/reject', (req, res) => {
+  r.post('/:id/reject', requirePerm('claims', 'edit'), (req, res) => {
     const cid = id(req.params.id, { field: 'المطالبة' });
     const claim = loadClaim(db, cid);
     if (!claim) throw new HttpError(404, 'المطالبة غير موجودة.');

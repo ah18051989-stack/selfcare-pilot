@@ -1,5 +1,6 @@
 import { q } from '../db/index.js';
 import { unreadCount } from './notify.js';
+import { can } from './perms.js';
 
 const countOf = (db, sql, ...params) => Number(q.get(db, sql, ...params)?.c || 0);
 
@@ -120,6 +121,69 @@ export function buildNav(db, user, currentPath = '') {
     });
   }
 
+  // مجموعة الإدارة والشبكة لأي حساب عنده صلاحية عليها (مش للمشترك/مقدم الخدمة العاديين)
+  if (!['member', 'provider'].includes(user.role)) {
+    groups.push({
+      title: 'الإدارة والشبكة',
+      items: [
+        { label: 'نظرة عامة', href: '/admin', icon: 'home', exact: true },
+        { label: 'الشبكة الطبية', href: '/admin/providers', icon: 'building' },
+        { label: 'قوائم الأسعار', href: '/admin/prices', icon: 'tag' },
+        { label: 'كتالوج الخدمات', href: '/admin/services', icon: 'list' },
+        { label: 'المستخدمون والصلاحيات', href: '/admin/users', icon: 'users' },
+        { label: 'سجل الحركات', href: '/admin/audit', icon: 'chart' },
+      ],
+    });
+  }
+
+  // كل بند واخد الوحدة والصلاحية المطلوبة، وأي بند مش مسموح بيتشال
+  const HREF_PERM = {
+    '/member': ['requests', 'view'],
+    '/member/requests/new': ['requests', 'create'],
+    '/member/claims': ['claims', 'view'],
+    '/member/dispenses': ['pharmacy', 'view'],
+    '/preauth': ['preauth', 'view'],
+    '/visits': ['visits', 'view'],
+    '/visits/new': ['visits', 'create'],
+    '/batches': ['visits', 'create'],
+    '/dispense': ['pharmacy', 'view'],
+    '/dispense/new': ['pharmacy', 'create'],
+    '/drugs': ['catalog', 'view'],
+    '/documents': ['documents', 'view'],
+    '/catalog': ['catalog', 'view'],
+    '/approvals': ['requests', 'view'],
+    '/claims': ['claims', 'view'],
+    '/payments': ['payments', 'view'],
+    '/portal': [null, 'view'],
+    '/portal/requests': ['requests', 'view'],
+    '/portal/requests/new': ['requests', 'create'],
+    '/portal/claims': ['claims', 'view'],
+    '/portal/prices': ['prices', 'view'],
+    '/portal/payments': ['payments', 'view'],
+    '/admin': ['reports', 'view'],
+    '/admin/users': ['users', 'view'],
+    '/admin/providers': ['network', 'view'],
+    '/admin/prices': ['prices', 'view'],
+    '/admin/services': ['catalog', 'view'],
+    '/admin/audit': ['reports', 'view'],
+  };
+  for (const g of groups) {
+    g.items = g.items.filter((item) => {
+      const rule = HREF_PERM[item.href];
+      if (!rule || !rule[0]) return true;
+      return can(user, rule[0], rule[1]);
+    });
+  }
+  const seenHref = new Set();
+  for (const g of groups) {
+    g.items = g.items.filter((item) => {
+      if (seenHref.has(item.href)) return false;
+      seenHref.add(item.href);
+      return true;
+    });
+  }
+  const kept = groups.filter((g) => g.items.length);
+
   if (groups.length) groups.push({ title: 'حسابي', items: [assistant, bell] });
 
   const isActive = (item) => {
@@ -127,6 +191,6 @@ export function buildNav(db, user, currentPath = '') {
     if (item.exact) return currentPath === item.href;
     return currentPath === item.href || currentPath.startsWith(item.href + '/');
   };
-  for (const g of groups) for (const it of g.items) it.active = isActive(it);
-  return groups;
+  for (const g of kept) for (const it of g.items) it.active = isActive(it);
+  return kept;
 }

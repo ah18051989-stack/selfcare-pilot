@@ -260,23 +260,28 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
 
     // ===== كتالوج الأدوية =====
     // [code, trade, ingredient, form, strength, publicPrice, contractPrice, shareBps, cap]
+    // [code, trade, ingredient, form, strength, unitLabel, packSize, packType, dropsPerMl, publicPrice, contractPrice, shareBps, cap]
     const drugSeed = [
-      ['DRG-0001', 'كونكور 5 مجم', 'بيسوبرولول فومارات', 'أقراص', '5 مجم', 4500, 3600, 1500, 2000],
-      ['DRG-0002', 'جلوكوفاج 500 مجم', 'ميتفورمين هيدروكلوريد', 'أقراص', '500 مجم', 3200, 2500, 1500, 1500],
-      ['DRG-0003', 'أموكسيل 500 مجم', 'أموكسيسيلين', 'كبسولات', '500 مجم', 6000, 4800, 2000, 2000],
-      ['DRG-0004', 'بروفين 400 مجم', 'إيبوبروفين', 'أقراص', '400 مجم', 2800, 2200, 2500, 1000],
-      ['DRG-0005', 'فنتولين بخاخ', 'سالبوتامول', 'بخاخ', '100 ميكروجرام', 8500, 6800, 1500, 2000],
-      ['DRG-0006', 'لوسك 20 مجم', 'أوميبرازول', 'كبسولات', '20 مجم', 5200, 4100, 2000, 1500],
-      ['DRG-0007', 'زيرتك 10 مجم', 'سيتريزين هيدروكلوريد', 'أقراص', '10 مجم', 3000, 2400, 2500, 1000],
-      ['DRG-0008', 'أوجمنتين 1 جم', 'أموكسيسيلين + كلافولانيك', 'أقراص', '1 جم', 11500, 9200, 2000, 2500],
+      ['DRG-0001', 'كونكور 5 مجم', 'بيسوبرولول فومارات', 'أقراص', '5 مجم', 'قرص', 30, 'علبة', null, 4500, 3600, 1500, 2000],
+      ['DRG-0002', 'جلوكوفاج 500 مجم', 'ميتفورمين هيدروكلوريد', 'أقراص', '500 مجم', 'قرص', 30, 'علبة', null, 3200, 2500, 1500, 1500],
+      ['DRG-0003', 'أموكسيل 500 مجم', 'أموكسيسيلين', 'كبسولات', '500 مجم', 'كبسولة', 12, 'شريط', null, 6000, 4800, 2000, 2000],
+      ['DRG-0004', 'بروفين 400 مجم', 'إيبوبروفين', 'أقراص', '400 مجم', 'قرص', 20, 'شريط', null, 2800, 2200, 2500, 1000],
+      ['DRG-0005', 'فنتولين بخاخ', 'سالبوتامول', 'بخاخ', '100 ميكروجرام', 'جرعة', 200, 'علبة', null, 8500, 6800, 1500, 2000],
+      ['DRG-0006', 'لوسك 20 مجم', 'أوميبرازول', 'كبسولات', '20 مجم', 'كبسولة', 14, 'علبة', null, 5200, 4100, 2000, 1500],
+      ['DRG-0007', 'زيرتك 10 مجم', 'سيتريزين هيدروكلوريد', 'أقراص', '10 مجم', 'قرص', 10, 'شريط', null, 3000, 2400, 2500, 1000],
+      ['DRG-0008', 'أوجمنتين 1 جم', 'أموكسيسيلين + كلافولانيك', 'أقراص', '1 جم', 'قرص', 14, 'علبة', null, 11500, 9200, 2000, 2500],
+      ['DRG-0009', 'توبتيك قطرة عين', 'توبراميسين', 'قطرة عين', '0.3%', 'قطرة', 5, 'زجاجة', 20, 4200, 3400, 2000, 1200],
+      ['DRG-0010', 'أوجمنتين شراب', 'أموكسيسيلين + كلافولانيك', 'شراب', '457 مجم/5 مل', 'مل', 100, 'زجاجة', null, 9500, 7600, 2000, 2000],
     ];
     const did = {};
-    for (const [code, trade, ingredient, form, strength, publicPrice, contractPrice, shareBps, cap] of drugSeed) {
+    for (const [code, trade, ingredient, form, strength, unitLabel, packSize, packType, dropsPerMl,
+      publicPrice, contractPrice, shareBps, cap] of drugSeed) {
       const r = q.run(db, `INSERT INTO drugs
-        (code, trade_name, active_ingredient, form, strength, public_price_piasters,
-         contract_price_piasters, patient_share_bps, patient_share_cap_piasters, chronic)
-        VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      code, trade, ingredient, form, strength, publicPrice, contractPrice, shareBps, cap,
+        (code, trade_name, active_ingredient, form, strength, unit_label, pack_size, pack_type, drops_per_ml,
+         public_price_piasters, contract_price_piasters, patient_share_bps, patient_share_cap_piasters, chronic)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      code, trade, ingredient, form, strength, unitLabel, packSize, packType, dropsPerMl,
+      publicPrice, contractPrice, shareBps, cap,
       ['DRG-0001', 'DRG-0002', 'DRG-0005'].includes(code) ? 1 : 0);
       did[code] = r.lastId;
     }
@@ -353,7 +358,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
           member: { id: uid.member, full_name: 'منى إبراهيم', employee_no: 'EMP-1001', email: 'member@demo.local' },
           pharmacyId: pid.pharmacy,
           pharmacistId: uid['pharmacy@demo.local'],
-          lines: drugs.map((drug) => ({ drug, quantity: 1 })),
+          lines: drugs.map((drug) => ({ drug, dosePerIntake: 1, timesPerDay: 1, days: 30 })),
           preAuthId: chronicAuth ? chronicAuth.id : null,
           note: 'صرف شهري لأدوية الضغط والسكر',
         });

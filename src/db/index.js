@@ -90,6 +90,15 @@ export function migrate(db) {
   addColumn(db, 'approval_requests', 'pre_auth_id', 'INTEGER');
   addColumn(db, 'approval_requests', 'visit_id', 'INTEGER');
   addColumn(db, 'approval_requests', 'service_code', 'TEXT');
+  addColumn(db, 'drugs', 'unit_label', 'TEXT');
+  addColumn(db, 'drugs', 'pack_size', 'INTEGER NOT NULL DEFAULT 1');
+  addColumn(db, 'drugs', 'pack_type', 'TEXT');
+  addColumn(db, 'drugs', 'drops_per_ml', 'INTEGER');
+  addColumn(db, 'dispense_items', 'dose_per_intake', 'REAL');
+  addColumn(db, 'dispense_items', 'times_per_day', 'INTEGER');
+  addColumn(db, 'dispense_items', 'days', 'INTEGER');
+  addColumn(db, 'dispense_items', 'total_units', 'INTEGER');
+  addColumn(db, 'users', 'permissions', 'TEXT');
   addColumn(db, 'claims', 'batch_id', 'INTEGER');
   addColumn(db, 'claims', 'batch_position', 'INTEGER');
   addColumn(db, 'approval_requests', 'source', "TEXT NOT NULL DEFAULT 'member'");

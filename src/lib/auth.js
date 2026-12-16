@@ -101,7 +101,7 @@ export function attachUser(db, config) {
     const token = readCookie(req, COOKIE_NAME);
     if (token) {
       const row = q.get(db, `SELECT s.token_hash, s.csrf_token, s.flash, s.expires_at,
-                                  u.id, u.email, u.full_name, u.role, u.employee_no, u.active, u.provider_id,
+                                  u.id, u.email, u.full_name, u.role, u.employee_no, u.active, u.provider_id, u.permissions,
                                   p.name AS provider_name, p.type AS provider_type
                            FROM sessions s JOIN users u ON u.id = s.user_id
                            LEFT JOIN providers p ON p.id = u.provider_id
@@ -111,6 +111,7 @@ export function attachUser(db, config) {
           id: row.id, email: row.email, full_name: row.full_name, role: row.role,
           employee_no: row.employee_no, provider_id: row.provider_id,
           provider_name: row.provider_name, provider_type: row.provider_type,
+          permissions: row.permissions,
         };
         req.sessionRow = { tokenHash: row.token_hash, csrf: row.csrf_token, flash: row.flash };
         q.run(db, 'UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', nowIso(), row.token_hash);

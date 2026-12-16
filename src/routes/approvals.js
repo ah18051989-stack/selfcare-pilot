@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { q, tx } from '../db/index.js';
-import { requireRole, setFlash } from '../lib/auth.js';
+import { requireAuth, requireRole, setFlash } from '../lib/auth.js';
+import { requirePerm } from '../lib/perms.js';
 import { notify, notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { computeClaim } from '../lib/money.js';
@@ -44,7 +45,9 @@ const loadRequest = (db, rid) => q.get(db, `
 
 export default function approvalsRoutes(db) {
   const r = express.Router();
+  r.use(requireAuth);
   r.use(requireRole('approvals', 'admin'));
+  r.use(requirePerm('requests', 'view'));
 
   r.get('/', (req, res) => {
     const tab = ['pending', 'decided', 'all'].includes(String(req.query.tab)) ? String(req.query.tab) : 'pending';

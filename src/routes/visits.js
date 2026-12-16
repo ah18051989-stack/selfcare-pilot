@@ -1,6 +1,7 @@
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
+import { requirePerm } from '../lib/perms.js';
 import { providerScope } from '../lib/pricing.js';
 import { nowIso } from '../lib/dates.js';
 import { formatEGP } from '../lib/money.js';
@@ -33,7 +34,7 @@ export default function visitRoutes(db) {
   };
 
   // ===== قائمة الكشوف =====
-  r.get('/visits', (req, res) => {
+  r.get('/visits', requirePerm('visits', 'view'), (req, res) => {
     const user = req.user;
     const filters = [];
     const params = [];
@@ -71,7 +72,7 @@ export default function visitRoutes(db) {
   });
 
   // ===== كشف جديد =====
-  r.get('/visits/new', (req, res) => {
+  r.get('/visits/new', requirePerm('visits', 'view'), (req, res) => {
     if (req.user.role !== 'provider') throw new HttpError(403, 'فتح الكشوف متاح لحساب مقدم الخدمة.');
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', req.user.provider_id);
     const members = membersFor(db, provider);
@@ -82,7 +83,7 @@ export default function visitRoutes(db) {
     });
   });
 
-  r.post('/visits', (req, res) => {
+  r.post('/visits', requirePerm('visits', 'create'), (req, res) => {
     if (req.user.role !== 'provider') throw new HttpError(403, 'فتح الكشوف متاح لحساب مقدم الخدمة.');
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', req.user.provider_id);
     const members = membersFor(db, provider);
@@ -143,7 +144,7 @@ export default function visitRoutes(db) {
   });
 
   // ===== تفاصيل كشف =====
-  r.get('/visits/:id', (req, res) => {
+  r.get('/visits/:id', requirePerm('visits', 'view'), (req, res) => {
     const vid = id(req.params.id, { field: 'الكشف' });
     const visit = loadVisit(db, vid);
     if (!visit) throw new HttpError(404, 'الكشف غير موجود.');
@@ -164,7 +165,7 @@ export default function visitRoutes(db) {
   });
 
   // إضافة خدمة على كشف قائم
-  r.post('/visits/:id/services', (req, res) => {
+  r.post('/visits/:id/services', requirePerm('visits', 'edit'), (req, res) => {
     if (req.user.role !== 'provider') throw new HttpError(403, 'إضافة الخدمات متاحة لحساب مقدم الخدمة.');
     const vid = id(req.params.id, { field: 'الكشف' });
     const visit = loadVisit(db, vid);
@@ -184,7 +185,7 @@ export default function visitRoutes(db) {
   });
 
   // إقفال الكشف
-  r.post('/visits/:id/close', (req, res) => {
+  r.post('/visits/:id/close', requirePerm('visits', 'edit'), (req, res) => {
     if (req.user.role !== 'provider') throw new HttpError(403, 'إقفال الكشف متاح لحساب مقدم الخدمة.');
     const vid = id(req.params.id, { field: 'الكشف' });
     const visit = loadVisit(db, vid);
@@ -197,7 +198,7 @@ export default function visitRoutes(db) {
   });
 
   // ===== باتش تقديم المطالبات =====
-  r.get('/batches', (req, res) => {
+  r.get('/batches', requirePerm('visits', 'view'), (req, res) => {
     if (req.user.role !== 'provider') throw new HttpError(403, 'باتش المطالبات متاح لحساب مقدم الخدمة.');
     const scope = providerScopeOf(req.user);
     const m = scope.map(() => '?').join(',');
@@ -234,7 +235,7 @@ export default function visitRoutes(db) {
     });
   });
 
-  r.post('/batches', (req, res) => {
+  r.post('/batches', requirePerm('visits', 'create'), (req, res) => {
     if (req.user.role !== 'provider') throw new HttpError(403, 'باتش المطالبات متاح لحساب مقدم الخدمة.');
     const scope = providerScopeOf(req.user);
     const raw = req.body.claim_ids;

@@ -1172,7 +1172,8 @@ test('الصيدلية: صرف بكود المشترك وموافقة مزمنة
     const claimsBefore = q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c;
     const made = await ph.post('/dispense', {
       member_code: member.employee_no, pre_auth_id: String(auth.id),
-      drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '2', note: 'صرف تجريبي',
+      drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '2', [`days_${drug.id}`]: '15',
+      note: 'صرف تجريبي',
     });
     assert.equal(made.status, 303);
     assert.match(made.location, /^\/dispense\/\d+$/);
@@ -1185,7 +1186,8 @@ test('الصيدلية: صرف بكود المشترك وموافقة مزمنة
 
     const items = q.all(app.db, 'SELECT * FROM dispense_items WHERE dispense_id = ?', disp.id);
     assert.equal(items.length, 1);
-    assert.equal(items[0].quantity, 2);
+    assert.equal(Number(items[0].total_units), 30);
+    assert.equal(Number(items[0].quantity), Math.ceil(30 / Number(drug.pack_size)));
 
     const claim = q.get(app.db, 'SELECT * FROM claims WHERE id = ?', disp.claim_id);
     assert.ok(claim, 'لازم تتولّد مطالبة');
@@ -1232,14 +1234,14 @@ test('الصيدلية: منع الصرف المكرر لنفس الروشتة �
 
     const first = await ph.post('/dispense', {
       member_code: member.employee_no, pre_auth_id: String(auth.id),
-      drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1', confirm_recent: '1',
+      drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '10', confirm_recent: '1',
     });
     assert.equal(first.status, 303);
 
     // نفس الروشتة تاني → مرفوض
     const second = await ph.post('/dispense', {
       member_code: member.employee_no, pre_auth_id: String(auth.id),
-      drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1', confirm_recent: '1',
+      drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '10', confirm_recent: '1',
     });
     assert.equal(second.status, 409);
     assert.ok(second.text.includes('اتصرفت قبل كده'));
@@ -1249,7 +1251,7 @@ test('الصيدلية: منع الصرف المكرر لنفس الروشتة �
     assert.equal(Number(auth2.quantity_used), 1);
     const exhausted = await ph.post('/dispense', {
       member_code: member.employee_no, pre_auth_id: String(auth.id),
-      drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1', confirm_recent: '1',
+      drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '10', confirm_recent: '1',
     });
     assert.equal(exhausted.status, 409);
   } finally { await app.close(); }
@@ -1263,18 +1265,18 @@ test('الصيدلية: تنبيه الصرف الحديث لنفس الدواء
     const ph = await pharmacyClient(app);
 
     const first = await ph.post('/dispense', {
-      member_code: member.employee_no, drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1',
+      member_code: member.employee_no, drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '5',
     });
     assert.equal(first.status, 303);
 
     const again = await ph.post('/dispense', {
-      member_code: member.employee_no, drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1',
+      member_code: member.employee_no, drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '5',
     });
     assert.equal(again.status, 409);
     assert.ok(again.text.includes('اتصرف قبل كده'));
 
     const confirmed = await ph.post('/dispense', {
-      member_code: member.employee_no, drug_ids: [String(drug.id)], [`qty_${drug.id}`]: '1',
+      member_code: member.employee_no, drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '5',
       confirm_recent: '1',
     });
     assert.equal(confirmed.status, 303);
@@ -1305,5 +1307,232 @@ test('الصيدلية: الصرف لحساب الصيدلية بس، وكتال
     const ledger = await claims.get('/dispense');
     assert.equal(ledger.status, 200);
     assert.ok(ledger.text.includes('DSP-'));
+  } finally { await app.close(); }
+});
+
+
+// ===== الصلاحيات التفصيلية =====
+const createStaff = async (app, admin, { email, preset, name = 'حساب اختبار', password = 'Staff@12345', role = 'approvals', providerId = null }) => {
+  const res = await admin.post('/admin/users', {
+    full_name: name, email, role, employee_no: '', password, provider_id: providerId ? String(providerId) : '',
+    preset: preset || '',
+  });
+  return res;
+};
+
+test('الصلاحيات: قالب «موظف شبكة طبية» بيفتح الشبكة والأسعار بس', async () => {
+  const app = await boot();
+  try {
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const made = await createStaff(app, admin, { email: 'network@demo.local', preset: 'network_staff', name: 'موظف الشبكة' });
+    assert.equal(made.status, 303);
+
+    const staff = new Client(app.base);
+    await staff.login('network@demo.local', 'Staff@12345');
+    const home = await staff.get('/');
+    assert.equal(home.status, 302);
+    assert.ok(['/admin/providers', '/admin/prices', '/catalog'].includes(home.location), `home ${home.location}`);
+
+    assert.equal((await staff.get('/admin/providers')).status, 200);
+    assert.equal((await staff.get('/admin/prices')).status, 200);
+    assert.equal((await staff.get('/catalog')).status, 200);
+    assert.equal((await staff.get('/approvals')).status, 403);
+    assert.equal((await staff.get('/claims')).status, 403);
+    assert.equal((await staff.get('/admin/users')).status, 403);
+    assert.equal((await staff.get('/preauth')).status, 403);
+
+    const page = await staff.get('/admin/providers');
+    const aside = (page.text.split('class="sidebar"')[1] || '').split('</aside>')[0];
+    assert.ok(!aside.includes('href="/admin/users"'), 'مفيش بند المستخدمين في القائمة');
+    assert.ok(!aside.includes('href="/approvals"'), 'مفيش بند الموافقات في القائمة');
+    assert.ok(aside.includes('href="/admin/providers"'), 'لازم بند الشبكة');
+  } finally { await app.close(); }
+});
+
+test('الصلاحيات: «استقبال موافقات» بيشوف طلبات الموافقة بس ومش بيصدر موافقات مسبقة', async () => {
+  const app = await boot();
+  try {
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    await createStaff(app, admin, { email: 'reception@demo.local', preset: 'approvals_reception', name: 'استقبال الموافقات' });
+
+    const rec = new Client(app.base);
+    await rec.login('reception@demo.local', 'Staff@12345');
+    assert.equal((await rec.get('/approvals')).status, 200);
+    assert.equal((await rec.get('/preauth')).status, 403);
+    assert.equal((await rec.get('/claims')).status, 403);
+    assert.equal((await rec.get('/visits')).status, 403);
+    const page = await rec.get('/approvals');
+    assert.ok(page.text.includes('href="/approvals"'));
+    assert.ok(!page.text.includes('href="/preauth"'));
+  } finally { await app.close(); }
+});
+
+test('الصلاحيات: المسؤول دايمًا كل الصلاحيات ومينفعش تتقفل، والتغيير بيتسجل', async () => {
+  const app = await boot();
+  try {
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const adminRow = q.get(app.db, "SELECT * FROM users WHERE email = 'admin@demo.local'");
+    const locked = await admin.post(`/admin/users/${adminRow.id}/permissions`, { perm_requests: 'none' });
+    assert.equal(locked.status, 409);
+    const after = q.get(app.db, 'SELECT permissions FROM users WHERE id = ?', adminRow.id);
+    assert.equal(after.permissions, null);
+
+    // تعديل صلاحيات حساب عادي بيتسجل في سجل الحركات
+    await createStaff(app, admin, { email: 'ops@demo.local', preset: 'approvals_reception', name: 'عمليات' });
+    const staffRow = q.get(app.db, "SELECT * FROM users WHERE email = 'ops@demo.local'");
+    const changed = await admin.post(`/admin/users/${staffRow.id}/permissions`, {
+      perm_requests: 'edit', perm_visits: 'view', perm_documents: 'view',
+    });
+    assert.equal(changed.status, 303);
+    const saved = q.get(app.db, 'SELECT permissions FROM users WHERE id = ?', staffRow.id);
+    assert.deepEqual(JSON.parse(saved.permissions), { requests: 'edit', visits: 'view', documents: 'view' });
+    const auditRow = q.get(app.db, `SELECT * FROM audit_events WHERE action = 'user.permissions_changed'
+                                    AND entity_id = ? ORDER BY id DESC LIMIT 1`, String(staffRow.id));
+    assert.ok(auditRow, 'التغيير لازم يتسجل في سجل الحركات');
+    assert.ok(String(auditRow.details).includes('visits'));
+  } finally { await app.close(); }
+});
+
+test('الصلاحيات: قالب «صيدلي» بيفتح الصرف بس', async () => {
+  const app = await boot();
+  try {
+    const pharmacy = q.get(app.db, "SELECT * FROM providers WHERE type = 'pharmacy'");
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const made = await admin.post('/admin/users', {
+      full_name: 'صيدلي تاني', email: 'pharmacist2@demo.local', role: 'provider',
+      provider_id: String(pharmacy.id), password: 'Pharma@2026', preset: 'pharmacist',
+    });
+    assert.equal(made.status, 303);
+
+    const ph = new Client(app.base);
+    await ph.login('pharmacist2@demo.local', 'Pharma@2026');
+    assert.equal((await ph.get('/dispense')).status, 200);
+    assert.equal((await ph.get('/dispense/new')).status, 200);
+    assert.equal((await ph.get('/approvals')).status, 403);
+    assert.equal((await ph.get('/claims')).status, 403);
+    assert.equal((await ph.get('/visits')).status, 403);
+    assert.equal((await ph.get('/admin/users')).status, 403);
+  } finally { await app.close(); }
+});
+
+test('كل الحسابات: كل بنود القائمة الجانبية بتفتح 200 من غير أخطاء', async () => {
+  const app = await boot();
+  const follow = async (client, path, depth = 0) => {
+    const res = await client.get(path);
+    if ([301, 302, 303, 307].includes(res.status) && res.location && depth < 2) return follow(client, res.location, depth + 1);
+    return res;
+  };
+  const accounts = [
+    ['admin@demo.local', PASSWORD, '/admin'],
+    ['approvals@demo.local', PASSWORD, '/approvals'],
+    ['claims@demo.local', PASSWORD, '/claims'],
+    ['member@demo.local', PASSWORD, '/member'],
+    ['hospital@demo.local', PROVIDER_PASSWORD, '/portal'],
+    ['doctor.ortho@demo.local', PROVIDER_PASSWORD, '/portal'],
+    ['pharmacy@demo.local', PROVIDER_PASSWORD, '/dispense'],
+  ];
+  try {
+    for (const [email, password, home] of accounts) {
+      const client = new Client(app.base);
+      await client.login(email, password);
+      const page = await client.get(home);
+      assert.equal(page.status, 200, `${email} home ${home}`);
+      const aside = (page.text.split('class="sidebar"')[1] || '').split('</aside>')[0];
+      const hrefs = [...new Set([...aside.matchAll(/href="([^"#]+)"/g)].map((m) => m[1]))]
+        .filter((h) => h.startsWith('/') && !h.startsWith('/login'));
+      assert.ok(hrefs.length >= 3, `${email} لازم يكون عنده بنود`);
+      for (const href of hrefs) {
+        const res = await follow(client, href);
+        assert.equal(res.status, 200, `${email} ${href} -> ${res.status}`);
+      }
+    }
+  } finally { await app.close(); }
+});
+
+
+// ===== حساب الجرعة والعبوات =====
+test('حساب العبوات: قرصين يوميًا 30 يوم = 60 قرص = 2 علبة، والقطرة والشراب بالحجم', async () => {
+  const { computePack } = await import('../src/lib/drugs.js');
+  const app = await boot();
+  try {
+    const concor = q.get(app.db, "SELECT * FROM drugs WHERE code = 'DRG-0001'");
+    const drop = q.get(app.db, "SELECT * FROM drugs WHERE code = 'DRG-0009'");
+    const syrup = q.get(app.db, "SELECT * FROM drugs WHERE code = 'DRG-0010'");
+
+    // 1) قرصين في اليوم لمدة 30 يوم — العلبة 30 قرص
+    const p1 = computePack(concor, { dosePerIntake: 2, timesPerDay: 1, days: 30 });
+    assert.equal(p1.totalUnits, 60);
+    assert.equal(p1.packs, 2);
+    assert.equal(p1.packType, 'علبة');
+
+    // 2) قطرة: 1 قطرة × 3 مرات × 10 أيام = 30 قطرة — الزجاجة 5 مل × 20 قطرة/مل = 100 قطرة
+    const p2 = computePack(drop, { dosePerIntake: 1, timesPerDay: 3, days: 10 });
+    assert.equal(p2.totalUnits, 30);
+    assert.equal(p2.capacity, 100);
+    assert.equal(p2.packs, 1);
+
+    // 3) شراب: 10 مل × 3 مرات × 7 أيام = 210 مل — الزجاجة 100 مل
+    const p3 = computePack(syrup, { dosePerIntake: 10, timesPerDay: 3, days: 7 });
+    assert.equal(p3.totalUnits, 210);
+    assert.equal(p3.packs, 3);
+    assert.equal(p3.extraUnits, 90);
+
+    // والسعر بيتحسب على العدد الفعلي للعبوات
+    const expected = Number(syrup.contract_price_piasters) * 3;
+    assert.equal(expected, 22800);
+  } finally { await app.close(); }
+});
+
+test('الصرف بالجرعة: بيتحسب على العبوات الكاملة وبيوقف لو المدة أكبر من المتبقي في الموافقة', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const drug = q.get(app.db, "SELECT * FROM drugs WHERE code = 'DRG-0001'");
+    const drugService = q.get(app.db, "SELECT * FROM services WHERE code = 'DRUG-30'");
+
+    // موافقة مسبقة صرف واحد بس
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    await approvals.post('/preauth', {
+      member_id: String(member.id), service_ids: [String(drugService.id)], provider_id: '',
+      kind: 'chronic', valid_from: dayIso(0), valid_to: dayIso(40),
+      monthly_count: '1', amount_cap: '3000', reason: 'صرف شهري واحد للاختبار.', notes: '',
+    });
+    const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
+    assert.equal(Number(auth.quantity_limit), 2);
+
+    const ph = await pharmacyClient(app);
+    // 60 يوم على موافقة فيها 2 صرف → مسموح (60 يوم = 2 صرف)
+    const okRes = await ph.post('/dispense', {
+      member_code: member.employee_no, pre_auth_id: String(auth.id),
+      drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '2', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '60',
+      confirm_recent: '1',
+    });
+    assert.equal(okRes.status, 303);
+    const disp = q.get(app.db, 'SELECT * FROM dispenses ORDER BY id DESC LIMIT 1');
+    const items = q.all(app.db, 'SELECT * FROM dispense_items WHERE dispense_id = ?', disp.id);
+    assert.equal(Number(items[0].total_units), 120);
+    assert.equal(Number(items[0].quantity), 4);
+    const after = q.get(app.db, 'SELECT * FROM pre_authorizations WHERE id = ?', auth.id);
+    assert.equal(Number(after.quantity_used), 2, 'الصرفتين اتخصموا');
+
+    // موافقة تانية فيها صرف واحد ومدة 90 يوم → مرفوض بسبب المدة
+    await approvals.post('/preauth', {
+      member_id: String(member.id), service_ids: [String(drugService.id)], provider_id: '',
+      kind: 'standard', valid_from: dayIso(0), valid_to: dayIso(20),
+      quantity_limit: '1', amount_cap: '3000', reason: 'موافقة صرف واحد للاختبار.', notes: '',
+    });
+    const auth2 = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
+    const refused = await ph.post('/dispense', {
+      member_code: member.employee_no, pre_auth_id: String(auth2.id),
+      drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '2', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '90',
+      confirm_recent: '1',
+    });
+    assert.equal(refused.status, 409);
+    assert.ok(refused.text.includes('أكبر من المتبقي'));
   } finally { await app.close(); }
 });

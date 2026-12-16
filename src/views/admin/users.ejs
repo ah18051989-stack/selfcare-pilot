@@ -10,13 +10,19 @@
 <div class="card">
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>مرتبط بـ</th><th>رقم وظيفي</th><th>الحالة</th><th></th></tr></thead>
+      <thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الصلاحيات</th><th>مرتبط بـ</th><th>رقم وظيفي</th><th>الحالة</th><th></th></tr></thead>
       <tbody>
         <% users.forEach((u) => { %>
         <tr>
           <td><%= u.full_name %></td>
           <td class="num"><%= u.email %></td>
           <td><span class="badge <%= u.role === 'admin' ? 'info' : u.role === 'provider' ? 'warn' : 'ok' %>"><%= ROLE_LABEL[u.role] %></span></td>
+          <td>
+            <% if (u.role === 'admin') { %><span class="badge info">كل الصلاحيات</span>
+            <% } else if (u.customPerms) { %><span class="badge warn">مخصصة</span> <small class="muted"><%= u.permsList.length %> وحدة</small>
+            <% } else { %><small class="muted">افتراضية الدور (<%= u.permsList.length %> وحدة)</small><% } %>
+            <% if (u.role !== 'admin') { %><br><a class="btn btn-ghost btn-sm btn-plain" href="/admin/users/<%= u.id %>/permissions">تعديل الصلاحيات</a><% } %>
+          </td>
           <td><%= u.provider_name ? u.provider_name + ' (' + (PROVIDER_TYPES[u.provider_type] || u.provider_type) + ')' : '—' %></td>
           <td class="num"><%= u.employee_no || '—' %></td>
           <td><span class="badge <%= u.active ? 'ok' : 'bad' %>"><%= u.active ? 'نشط' : 'موقوف' %></span></td>
@@ -54,6 +60,13 @@
               <option value="<%= p.id %>"><%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %></option>
             <% }) %>
           </select>
+        </label>
+        <label><span>قالب صلاحيات جاهز (اختياري)</span>
+          <select name="preset">
+            <option value="">بدون قالب — صلاحيات الدور الافتراضية</option>
+            <% PRESETS.forEach((p) => { %><option value="<%= p.key %>"><%= p.label %></option><% }) %>
+          </select>
+          <small class="hint">القالب بيحدد الدور والصلاحيات مع بعض؛ تقدر تعدّل بعد الإنشاء من «تعديل الصلاحيات».</small>
         </label>
         <label><span>كلمة المرور (8 أحرف على الأقل)</span><input name="password" type="password" minlength="8" required></label>
       </div>

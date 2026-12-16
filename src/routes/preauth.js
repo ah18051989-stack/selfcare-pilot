@@ -1,6 +1,7 @@
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
+import { requirePerm } from '../lib/perms.js';
 import { notify, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters } from '../lib/money.js';
@@ -19,6 +20,7 @@ const monthsBetween = (from, to) => {
 export default function preAuthRoutes(db) {
   const r = express.Router();
   r.use(requireAuth);
+  r.use(requirePerm('preauth', 'view'));
 
   const canIssue = (user) => ['approvals', 'admin'].includes(user.role);
 
@@ -80,7 +82,7 @@ export default function preAuthRoutes(db) {
   });
 
   // ===== إصدار موافقة مسبقة =====
-  r.post('/', (req, res) => {
+  r.post('/', requirePerm('preauth', 'create'), (req, res) => {
     if (!canIssue(req.user)) throw new HttpError(403, 'إصدار الموافقات المسبقة من صلاحيات قسم الموافقات أو المسؤول.');
     const memberId = id(req.body.member_id, { field: 'المشترك' });
     const member = q.get(db, `SELECT * FROM users WHERE id = ? AND role = 'member'`, memberId);
@@ -209,7 +211,7 @@ export default function preAuthRoutes(db) {
   });
 
   // ===== إلغاء =====
-  r.post('/:id/cancel', (req, res) => {
+  r.post('/:id/cancel', requirePerm('preauth', 'edit'), (req, res) => {
     if (!canIssue(req.user)) throw new HttpError(403, 'إلغاء الموافقات المسبقة من صلاحيات قسم الموافقات أو المسؤول.');
     const aid = id(req.params.id, { field: 'الموافقة' });
     const auth = q.get(db, 'SELECT * FROM pre_authorizations WHERE id = ?', aid);
@@ -236,7 +238,7 @@ export default function preAuthRoutes(db) {
   });
 
   // ===== تعديل =====
-  r.post('/:id/update', (req, res) => {
+  r.post('/:id/update', requirePerm('preauth', 'edit'), (req, res) => {
     if (!canIssue(req.user)) throw new HttpError(403, 'تعديل الموافقات المسبقة من صلاحيات قسم الموافقات أو المسؤول.');
     const aid = id(req.params.id, { field: 'الموافقة' });
     const auth = q.get(db, 'SELECT * FROM pre_authorizations WHERE id = ?', aid);

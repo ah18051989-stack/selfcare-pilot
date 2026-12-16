@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireRole, setFlash } from '../lib/auth.js';
+import { requirePerm } from '../lib/perms.js';
 import { notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
@@ -21,6 +22,7 @@ const STATUS_LABEL = {
 export default function memberRoutes(db) {
   const r = express.Router();
   r.use(requireRole('member'));
+  r.use(requirePerm('requests', 'view'));
 
   r.get('/', (req, res) => {
     const stats = q.get(db, `SELECT

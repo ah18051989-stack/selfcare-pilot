@@ -1,6 +1,7 @@
 import express from 'express';
 import { q, tx } from '../db/index.js';
-import { requireRole, setFlash, hashPassword, ROLES, ROLE_LABEL } from '../lib/auth.js';
+import { requireAuth, setFlash, hashPassword, ROLES, ROLE_LABEL } from '../lib/auth.js';
+import { requirePerm, MODULES, LEVELS, LEVEL_LABEL, PRESETS, permsOf, parsePerms } from '../lib/perms.js';
 import { audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, parsePercentToBps } from '../lib/money.js';
@@ -12,10 +13,10 @@ const PROVIDER_ORDER = `CASE type WHEN 'hospital' THEN 0 WHEN 'clinic' THEN 1 WH
 
 export default function adminRoutes(db) {
   const r = express.Router();
-  r.use(requireRole('admin'));
+  r.use(requireAuth);
 
   // ===== نظرة عامة =====
-  r.get('/', (req, res) => {
+  r.get('/', requirePerm('reports', 'view'), (req, res) => {
     const stats = q.get(db, `SELECT
         (SELECT COUNT(*) FROM users WHERE active = 1) AS users,
         (SELECT COUNT(*) FROM users WHERE role = 'provider' AND active = 1) AS provider_users,
@@ -74,19 +75,30 @@ export default function adminRoutes(db) {
   });
 
   // ===== المستخدمون =====
-  r.get('/users', (req, res) => {
+  r.get('/users', requirePerm('users', 'view'), (req, res) => {
     const users = q.all(db, `SELECT u.*, p.name AS provider_name, p.type AS provider_type
                              FROM users u LEFT JOIN providers p ON p.id = u.provider_id
                              ORDER BY CASE u.role WHEN 'admin' THEN 0 WHEN 'approvals' THEN 1 WHEN 'claims' THEN 2
                                       WHEN 'provider' THEN 3 ELSE 4 END, u.id`);
     const providers = q.all(db, `SELECT * FROM providers WHERE active = 1 ORDER BY ${PROVIDER_ORDER}, name`);
-    res.render('admin/users', { title: 'المستخدمون والصلاحيات', users, providers, ROLES, ROLE_LABEL, PROVIDER_TYPES });
+    const withPerms = users.map((u) => ({
+      ...u,
+      permsList: MODULES.filter((m) => permsOf(u)[m.key]).map((m) => `${m.label}: ${LEVEL_LABEL[permsOf(u)[m.key]]}`),
+      customPerms: Boolean(u.permissions) && u.role !== 'admin',
+    }));
+    res.render('admin/users', {
+      title: 'المستخدمون والصلاحيات', users: withPerms, providers, ROLES, ROLE_LABEL, PROVIDER_TYPES,
+      PRESETS, MODULES, LEVEL_LABEL,
+    });
   });
 
-  r.post('/users', async (req, res) => {
+  r.post('/users', requirePerm('users', 'create'), async (req, res) => {
     const fullName = text(req.body.full_name, { field: 'الاسم', max: 120, min: 3 });
     const mail = emailV(req.body.email);
-    const role = oneOf(req.body.role, ROLES, { field: 'الدور' });
+    let role = oneOf(req.body.role, ROLES, { field: 'الدور' });
+    const presetKey = String(req.body.preset || '').trim();
+    const preset = PRESETS.find((p) => p.key === presetKey) || null;
+    if (preset) role = preset.role;
     const pass = passwordV(req.body.password);
     const employeeNo = String(req.body.employee_no || '').trim().slice(0, 30) || null;
     let providerId = null;
@@ -99,14 +111,58 @@ export default function adminRoutes(db) {
       throw new HttpError(409, 'البريد الإلكتروني مستخدم بالفعل.');
     }
     const hash = await hashPassword(pass);
-    const ins = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, provider_id, created_at)
-                           VALUES (?,?,?,?,?,?,?)`, mail, hash, fullName, role, employeeNo, providerId, nowIso());
-    audit(db, req.user.id, 'user.created', 'user', ins.lastId, { email: mail, role, providerId });
-    setFlash(db, req, `تم إنشاء المستخدم ${fullName} بدور ${ROLE_LABEL[role]}.`);
+    const permsJson = preset ? JSON.stringify(preset.perms) : null;
+    const ins = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, provider_id, permissions, created_at)
+                           VALUES (?,?,?,?,?,?,?,?)`, mail, hash, fullName, role, employeeNo, providerId, permsJson, nowIso());
+    audit(db, req.user.id, 'user.created', 'user', ins.lastId,
+      { email: mail, role, providerId, preset: preset ? preset.key : null, permissions: preset ? preset.perms : null });
+    setFlash(db, req, `تم إنشاء المستخدم ${fullName} بدور ${ROLE_LABEL[role]}${preset ? ` بقالب «${preset.label}»` : ''}.`);
     res.redirect(303, role === 'provider' ? '/admin/providers' : '/admin/users');
   });
 
-  r.post('/users/:id/toggle', (req, res) => {
+  // ===== صلاحيات الحساب (بالبند) =====
+  r.get('/users/:id/permissions', requirePerm('users', 'view'), (req, res) => {
+    const uid = id(req.params.id, { field: 'المستخدم' });
+    const u = q.get(db, `SELECT u.*, p.name AS provider_name FROM users u
+                         LEFT JOIN providers p ON p.id = u.provider_id WHERE u.id = ?`, uid);
+    if (!u) throw new HttpError(404, 'المستخدم غير موجود.');
+    res.render('admin/user-permissions', {
+      title: `صلاحيات ${u.full_name}`,
+      target: u, MODULES, LEVELS, LEVEL_LABEL, PRESETS,
+      perms: permsOf(u),
+      custom: Boolean(u.permissions),
+      ROLE_LABEL,
+    });
+  });
+
+  r.post('/users/:id/permissions', requirePerm('users', 'edit'), (req, res) => {
+    const uid = id(req.params.id, { field: 'المستخدم' });
+    const u = q.get(db, 'SELECT * FROM users WHERE id = ?', uid);
+    if (!u) throw new HttpError(404, 'المستخدم غير موجود.');
+    if (u.role === 'admin') throw new HttpError(409, 'حساب المسؤول عنده كل الصلاحيات دايمًا ومينفعش يتقفل.');
+
+    const before = permsOf(u);
+    if (String(req.body.reset) === '1') {
+      q.run(db, 'UPDATE users SET permissions = NULL WHERE id = ?', uid);
+      audit(db, req.user.id, 'user.permissions_reset', 'user', uid, { before });
+      setFlash(db, req, `تم رجوع صلاحيات ${u.full_name} لصلاحيات الدور الافتراضية.`);
+      return res.redirect(303, `/admin/users/${uid}/permissions`);
+    }
+
+    const chosen = {};
+    for (const m of MODULES) {
+      const level = String(req.body[`perm_${m.key}`] || 'none');
+      if (LEVELS[level] && level !== 'none') chosen[m.key] = level;
+    }
+    const json = JSON.stringify(chosen);
+    q.run(db, 'UPDATE users SET permissions = ? WHERE id = ?', json, uid);
+    q.run(db, 'DELETE FROM sessions WHERE user_id = ?', uid);
+    audit(db, req.user.id, 'user.permissions_changed', 'user', uid, { before, after: chosen });
+    setFlash(db, req, `تم تحديث صلاحيات ${u.full_name} (${Object.keys(chosen).length} وحدة).`);
+    res.redirect(303, `/admin/users/${uid}/permissions`);
+  });
+
+  r.post('/users/:id/toggle', requirePerm('users', 'edit'), (req, res) => {
     const uid = id(req.params.id, { field: 'المستخدم' });
     if (uid === req.user.id) throw new HttpError(400, 'مش ممكن توقف حسابك انت.');
     const u = q.get(db, 'SELECT * FROM users WHERE id = ?', uid);
@@ -117,7 +173,7 @@ export default function adminRoutes(db) {
     res.redirect(303, '/admin/users');
   });
 
-  r.post('/users/:id/password', async (req, res) => {
+  r.post('/users/:id/password', requirePerm('users', 'edit'), async (req, res) => {
     const uid = id(req.params.id, { field: 'المستخدم' });
     const pass = passwordV(req.body.password);
     const u = q.get(db, 'SELECT * FROM users WHERE id = ?', uid);
@@ -131,7 +187,7 @@ export default function adminRoutes(db) {
   });
 
   // ===== الشبكة الطبية =====
-  r.get('/providers', (req, res) => {
+  r.get('/providers', requirePerm('network', 'view'), (req, res) => {
     const providers = q.all(db, `SELECT p.*, parent.name AS parent_name,
         (SELECT COUNT(*) FROM users u WHERE u.provider_id = p.id) AS accounts,
         (SELECT COUNT(*) FROM price_list_items pl WHERE pl.provider_id = p.id AND pl.active = 1) AS prices,
@@ -150,7 +206,7 @@ export default function adminRoutes(db) {
     });
   });
 
-  r.post('/providers', (req, res) => {
+  r.post('/providers', requirePerm('network', 'create'), (req, res) => {
     const name = text(req.body.name, { field: 'اسم مقدم الخدمة', max: 120, min: 3 });
     const type = oneOf(req.body.type, Object.keys(PROVIDER_TYPES), { field: 'النوع' });
     const city = String(req.body.city || '').trim().slice(0, 60) || null;
@@ -170,7 +226,7 @@ export default function adminRoutes(db) {
     res.redirect(303, `/admin/prices?provider=${ins.lastId}`);
   });
 
-  r.post('/providers/:id/toggle', (req, res) => {
+  r.post('/providers/:id/toggle', requirePerm('network', 'edit'), (req, res) => {
     const pid = id(req.params.id, { field: 'مقدم الخدمة' });
     const p = q.get(db, 'SELECT * FROM providers WHERE id = ?', pid);
     if (!p) throw new HttpError(404, 'مقدم الخدمة غير موجود.');
@@ -181,7 +237,7 @@ export default function adminRoutes(db) {
   });
 
   // إنشاء حساب دخول لمقدم خدمة من صفحة الشبكة
-  r.post('/providers/:id/account', async (req, res) => {
+  r.post('/providers/:id/account', requirePerm('network', 'edit'), async (req, res) => {
     const pid = id(req.params.id, { field: 'مقدم الخدمة' });
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', pid);
     if (!provider) throw new HttpError(404, 'مقدم الخدمة غير موجود.');
@@ -198,7 +254,7 @@ export default function adminRoutes(db) {
   });
 
   // ===== قوائم الأسعار =====
-  r.get('/prices', (req, res) => {
+  r.get('/prices', requirePerm('prices', 'view'), (req, res) => {
     const providers = q.all(db, `SELECT * FROM providers ORDER BY active DESC, ${PROVIDER_ORDER}, name`);
     if (!providers.length) {
       return res.render('admin/prices', { title: 'قوائم الأسعار', providers, provider: null, rows: [], PROVIDER_TYPES });
@@ -215,7 +271,7 @@ export default function adminRoutes(db) {
     });
   });
 
-  r.post('/prices', (req, res) => {
+  r.post('/prices', requirePerm('prices', 'create'), (req, res) => {
     const providerId = id(req.body.provider_id, { field: 'مقدم الخدمة' });
     const serviceId = id(req.body.service_id, { field: 'الخدمة' });
     const price = parseAmountToPiasters(req.body.price);
@@ -239,7 +295,7 @@ export default function adminRoutes(db) {
     res.redirect(303, `/admin/prices?provider=${providerId}`);
   });
 
-  r.post('/prices/:id/delete', (req, res) => {
+  r.post('/prices/:id/delete', requirePerm('prices', 'edit'), (req, res) => {
     const itemId = id(req.params.id, { field: 'بند السعر' });
     const item = q.get(db, 'SELECT * FROM price_list_items WHERE id = ?', itemId);
     if (!item) throw new HttpError(404, 'بند السعر غير موجود.');
@@ -250,13 +306,13 @@ export default function adminRoutes(db) {
   });
 
   // ===== الخدمات =====
-  r.get('/services', (req, res) => {
+  r.get('/services', requirePerm('catalog', 'view'), (req, res) => {
     const services = q.all(db, `SELECT s.*, (SELECT COUNT(*) FROM price_list_items pl WHERE pl.service_id = s.id AND pl.active = 1) AS providers_count
                                 FROM services s ORDER BY s.active DESC, s.category, s.name`);
     res.render('admin/services', { title: 'الخدمات وأسعار التعاقد', services });
   });
 
-  r.post('/services', (req, res) => {
+  r.post('/services', requirePerm('catalog', 'create'), (req, res) => {
     const code = text(req.body.code, { field: 'كود الخدمة', max: 20, min: 2 }).toUpperCase();
     if (!/^[A-Z0-9-]+$/.test(code)) throw new HttpError(400, 'كود الخدمة لازم حروف إنجليزية/أرقام/شرطة فقط.');
     const name = text(req.body.name, { field: 'اسم الخدمة', max: 120, min: 3 });
@@ -294,7 +350,7 @@ export default function adminRoutes(db) {
   });
 
   // تعديل بيانات الكتالوج (وصف/وحدة/موافقة مسبقة/حد سنوي)
-  r.post('/services/:id/catalog', (req, res) => {
+  r.post('/services/:id/catalog', requirePerm('catalog', 'edit'), (req, res) => {
     const sid = id(req.params.id, { field: 'الخدمة' });
     const service = q.get(db, 'SELECT * FROM services WHERE id = ?', sid);
     if (!service) throw new HttpError(404, 'الخدمة غير موجودة.');
@@ -315,7 +371,7 @@ export default function adminRoutes(db) {
     res.redirect(303, '/admin/services');
   });
 
-  r.post('/services/:id/toggle', (req, res) => {
+  r.post('/services/:id/toggle', requirePerm('catalog', 'edit'), (req, res) => {
     const sid = id(req.params.id, { field: 'الخدمة' });
     const s = q.get(db, 'SELECT * FROM services WHERE id = ?', sid);
     if (!s) throw new HttpError(404, 'الخدمة غير موجودة.');
@@ -326,7 +382,7 @@ export default function adminRoutes(db) {
   });
 
   // ===== سجل الحركات =====
-  r.get('/audit', (req, res) => {
+  r.get('/audit', requirePerm('reports', 'view'), (req, res) => {
     const events = q.all(db, `SELECT a.*, u.full_name AS actor_name FROM audit_events a
                               LEFT JOIN users u ON u.id = a.actor_id
                               ORDER BY a.id DESC LIMIT 200`);

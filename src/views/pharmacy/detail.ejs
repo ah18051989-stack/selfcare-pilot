@@ -50,14 +50,16 @@
   <h2>الأدوية المصروفة</h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>كود الدواء</th><th>الدواء</th><th>المادة الفعالة</th><th>الكمية</th><th>سعر الجمهور</th><th>سعر التعاقد</th><th>تحمّل المشترك</th><th>صافي الصيدلية</th></tr></thead>
+      <thead><tr><th>كود الدواء</th><th>الدواء</th><th>المادة الفعالة</th><th>الجرعة والمدة</th><th>إجمالي الوحدات</th><th>العبوات</th><th>سعر الجمهور</th><th>سعر التعاقد</th><th>تحمّل المشترك</th><th>صافي الصيدلية</th></tr></thead>
       <tbody>
         <% items.forEach((it) => { %>
         <tr>
           <td class="num"><%= it.drug_code %></td>
           <td><%= it.trade_name %></td>
           <td><%= it.active_ingredient %></td>
-          <td class="num"><%= it.quantity %></td>
+          <td class="num"><%= it.dose_per_intake %> <%= it.unit_label %> × <%= it.times_per_day %>/يوم × <%= it.days %> يوم</td>
+          <td class="num"><%= it.total_units %> <%= it.unit_label %></td>
+          <td class="num"><%= it.quantity %> <%= it.pack_type %></td>
           <td class="num"><%= formatEGP(it.unit_public_piasters * it.quantity) %></td>
           <td class="num"><%= formatEGP(it.unit_contract_piasters * it.quantity) %></td>
           <td class="num"><%= formatEGP(it.patient_share_piasters) %></td>

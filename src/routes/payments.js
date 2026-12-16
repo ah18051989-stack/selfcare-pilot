@@ -1,6 +1,7 @@
 import express from 'express';
 import { q, tx } from '../db/index.js';
-import { requireRole, setFlash } from '../lib/auth.js';
+import { requireAuth, requireRole, setFlash } from '../lib/auth.js';
+import { requirePerm } from '../lib/perms.js';
 import { notify, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { id, oneOf, HttpError } from '../lib/validate.js';
@@ -17,7 +18,9 @@ const CLAIM_LABEL = {
 
 export default function paymentRoutes(db) {
   const r = express.Router();
+  r.use(requireAuth);
   r.use(requireRole('claims', 'admin'));
+  r.use(requirePerm('payments', 'view'));
 
   const providerOptions = () => q.all(db, `SELECT * FROM providers WHERE active = 1 ORDER BY name`);
 
