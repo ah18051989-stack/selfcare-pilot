@@ -90,6 +90,7 @@ export function migrate(db) {
   addColumn(db, 'approval_requests', 'pre_auth_id', 'INTEGER');
   addColumn(db, 'approval_requests', 'visit_id', 'INTEGER');
   addColumn(db, 'approval_requests', 'service_code', 'TEXT');
+  addColumn(db, 'approval_requests', 'result_note', 'TEXT');
   addColumn(db, 'drugs', 'unit_label', 'TEXT');
   addColumn(db, 'drugs', 'pack_size', 'INTEGER NOT NULL DEFAULT 1');
   addColumn(db, 'drugs', 'pack_type', 'TEXT');

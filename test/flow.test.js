@@ -86,7 +86,7 @@ const newRequest = (client, { serviceId, providerId, amount, rec = 'توصية �
     estimated_amount: String(amount),
   });
 
-test('البذور: 8 مستخدمين، 7 مقدمي خدمة، 6 خدمات، 13 طلب، 7 مطالبات', async () => {
+test('البذور: 8 مستخدمين، 7 مقدمي خدمة، 6 خدمات، 16 طلب، 10 مطالبات', async () => {
   const app = await boot();
   try {
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 8);
@@ -94,8 +94,8 @@ test('البذور: 8 مستخدمين، 7 مقدمي خدمة، 6 خدمات، 
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers WHERE type = ?', 'doctor').c, 2);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users WHERE role = ?', 'provider').c, 4);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services').c, 6);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 13);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 7);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 16);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 10);
     assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM price_list_items').c >= 10);
     const statuses = q.all(app.db, 'SELECT DISTINCT status FROM approval_requests').map((r) => r.status).sort();
     assert.deepEqual(statuses, ['approved', 'documents_requested', 'pending', 'rejected']);
@@ -1704,4 +1704,22 @@ test('شخصية المساعد بتختلف بالدور ومحرك الرد ق
   assert.equal(engineName(), 'llm');
   delete process.env.ASSISTANT_LLM_KEY;
   assert.equal(engineName(), 'local');
+});
+
+test('كشف عرض المساعدين: الرد فيه نتائج تحاليل وأشعة حقيقية مش «مفيش تحاليل»', async () => {
+  const app = await boot();
+  try {
+    const { localAnswer } = await import('../src/lib/assistant.js');
+    const { visitServices } = await import('../src/lib/visit.js');
+    const visit = q.get(app.db, "SELECT * FROM visits WHERE visit_no = 'VIS-2026-0003'");
+    assert.ok(visit, 'كشف العرض موجود في البذور');
+    const out = localAnswer(app.db, {
+      viewer: { id: visit.member_id, role: 'member' }, exchange: {}, visit, services: visitServices(app.db, visit.id),
+    });
+    assert.ok(out.text.includes('نتائج التحاليل'), 'فيه قسم نتائج تحاليل');
+    assert.ok(out.text.includes('هيموجلوبين'), 'نتيجة صورة الدم مكتوبة');
+    assert.ok(out.text.includes('رنين'), 'فيه أشعة');
+    assert.ok(out.text.includes('كود الخدمة SVC-'), 'أكواد الخدمات ظاهرة');
+    assert.ok(!out.text.includes('مفيش تحاليل أو أشعة'), 'مش بيقول مفيش تحاليل');
+  } finally { await app.close(); }
 });

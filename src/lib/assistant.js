@@ -65,24 +65,32 @@ export function localAnswer(db, { viewer, exchange, visit, services }) {
   if (!permitted.length) {
     return { text: 'مش مسموح إني أشارك تفاصيل الكشف ده مع الحساب الحالي. المحادثة اتسجلت واترفض الرد.', refused: true };
   }
-  const labs = permitted.filter((s) => String(s.category || '').includes('تحليل') || String(s.service_code_ref || '').startsWith('LAB'));
-  const scans = permitted.filter((s) => String(s.category || '').includes('أشعة') || String(s.service_code_ref || '').startsWith('RAD'));
-  const drugs = permitted.filter((s) => String(s.category || '').includes('أدوية'));
+  const isLab = (s) => /تحليل/.test(String(s.category || '')) || String(s.service_code_ref || '').startsWith('LAB');
+  const labs = permitted.filter(isLab);
+  const scans = permitted.filter((s) => /أشعة/.test(String(s.category || '')) || String(s.service_code_ref || '').startsWith('RAD'));
+  const drugs = permitted.filter((s) => /أدوية/.test(String(s.category || '')));
 
   lines.push(`بخصوص الكشف ${visit.visit_no} بتاريخ ${visit.visit_date}:`);
   if (labs.length) {
     lines.push('نتائج التحاليل:');
     for (const l of labs) {
-      lines.push(`• ${l.service_name} — كود الخدمة ${l.service_code} — الحالة: ${l.status === 'approved' ? 'معتمدة' : l.status === 'pending' ? 'بانتظار الموافقة' : l.status === 'rejected' ? 'مرفوضة' : 'مطلوب مستندات'}${l.claim_no ? ` — المطالبة ${l.claim_no}` : ''}`);
+      lines.push(`• ${l.service_name} — كود الخدمة ${l.service_code} — الحالة: ${l.status === 'approved' ? 'معتمدة' : l.status === 'pending' ? 'بانتظار الموافقة' : l.status === 'rejected' ? 'مرفوضة' : 'مطلوب مستندات'}${l.claim_no ? ` — المطالبة ${l.claim_no}` : ''}`
+        + (l.result_note ? `\n  النتيجة: ${l.result_note}` : ''));
     }
   }
   if (scans.length) {
     lines.push('الأشعة:');
-    for (const s of scans) lines.push(`• ${s.service_name} — كود الخدمة ${s.service_code}`);
+    for (const s of scans) {
+      lines.push(`• ${s.service_name} — كود الخدمة ${s.service_code}`
+        + (s.result_note ? `\n  النتيجة: ${s.result_note}` : ''));
+    }
   }
   if (drugs.length) {
     lines.push('الأدوية المكتوبة على الكشف:');
-    for (const d of drugs) lines.push(`• ${d.service_name} — كود الخدمة ${d.service_code}`);
+    for (const d of drugs) {
+      lines.push(`• ${d.service_name} — كود الخدمة ${d.service_code}`
+        + (d.result_note ? `\n  المكتوب: ${d.result_note}` : ''));
+    }
   }
   if (!labs.length && !scans.length) lines.push('مفيش تحاليل أو أشعة مسجلة على الكشف ده لحد دلوقتي.');
   if (!drugs.length) lines.push('ومفيش روشتة مكتوبة على الكشف — الدكتور يقدر يكتبها من نفس المحادثة.');

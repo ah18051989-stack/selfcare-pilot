@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   decided_by                  INTEGER REFERENCES users(id),
   decided_at                  TEXT,
   decision_reason             TEXT,
+  result_note                 TEXT,
   created_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   updated_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );

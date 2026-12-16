@@ -125,11 +125,18 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['SURG-APP', 'hospital', 'عملية استئصال الزائدة - حالة طارئة تمت بالفعل.', 1750000, 'approved', true, 'موافقة استثنائية - حالة طارئة.', 26, 25],
       ['CONSULT-01', 'drOrtho', 'ألم في مفصل الكتف اليمين من شهر، محتاج استشارة عظام متخصصة.', 45000, 'pending', false, null, 1, null],
       ['CONSULT-01', 'drInternal', 'متابعة ضغط وسكر مع استشارة باطنة، مع تحاليل دورية.', 43000, 'approved', true, 'موافقة - متابعة دورية.', 5, 4],
+      // كشف عرض المساعدين: تحاليل + أشعة + روشتة، ونتائج مكتوبة عشان تظهر في رد المساعد
+      ['LAB-CBC', 'hospital', 'صورة دم كاملة لمتابعة الأنيميا والصداع المزمن.', 18000, 'approved', true, 'موافقة - الحالة مستوفية لشروط اللائحة.', 2, 2,
+        'هيموجلوبين 10.8 جم/دل (أنيميا بسيطة) — كرات الدم البيضاء 7.2 ألف — الصفائح 260 ألف — MCV 76 (منخفض).'],
+      ['RAD-MRI', 'hospital', 'رنين مغناطيسي على المخ بدون صبغة بسبب الصداع المزمن.', 390000, 'approved', true, 'موافقة - بعد مراجعة تقرير الطبيب.', 2, 2,
+        'مفيش علامات حادة: مفيش نزيف ولا كتلة ولا جلطة. الجيوب الأنفية سليمة. توصية: متابعة دوائية.'],
+      ['DRUG-30', 'hospital', 'روشتة أدوية الأنيميا الشهرية (حديد + حمض فوليك).', 98000, 'approved', true, 'موافقة - دواء مزمن ضمن اللائحة.', 2, 2,
+        'حديد 100 مجم — قرص يوميًا بعد الأكل لمدة 30 يوم + حمض فوليك 5 مجم قرص يوميًا.'],
     ];
 
     let reqSeq = 0;
     const requestIds = [];
-    for (const [code, providerKey, rec, amount, status, decided, reason, day, decidedDay] of requests) {
+    for (const [code, providerKey, rec, amount, status, decided, reason, day, decidedDay, resultNote] of requests) {
       reqSeq += 1;
       const s = serviceByCode[code];
       const unitPrice = priceOf(providerKey, code);
@@ -144,13 +151,14 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       const r = q.run(db, `INSERT INTO approval_requests
         (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
          unit_price_piasters, patient_share_estimate_piasters, status, decided_by, decided_at, decision_reason,
-         created_by, source, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         result_note, created_by, source, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       no, uid.member, sid[code], pid[providerKey], rec, amount, unitPrice, est.patientShare, status,
       decided ? uid.approvals : null, decidedDay ? daysAgo(decidedDay, 12) : null, reason,
+      resultNote || null,
       uid.member, 'member',
       daysAgo(day, 9, 15), decidedDay ? daysAgo(decidedDay, 12) : daysAgo(day, 9, 15));
-      requestIds.push({ id: r.lastId, no, code, providerKey, amount, unitPrice, status });
+      requestIds.push({ id: r.lastId, no, code, providerKey, amount, unitPrice, status, resultNote: resultNote || null });
     }
 
     // ===== طلب مقدّم من مقدم الخدمة نفسه (د. أحمد سمير) =====
@@ -228,6 +236,13 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
         notes: 'المشترك بيعاني من حساسية ضد الصبغة؟ لا.',
       },
       {
+        no: 3, providerKey: 'hospital', day: 2, indexes: [11, 12, 13],
+        complaint: 'صداع مستمر ودوخة مع تعب عام من أسبوعين.',
+        diagnosis: 'أنيميا بسيطة مع صداع توتري — محتاج صورة دم ورنين للمخ.',
+        plan: 'صورة دم كاملة + رنين على المخ + أدوية الأنيميا لمدة شهر، ومتابعة بعد النتيجة.',
+        notes: 'كشف عرض المساعدين: تحاليل وأشعة وروشتة على نفس الكشف.',
+      },
+      {
         no: 2, providerKey: 'clinic', day: 12, indexes: [5, 6],
         complaint: 'متابعة ضغط الدم وصداع خفيف.',
         diagnosis: 'ارتفاع ضغط الدم المزمن — مستقر على العلاج الحالي.',
@@ -296,6 +311,10 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       [3, 'INV-' + year + '-0512', 355000, 0, 'paid', null, 21],
       [4, 'INV-' + year + '-0433', 1750000, 0, 'rejected', 'الفاتورة مش موقعة ومختومة من المستشفى، ومبلغها أعلى من سعر التعاقد المعتمد للحالة الطارئة.', 25],
       [5, 'INV-' + year + '-0488', 43000, 0, 'calculated', null, 4],
+      // كشف عرض المساعدين
+      [6, 'INV-' + year + '-0801', 18000, 0, 'calculated', null, 2],
+      [7, 'INV-' + year + '-0802', 390000, 0, 'calculated', null, 2],
+      [8, 'INV-' + year + '-0803', 98000, 0, 'calculated', null, 2],
     ];
 
     let claimSeq = 0;

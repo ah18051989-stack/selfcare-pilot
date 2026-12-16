@@ -4,12 +4,14 @@ import { q } from '../db/index.js';
 export const yearOf = () => String(new Date().getFullYear());
 
 export function nextCode(db, { table, column, prefix, pad = 4 }) {
-  const row = q.get(db, `SELECT ${column} AS c FROM ${table}
-                         WHERE ${column} LIKE ? ORDER BY id DESC LIMIT 1`, `${prefix}-${yearOf()}-%`);
-  let n = 1;
-  const m = row && row.c ? String(row.c).match(/(\d+)$/) : null;
-  if (m) n = Number(m[1]) + 1;
-  return `${prefix}-${yearOf()}-${String(n).padStart(pad, '0')}`;
+  // بناخد أعلى رقم مستخدم فعلًا (مش آخر صف)، عشان الترتيب أو الحذف ما يعملوش تكرار
+  const rows = q.all(db, `SELECT ${column} AS c FROM ${table} WHERE ${column} LIKE ?`, `${prefix}-${yearOf()}-%`);
+  let max = 0;
+  for (const row of rows) {
+    const m = String(row.c || '').match(/(\d+)$/);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${prefix}-${yearOf()}-${String(max + 1).padStart(pad, '0')}`;
 }
 
 export const nextVisitNo = (db) => nextCode(db, { table: 'visits', column: 'visit_no', prefix: 'VIS' });
