@@ -156,9 +156,8 @@ export default function adminRoutes(db) {
     }
     const json = JSON.stringify(chosen);
     q.run(db, 'UPDATE users SET permissions = ? WHERE id = ?', json, uid);
-    q.run(db, 'DELETE FROM sessions WHERE user_id = ?', uid);
     audit(db, req.user.id, 'user.permissions_changed', 'user', uid, { before, after: chosen });
-    setFlash(db, req, `تم تحديث صلاحيات ${u.full_name} (${Object.keys(chosen).length} وحدة).`);
+    setFlash(db, req, `تم تحديث صلاحيات ${u.full_name} (${Object.keys(chosen).length} وحدة) — بتتطبق على طول من غير ما يخرج من الحساب.`);
     res.redirect(303, `/admin/users/${uid}/permissions`);
   });
 
@@ -180,9 +179,8 @@ export default function adminRoutes(db) {
     if (!u) throw new HttpError(404, 'المستخدم غير موجود.');
     const hash = await hashPassword(pass);
     q.run(db, 'UPDATE users SET password_hash = ? WHERE id = ?', hash, uid);
-    q.run(db, 'DELETE FROM sessions WHERE user_id = ?', uid);
-    audit(db, req.user.id, 'user.password_changed', 'user', uid, null);
-    setFlash(db, req, `تم تغيير كلمة مرور ${u.full_name} وإنهاء جلساته.`);
+    audit(db, req.user.id, 'user.password_changed', 'user', uid, { sessionsKept: true });
+    setFlash(db, req, `تم تغيير كلمة مرور ${u.full_name}. الجلسات المفتوحة فضلت شغالة، والكلمة الجديدة بتنفع من الدخول الجاي.`);
     res.redirect(303, '/admin/users');
   });
 

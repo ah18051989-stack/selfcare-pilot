@@ -1536,3 +1536,54 @@ test('الصرف بالجرعة: بيتحسب على العبوات الكامل
     assert.ok(refused.text.includes('أكبر من المتبقي'));
   } finally { await app.close(); }
 });
+
+// ===== الجلسات المتوازية (عرض حي على كذا لاب) =====
+test('الجلسات: نفس الحساب على جهازين في نفس الوقت، وحسابات مختلفة من غير ما حد يطرد التاني', async () => {
+  const app = await boot();
+  try {
+    // نفس المشترك داخل من جهازين
+    const laptop1 = new Client(app.base);
+    const laptop2 = new Client(app.base);
+    await laptop1.login('member@demo.local');
+    await laptop2.login('member@demo.local');
+    assert.equal((await laptop1.get('/member')).status, 200);
+    assert.equal((await laptop2.get('/member')).status, 200);
+    assert.notEqual(laptop1.cookieHeader(), laptop2.cookieHeader(), 'كل جهاز ليه توكن جلسة مختلف');
+
+    // حساب تاني بيدخل — مش بيأثر على الأول
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    assert.equal((await admin.get('/admin')).status, 200);
+    assert.equal((await laptop1.get('/member')).status, 200, 'جلسة المشترك فضلت شغالة');
+
+    // 5 جلسات لنفس الحساب في نفس الوقت
+    const many = [];
+    for (let i = 0; i < 5; i += 1) {
+      const c = new Client(app.base);
+      await c.login('hospital@demo.local', PROVIDER_PASSWORD);
+      many.push(c);
+    }
+    for (const c of many) assert.equal((await c.get('/portal')).status, 200);
+
+    // تغيير الصلاحيات بيطبق فورًا من غير خروج من الحساب
+    const staff = new Client(app.base);
+    await staff.login('approvals@demo.local');
+    assert.equal((await staff.get('/preauth')).status, 200);
+    const row = q.get(app.db, "SELECT * FROM users WHERE email = 'approvals@demo.local'");
+    await admin.post(`/admin/users/${row.id}/permissions`, { perm_requests: 'edit' });
+    assert.equal((await staff.get('/preauth')).status, 403, 'الصلاحية الجديدة اتطبقت على الجلسة القائمة');
+    assert.equal((await staff.get('/approvals')).status, 200, 'الجلسة نفسها فضلت شغالة');
+
+    // تغيير كلمة المرور ما بيطردش الجلسات المفتوحة
+    const memberRow = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    await admin.post(`/admin/users/${memberRow.id}/password`, { password: 'NewPass@12345' });
+    assert.equal((await laptop1.get('/member')).status, 200, 'الجلسة القديمة فضلت شغالة بعد تغيير الكلمة');
+    const fresh = new Client(app.base);
+    const oldPw = await fresh.login('member@demo.local', PASSWORD);
+    assert.equal(oldPw.status, 401, 'الكلمة القديمة بقت مرفوضة');
+    const newPw = new Client(app.base);
+    const loginNew = await newPw.login('member@demo.local', 'NewPass@12345');
+    assert.equal(loginNew.status, 302);
+    assert.equal((await newPw.get('/member')).status, 200);
+  } finally { await app.close(); }
+});

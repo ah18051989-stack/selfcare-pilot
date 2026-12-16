@@ -12,7 +12,7 @@ export function loadConfig(env = process.env) {
     dataDir,
     dbPath: env.DB_PATH || path.join(dataDir, 'selfcare.db'),
     sessionSecret: env.SESSION_SECRET || '',
-    sessionTtlHours: num(env.SESSION_TTL_HOURS, 8),
+    sessionTtlHours: num(env.SESSION_TTL_HOURS, 24),
     cookieSecure: String(env.COOKIE_SECURE || '0') === '1',
     seedOnStart: String(env.SEED_ON_START ?? '1') === '1',
     seedPassword: env.SEED_PASSWORD || 'Pilot@12345',
