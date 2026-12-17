@@ -88,8 +88,8 @@
   </div>
 </div>
 
-<script id="usage-matrix" type="application/json"><%- JSON.stringify(usage) %></script>
-<script id="auth-matrix" type="application/json"><%- JSON.stringify(authMatrix || {}) %></script>
+<script id="usage-matrix" type="application/json"><%- jsonForScript(usage) %></script>
+<script id="auth-matrix" type="application/json"><%- jsonForScript(authMatrix || {}) %></script>
 <script>
   (function () {
     var usageEl = document.getElementById('usage-matrix');

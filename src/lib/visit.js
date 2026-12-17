@@ -3,7 +3,7 @@ import { nowIso } from './dates.js';
 import { effectivePrice } from './pricing.js';
 import { computeClaim, formatEGP } from './money.js';
 import { findApplicable, consumeAuth, createClaimForRequest } from './preauth.js';
-import { notify, notifyRole, notifyProvider, audit } from './notify.js';
+import { notify, notifyRole, audit } from './notify.js';
 import { nextVisitNo, nextServiceCode } from './codes.js';
 
 export const VISIT_STATUS = { open: 'مفتوح', closed: 'مقفول' };

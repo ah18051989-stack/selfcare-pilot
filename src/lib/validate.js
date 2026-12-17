@@ -32,6 +32,21 @@ export function email(value) {
   return s;
 }
 
+// مسار رجوع داخلي بس (منع open redirect)
+export function safeBack(value, fallback = '/') {
+  const s = String(value || '').trim();
+  if (s.startsWith('/') && !s.startsWith('//') && !s.includes('\\')) return s;
+  return fallback;
+}
+
+// JSON آمن للطباعة جوه <script type="application/json"> (منع كسر الوسم)
+export const jsonForScript = (value) => JSON.stringify(value)
+  .replace(/</g, '\\u003c')
+  .replace(/>/g, '\\u003e')
+  .replace(/&/g, '\\u0026')
+  .replace(/\u2028/g, '\\u2028')
+  .replace(/\u2029/g, '\\u2029');
+
 export function password(value) {
   const s = String(value ?? '');
   if (s.length < 8) throw new HttpError(400, 'كلمة المرور لازم 8 أحرف على الأقل.');

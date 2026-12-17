@@ -61,21 +61,22 @@ export function dispenseDrugs(db, {
 
   const items = lines.map(({ drug, dosePerIntake, timesPerDay, days }) => {
     const pack = computePack(drug, { dosePerIntake, timesPerDay, days });
-    const { share } = lineShare(drug, pack.packs);
+    const { share, unitNet } = lineShare(drug, pack.packs);
     const contract = Number(drug.contract_price_piasters) * pack.packs;
     const publicPrice = Number(drug.public_price_piasters) * pack.packs;
     return {
       drug, pack,
       quantity: pack.packs,
       publicPrice, contract, share,
-      net: contract - share,
+      // نفس معادلة المطالبات: صافي السطر = محتسب − مصاريف إدارية − تحمّل المريض (مصاريف الأدوية صفر)
+      net: unitNet * pack.packs,
     };
   });
 
   const totalPublic = items.reduce((s, i) => s + i.publicPrice, 0);
   const totalContract = items.reduce((s, i) => s + i.contract, 0);
   const totalShare = items.reduce((s, i) => s + i.share, 0);
-  const netPayable = Math.max(0, totalContract - totalShare);
+  const netPayable = items.reduce((s, i) => s + i.net, 0);
 
   // الموافقة المسبقة (لو موجودة): لازم تكون سارية، وميكنش اتصرف عليها في الفترة الأخيرة
   let auth = null;

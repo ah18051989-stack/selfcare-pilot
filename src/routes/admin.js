@@ -1,7 +1,7 @@
 import express from 'express';
-import { q, tx } from '../db/index.js';
+import { q } from '../db/index.js';
 import { requireAuth, setFlash, hashPassword, ROLES, ROLE_LABEL } from '../lib/auth.js';
-import { requirePerm, MODULES, LEVELS, LEVEL_LABEL, PRESETS, permsOf, parsePerms } from '../lib/perms.js';
+import { requirePerm, MODULES, LEVELS, LEVEL_LABEL, PRESETS, permsOf } from '../lib/perms.js';
 import { audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, parsePercentToBps } from '../lib/money.js';
@@ -168,6 +168,13 @@ export default function adminRoutes(db) {
     if (uid === req.user.id) throw new HttpError(400, 'مش ممكن توقف حسابك انت.');
     const u = q.get(db, 'SELECT * FROM users WHERE id = ?', uid);
     if (!u) throw new HttpError(404, 'المستخدم غير موجود.');
+    if (u.role === 'admin' && req.user.role !== 'admin') {
+      throw new HttpError(403, 'حساب المسؤول مينفعش يتوقف إلا من مسؤول تاني.');
+    }
+    if (u.role === 'admin' && u.active) {
+      const activeAdmins = Number(q.get(db, "SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND active = 1")?.c || 0);
+      if (activeAdmins <= 1) throw new HttpError(409, 'ده آخر حساب مسؤول شغال — مينفعش يتوقف.');
+    }
     q.run(db, 'UPDATE users SET active = ? WHERE id = ?', u.active ? 0 : 1, uid);
     audit(db, req.user.id, u.active ? 'user.disabled' : 'user.enabled', 'user', uid, null);
     setFlash(db, req, `تم ${u.active ? 'إيقاف' : 'تشغيل'} حساب ${u.full_name}.`);
@@ -179,10 +186,14 @@ export default function adminRoutes(db) {
     const pass = passwordV(req.body.password);
     const u = q.get(db, 'SELECT * FROM users WHERE id = ?', uid);
     if (!u) throw new HttpError(404, 'المستخدم غير موجود.');
+    if (u.role === 'admin' && req.user.role !== 'admin' && uid !== req.user.id) {
+      throw new HttpError(403, 'كلمة مرور حساب المسؤول مينفعش تتغير إلا من مسؤول تاني.');
+    }
     const hash = await hashPassword(pass);
     q.run(db, 'UPDATE users SET password_hash = ? WHERE id = ?', hash, uid);
-    audit(db, req.user.id, 'user.password_changed', 'user', uid, { sessionsKept: true });
-    setFlash(db, req, `تم تغيير كلمة مرور ${u.full_name}. الجلسات المفتوحة فضلت شغالة، والكلمة الجديدة بتنفع من الدخول الجاي.`);
+    const revoked = q.run(db, 'DELETE FROM sessions WHERE user_id = ?', uid);
+    audit(db, req.user.id, 'user.password_changed', 'user', uid, { sessionsRevoked: revoked.changes });
+    setFlash(db, req, `تم تغيير كلمة مرور ${u.full_name} وسحب ${revoked.changes} جلسة مفتوحة. الكلمة الجديدة بتنفع من الدخول الجاي.`);
     res.redirect(303, '/admin/users');
   });
 

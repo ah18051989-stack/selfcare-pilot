@@ -100,7 +100,7 @@ export function attachUser(db, config) {
     req.sessionRow = null;
     const token = readCookie(req, COOKIE_NAME);
     if (token) {
-      const row = q.get(db, `SELECT s.token_hash, s.csrf_token, s.flash, s.expires_at,
+      const row = q.get(db, `SELECT s.token_hash, s.csrf_token, s.flash, s.expires_at, s.last_seen_at,
                                   u.id, u.email, u.full_name, u.role, u.employee_no, u.active, u.provider_id, u.permissions,
                                   p.name AS provider_name, p.type AS provider_type
                            FROM sessions s JOIN users u ON u.id = s.user_id
@@ -114,7 +114,10 @@ export function attachUser(db, config) {
           permissions: row.permissions,
         };
         req.sessionRow = { tokenHash: row.token_hash, csrf: row.csrf_token, flash: row.flash };
-        q.run(db, 'UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', nowIso(), row.token_hash);
+        const lastSeen = row.last_seen_at ? new Date(row.last_seen_at).getTime() : 0;
+        if (!lastSeen || Date.now() - lastSeen > 60000) {
+          q.run(db, 'UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', nowIso(), row.token_hash);
+        }
       } else if (row) {
         q.run(db, 'DELETE FROM sessions WHERE token_hash = ?', row.token_hash);
         res.setHeader('Set-Cookie', clearCookie(config.cookieSecure));

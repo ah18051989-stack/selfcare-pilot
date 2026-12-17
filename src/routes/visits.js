@@ -4,8 +4,7 @@ import { requireAuth, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
 import { providerScope } from '../lib/pricing.js';
 import { nowIso } from '../lib/dates.js';
-import { formatEGP } from '../lib/money.js';
-import { notify, notifyRole, audit } from '../lib/notify.js';
+import { notifyRole, audit } from '../lib/notify.js';
 import { id, text, HttpError } from '../lib/validate.js';
 import { nextBatchNo, invoiceNoFor } from '../lib/codes.js';
 import {

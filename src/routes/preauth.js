@@ -5,7 +5,7 @@ import { requirePerm } from '../lib/perms.js';
 import { notify, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters } from '../lib/money.js';
-import { providerScope, PROVIDER_TYPES } from '../lib/pricing.js';
+import { providerScope } from '../lib/pricing.js';
 import {
   PREAUTH_KIND, PREAUTH_STATUS, authState, authStateLabel, servicesOf, todayIso,
 } from '../lib/preauth.js';

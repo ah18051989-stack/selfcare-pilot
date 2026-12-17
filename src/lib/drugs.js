@@ -1,5 +1,6 @@
 import { q } from '../db/index.js';
 import { nextCode } from './codes.js';
+import { computeClaim } from './money.js';
 
 export const DRUG_FORMS = ['أقراص', 'كبسولات', 'شراب', 'قطرة عين', 'مرهم', 'حقن', 'بخاخ'];
 export const PACK_TYPES = ['علبة', 'شريط', 'زجاجة', 'أنبوبة'];
@@ -48,14 +49,25 @@ export function computePack(drug, { dosePerIntake = 1, timesPerDay = 1, days = 1
   };
 }
 
-// تحمّل المشترك على سطر دواء: نسبة من سعر التعاقد بحد أقصى للسطر
+// تحمّل المشترك على سطر دواء: نفس معادلة المطالبات (computeClaim) لكل عبوة، بحد أقصى للسطر
 export function lineShare(drug, packs = 1) {
   const contract = Number(drug.contract_price_piasters);
-  const unitShare = Math.round(contract * Number(drug.patient_share_bps || 0) / 10000);
-  const capped = drug.patient_share_cap_piasters === null || drug.patient_share_cap_piasters === undefined
-    ? unitShare
-    : Math.min(unitShare, Number(drug.patient_share_cap_piasters));
-  return { unitShare: capped, share: capped * packs };
+  const publicPrice = Number(drug.public_price_piasters) || contract;
+  const calc = computeClaim({
+    invoicePiasters: publicPrice,
+    contractPricePiasters: contract,
+    patientShareBps: Number(drug.patient_share_bps || 0),
+    patientShareCapPiasters: drug.patient_share_cap_piasters === null || drug.patient_share_cap_piasters === undefined
+      ? null : Number(drug.patient_share_cap_piasters),
+    adminFeeBps: 0,
+  });
+  return {
+    unitShare: calc.patientShare,
+    share: calc.patientShare * packs,
+    unitNet: calc.netPayable,
+    unitBillable: calc.billable,
+    unitDiscount: calc.discount,
+  };
 }
 
 export const searchDrugs = (db, term = '') => {

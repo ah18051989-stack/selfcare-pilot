@@ -5,7 +5,7 @@ import { requirePerm } from '../lib/perms.js';
 import { audit, notify, notifyRole, notifyProvider } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { providerScope } from '../lib/pricing.js';
-import { text, id, oneOf, HttpError } from '../lib/validate.js';
+import { text, id, oneOf, HttpError, safeBack } from '../lib/validate.js';
 
 export const DOC_TYPES = {
   medical_report: 'تقرير طبي',
@@ -175,7 +175,7 @@ export default function documentRoutes(db) {
     });
 
     setFlash(db, req, asRequest ? `تم تسجيل طلب المستند «${title}».` : `تم إضافة المستند «${title}».`);
-    res.redirect(303, req.body.back || '/documents');
+    res.redirect(303, safeBack(req.body.back, '/documents'));
   });
 
   // مراجعة مستند: قبول/رفض (الموافقات أو الكليمز)

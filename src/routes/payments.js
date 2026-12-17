@@ -68,7 +68,7 @@ export default function paymentRoutes(db) {
     });
   });
 
-  r.post('/batch', (req, res) => {
+  r.post('/batch', requirePerm('payments', 'create'), (req, res) => {
     if (req.user.role !== 'claims') throw new HttpError(403, 'تسجيل الدفعات من صلاحيات قسم الكليمز.');
     const providerId = id(req.body.provider_id, { field: 'مقدم الخدمة' });
     const method = oneOf(req.body.method, Object.keys(METHODS), { field: 'طريقة السداد' });

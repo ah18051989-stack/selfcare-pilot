@@ -9,7 +9,7 @@ import { can, MODULES, LEVEL_LABEL, permsOf, PRESETS } from './lib/perms.js';
 import { formatEGP, formatPct } from './lib/money.js';
 import { formatDate, formatDateTime } from './lib/dates.js';
 import { PROVIDER_TYPES } from './lib/pricing.js';
-import { HttpError } from './lib/validate.js';
+import { HttpError, jsonForScript, safeBack } from './lib/validate.js';
 import authRoutes from './routes/auth.js';
 import memberRoutes from './routes/member.js';
 import approvalsRoutes from './routes/approvals.js';
@@ -72,6 +72,8 @@ export function createApp({ db, config }) {
     res.locals.DOC_TYPES = DOC_TYPES;
     res.locals.DOC_STATUS = DOC_STATUS;
     res.locals.formatEGP = formatEGP;
+    res.locals.jsonForScript = jsonForScript;
+    res.locals.safeBack = safeBack;
     res.locals.formatPct = formatPct;
     res.locals.formatDate = formatDate;
     res.locals.formatDateTime = formatDateTime;

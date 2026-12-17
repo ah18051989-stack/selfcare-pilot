@@ -1587,10 +1587,11 @@ test('الجلسات: نفس الحساب على جهازين في نفس الو
     assert.equal((await staff.get('/preauth')).status, 403, 'الصلاحية الجديدة اتطبقت على الجلسة القائمة');
     assert.equal((await staff.get('/approvals')).status, 200, 'الجلسة نفسها فضلت شغالة');
 
-    // تغيير كلمة المرور ما بيطردش الجلسات المفتوحة
+    // تغيير كلمة المرور بيسحب الجلسات المفتوحة (قرار أمني: تغيير الكلمة بيطرد أي جلسة قديمة)
     const memberRow = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
     await admin.post(`/admin/users/${memberRow.id}/password`, { password: 'NewPass@12345' });
-    assert.equal((await laptop1.get('/member')).status, 200, 'الجلسة القديمة فضلت شغالة بعد تغيير الكلمة');
+    const afterChange = await laptop1.get('/member');
+    assert.equal([302, 303].includes(afterChange.status), true, 'الجلسة القديمة لازم تتقفل بعد تغيير الكلمة');
     const fresh = new Client(app.base);
     const oldPw = await fresh.login('member@demo.local', PASSWORD);
     assert.equal(oldPw.status, 401, 'الكلمة القديمة بقت مرفوضة');

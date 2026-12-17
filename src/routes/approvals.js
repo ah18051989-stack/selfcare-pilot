@@ -9,7 +9,7 @@ import { computeClaim } from '../lib/money.js';
 import { effectivePrice, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { docsFor } from './documents.js';
 import { decisionBrief } from '../lib/decision.js';
-import { text, id, oneOf, HttpError } from '../lib/validate.js';
+import { id, oneOf, HttpError } from '../lib/validate.js';
 
 const STATUS_LABEL = {
   pending: 'قيد المراجعة',
@@ -100,7 +100,7 @@ export default function approvalsRoutes(db) {
     });
   });
 
-  r.post('/:id/decide', (req, res) => {
+  r.post('/:id/decide', requirePerm('requests', 'edit'), (req, res) => {
     const rid = id(req.params.id, { field: 'الطلب' });
     const action = oneOf(req.body.action, Object.keys(DECISION), { field: 'القرار' });
     const decision = DECISION[action];

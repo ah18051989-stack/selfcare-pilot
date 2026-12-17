@@ -119,7 +119,7 @@ export default function memberRoutes(db) {
     });
   });
 
-  r.post('/requests', (req, res) => {
+  r.post('/requests', requirePerm('requests', 'create'), (req, res) => {
     const render = (error) => res.status(400).render('member/new-request', {
       title: 'طلب موافقة جديد',
       ...formData(),

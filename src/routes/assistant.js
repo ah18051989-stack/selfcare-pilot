@@ -25,10 +25,6 @@ const SELF_TITLE = 'مساعدك';
 
 const ar = (n) => Number(n || 0);
 
-// أول حساب مرتبط بمقدم خدمة (عشان نبعت لمساعد الطبيب/المستشفى)
-const providerUserFor = (db, providerId) => q.get(db,
-  `SELECT u.* FROM users u WHERE u.provider_id = ? AND u.role = 'provider' AND u.active = 1 ORDER BY u.id LIMIT 1`, providerId);
-
 const roleUserFor = (db, role) => q.get(db,
   `SELECT u.* FROM users u WHERE u.role = ? AND u.active = 1 ORDER BY u.id LIMIT 1`, role);
 
@@ -493,7 +489,7 @@ export default function assistantRoutes(db) {
     };
   };
 
-  r.post('/actions/request', (req, res) => {
+  r.post('/actions/request', requirePerm('requests', 'create'), (req, res) => {
     const user = req.user;
     if (user.role !== 'member') throw new HttpError(403, 'إنشاء الطلبات متاح لحساب المشترك.');
     const service = q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', id(req.body.service_id, { field: 'الخدمة' }));
@@ -510,7 +506,7 @@ export default function assistantRoutes(db) {
   });
 
   // ===== حجز موعد =====
-  r.post('/actions/appointment', (req, res) => {
+  r.post('/actions/appointment', requirePerm('requests', 'create'), (req, res) => {
     const user = req.user;
     if (user.role !== 'member') throw new HttpError(403, 'حجز المواعيد متاح لحساب المشترك.');
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ? AND active = 1', id(req.body.provider_id, { field: 'مقدم الخدمة' }));

@@ -2,7 +2,6 @@ import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
-import { providerScope } from '../lib/pricing.js';
 import { formatEGP } from '../lib/money.js';
 import { id, HttpError } from '../lib/validate.js';
 import { searchDrugs, loadDrug, lineShare, computePack, packLabel, DRUG_FORMS, PACK_TYPES, UNIT_LABELS } from '../lib/drugs.js';

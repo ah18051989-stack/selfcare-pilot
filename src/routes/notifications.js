@@ -2,7 +2,7 @@ import express from 'express';
 import { q } from '../db/index.js';
 import { requireAuth } from '../lib/auth.js';
 import { nowIso } from '../lib/dates.js';
-import { id } from '../lib/validate.js';
+import { id, safeBack } from '../lib/validate.js';
 
 export default function notificationRoutes(db) {
   const r = express.Router();
@@ -17,7 +17,7 @@ export default function notificationRoutes(db) {
     const nid = id(req.params.id, { field: 'الإشعار' });
     q.run(db, 'UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL', nowIso(), nid, req.user.id);
     const row = q.get(db, 'SELECT link FROM notifications WHERE id = ? AND user_id = ?', nid, req.user.id);
-    res.redirect(303, row?.link || '/notifications');
+    res.redirect(303, safeBack(row?.link, '/notifications'));
   });
 
   r.post('/read-all', (req, res) => {

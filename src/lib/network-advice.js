@@ -2,7 +2,7 @@
 // الخدمة، وبي نبّه على الخدمات اللي مالهاش سعر خاص عند مقدم (بتتحسب بسعر التعاقد).
 // بيقترح ويوضح المصادر بس — أي تعديل على الأسعار أو القاموس بإيد البني آدم.
 import { q } from '../db/index.js';
-import { formatEGP, formatPct } from './money.js';
+import { formatEGP } from './money.js';
 import { effectivePrice, PRICE_SOURCE_LABEL, PROVIDER_TYPES } from './pricing.js';
 
 // بادئة الكود المفروض تطابق التصنيف

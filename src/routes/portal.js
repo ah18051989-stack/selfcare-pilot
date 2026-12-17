@@ -1,6 +1,7 @@
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireProvider, setFlash } from '../lib/auth.js';
+import { requirePerm } from '../lib/perms.js';
 import { providerScope, priceListFor, effectivePrice, PROVIDER_TYPES, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { id, text, HttpError } from '../lib/validate.js';
 import { parseAmountToPiasters, computeClaim, formatEGP } from '../lib/money.js';
@@ -144,7 +145,7 @@ export default function portalRoutes(db) {
     });
   });
 
-  r.post('/requests', (req, res) => {
+  r.post('/requests', requirePerm('requests', 'create'), (req, res) => {
     const { provider } = context(req);
     const members = membersForProvider(db, provider);
     const prices = priceListFor(db, provider.id);

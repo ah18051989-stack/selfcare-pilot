@@ -21,7 +21,7 @@
   <div class="actions-row" style="flex-wrap:wrap">
     <% PRESETS.forEach((p) => { %>
     <button class="btn btn-outline btn-sm preset-btn" type="button"
-      data-perms='<%- JSON.stringify(p.perms) %>'><%= p.label %></button>
+      data-perms='<%= JSON.stringify(p.perms) %>'><%= p.label %></button>
     <% }) %>
     <button class="btn btn-ghost btn-sm preset-btn" type="button" data-perms='{}'>تفريغ كل الصلاحيات</button>
   </div>
