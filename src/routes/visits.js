@@ -212,6 +212,7 @@ export default function visitRoutes(db) {
       JOIN providers p ON p.id = c.provider_id
       LEFT JOIN visits v ON v.id = ar.visit_id
       WHERE c.provider_id IN (${m}) AND c.batch_id IS NULL
+        AND c.status IN ('received','calculated')
       ORDER BY v.visit_date DESC, c.id ASC`, ...scope);
     const batches = q.all(db, `
       SELECT cb.*, u.full_name AS created_by_name,
@@ -246,7 +247,8 @@ export default function visitRoutes(db) {
     if (!claimIds.length) throw new HttpError(400, 'اختار خدمة واحدة على الأقل للباتش.');
     const marks = claimIds.map(() => '?').join(',');
     const claims = q.all(db, `SELECT * FROM claims WHERE id IN (${marks}) AND provider_id IN (${scope.map(() => '?').join(',')})
-                              AND batch_id IS NULL ORDER BY id ASC`, ...claimIds, ...scope);
+                              AND batch_id IS NULL AND status IN ('received','calculated')
+                              ORDER BY id ASC`, ...claimIds, ...scope);
     if (!claims.length) throw new HttpError(400, 'الخدمات المختارة مش متاحة للباتش (ممكن تكون اتقدّمت قبل كده).');
     const note = String(req.body.note || '').trim().slice(0, 300) || null;
 

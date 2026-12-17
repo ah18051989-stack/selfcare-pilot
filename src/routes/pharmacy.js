@@ -120,7 +120,9 @@ export default function pharmacyRoutes(db) {
     };
 
     const member = findMember(db, req.body.member_code);
-    if (!member) return back('كود المشترك غير موجود. جرّب الرقم الوظيفي زي EMP-1001.', 404);
+    if (!member) {
+      return back('كود المشترك غير موجود أو مش مفعّل. راجع الرقم الوظيفي (مثال: EMP-1001) أو ايميل المشترك وحاول تاني.', 400);
+    }
 
     const raw = req.body.drug_ids;
     const drugIds = [...new Set((Array.isArray(raw) ? raw : [raw])

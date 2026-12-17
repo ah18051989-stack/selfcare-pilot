@@ -112,7 +112,7 @@ export default function documentRoutes(db) {
   });
 
   // إضافة مستند (المشترك أو مقدم الخدمة بيرفع مستند على طلب/مطالبة، أو الموافقات بتطلب مستند)
-  r.post('/', (req, res) => {
+  r.post('/', requirePerm('documents', 'create'), (req, res) => {
     const entityType = oneOf(req.body.entity_type, ['request', 'claim'], { field: 'نوع الكيان' });
     const entityId = id(req.body.entity_id, { field: 'رقم الطلب/المطالبة' });
     const docType = oneOf(req.body.doc_type, Object.keys(DOC_TYPES), { field: 'نوع المستند' });
@@ -179,7 +179,7 @@ export default function documentRoutes(db) {
   });
 
   // مراجعة مستند: قبول/رفض (الموافقات أو الكليمز)
-  r.post('/:id/status', (req, res) => {
+  r.post('/:id/status', requirePerm('documents', 'edit'), (req, res) => {
     if (!['approvals', 'claims', 'admin'].includes(req.user.role)) {
       throw new HttpError(403, 'مراجعة المستندات من صلاحيات قسم الموافقات أو الكليمز.');
     }
@@ -188,8 +188,8 @@ export default function documentRoutes(db) {
     const note = String(req.body.note || '').trim().slice(0, 500) || null;
     const doc = q.get(db, 'SELECT * FROM documents WHERE id = ?', did);
     if (!doc) throw new HttpError(404, 'المستند غير موجود.');
-    if (doc.status === 'requested' && status === 'received') {
-      throw new HttpError(400, 'المستند المطلوب بيتحول لمستلم لما صاحبه يرفعه.');
+    if (doc.status === 'requested') {
+      throw new HttpError(409, 'المستند لسه مطلوب — مايتراجعش قبل ما صاحبه يرفعه.');
     }
     q.run(db, `UPDATE documents SET status = ?, note = COALESCE(?, note), reviewed_by = ?, reviewed_at = ? WHERE id = ?`,
       status, note, req.user.id, nowIso(), did);

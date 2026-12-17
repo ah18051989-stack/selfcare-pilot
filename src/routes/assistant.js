@@ -436,11 +436,23 @@ export default function assistantRoutes(db) {
   });
 
   // ===== إرسال لمساعد حساب تاني =====
+  // مين ينفع الحساب يبعتله من المساعد: المشترك لمقدمي الخدمة، ومقدم الخدمة للفريق الداخلي (نفس قواعد الشاشة)
+  const peerAllowed = (sender, peer) => {
+    if (!peer || !peer.active) return false;
+    if (Number(peer.id) === Number(sender.id)) return false;
+    if (sender.role === 'member') return peer.role === 'provider' && Boolean(peer.provider_id);
+    if (sender.role === 'provider') return ['claims', 'approvals'].includes(peer.role);
+    return false;
+  };
+
   r.post('/actions/send', (req, res) => {
     const user = req.user;
     const peerId = id(req.body.peer_user_id, { field: 'مساعد الحساب' });
     const peerUser = q.get(db, 'SELECT u.*, p.name AS provider_name FROM users u LEFT JOIN providers p ON p.id = u.provider_id WHERE u.id = ?', peerId);
     if (!peerUser) throw new HttpError(404, 'حساب الطرف التاني غير موجود.');
+    if (!peerAllowed(user, peerUser)) {
+      throw new HttpError(403, 'مش مسموح تبعت رسالة للحساب ده. المشترك بيبعت لمقدمي الخدمة، ومقدم الخدمة بيبعت للفريق الداخلي.');
+    }
     const body = text(req.body.body, { field: 'الرسالة', max: 600, min: 3 });
     const entityId = req.body.entity_id ? Number(req.body.entity_id) : null;
 
@@ -516,6 +528,7 @@ export default function assistantRoutes(db) {
   r.post('/exchanges/:id/answer', async (req, res, next) => {
     try {
       const ex = loadExchange(db, id(req.params.id));
+      if (!ex) throw new HttpError(404, 'المحادثة غير موجودة.');
       const user = req.user;
       const allowed = Number(ex.to_user_id) === Number(user.id)
         || (user.role === 'provider' && Number(ex.visit_provider_id) === Number(user.provider_id))
@@ -548,6 +561,7 @@ export default function assistantRoutes(db) {
 
   r.post('/exchanges/:id/prescribe', (req, res) => {
     const ex = loadExchange(db, id(req.params.id));
+    if (!ex) throw new HttpError(404, 'المحادثة غير موجودة.');
     const user = req.user;
     const allowed = Number(ex.to_user_id) === Number(user.id)
       || (user.role === 'provider' && Number(ex.visit_provider_id) === Number(user.provider_id));

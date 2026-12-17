@@ -1103,8 +1103,21 @@ test('باتش المطالبات: أرقام إنفويس مرتبة وبتظه
   const app = await boot();
   try {
     const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
-    const pending = q.all(app.db, 'SELECT * FROM claims WHERE provider_id = ? AND batch_id IS NULL ORDER BY id', hospital.id);
+    const pending = q.all(app.db, `SELECT * FROM claims WHERE provider_id = ? AND batch_id IS NULL
+      AND status IN ('received','calculated') ORDER BY id`, hospital.id);
     assert.ok(pending.length >= 2, 'محتاجين مطالبتين على الأقل للاختبار');
+
+    // مطالبة مسددة أو مرفوضة مايصحّش تتقدّم في باتش
+    const closed = q.get(app.db, `SELECT * FROM claims WHERE provider_id = ? AND batch_id IS NULL
+      AND status IN ('paid','rejected') ORDER BY id LIMIT 1`, hospital.id);
+    if (closed) {
+      const hospClosed = new Client(app.base);
+      await hospClosed.login('hospital@demo.local', PROVIDER_PASSWORD);
+      const refused = await hospClosed.post('/batches', { claim_ids: [String(closed.id)] });
+      assert.equal(refused.status, 400);
+      const pageClosed = await hospClosed.get('/batches');
+      assert.ok(!pageClosed.text.includes(`name="claim_ids" value="${closed.id}"`), 'المطالبة المقفولة ظاهرة كجاهزة للباتش');
+    }
 
     const hosp = new Client(app.base);
     await hosp.login('hospital@demo.local', PROVIDER_PASSWORD);
@@ -1735,5 +1748,62 @@ test('مسارات فورم المشترك بتفتح بـ GET من غير 404 (
     assert.ok(list.text.includes('REQ-'));
     const neu = await member.get('/member/requests/new');
     assert.equal(neu.status, 200);
+  } finally { await app.close(); }
+});
+
+test('إصلاحات جولة الكسر: كود مشترك غلط، عزل رسائل المساعد، محادثة مش موجودة، صلاحيات الوثائق', async () => {
+  const app = await boot();
+  try {
+    // 1) كود مشترك غلط في شاشة الصرف: 400 برسالة واضحة (مش 404)
+    const ph = new Client(app.base);
+    await ph.login('pharmacy@demo.local', PROVIDER_PASSWORD);
+    const bad = await ph.post('/dispense', {
+      member_code: 'EMP-9999', drug_ids: '1', dose_1: '1', times_1: '1', days_1: '30',
+    });
+    assert.equal(bad.status, 400);
+    assert.ok(bad.text.includes('كود المشترك'), 'لازم رسالة تقول إن كود المشترك غلط');
+
+    // 2) مشترك مايقدرش يبعت رسالة لحساب مشترك تاني من المساعد
+    const me = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    q.run(app.db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, created_at)
+                   VALUES (?,?,?,?,?,?)`,
+    'other@demo.local', me.password_hash, 'مشترك تاني', 'member', 'EMP-2002', new Date().toISOString());
+    const other = new Client(app.base);
+    await other.login('other@demo.local');
+    const toMember = await other.post('/assistant/actions/send', {
+      peer_user_id: String(me.id), body: 'رسالة من حساب مشترك تاني',
+    });
+    assert.equal(toMember.status, 403);
+
+    const claimsUser = q.get(app.db, "SELECT * FROM users WHERE role = 'claims'");
+    const hospital = new Client(app.base);
+    await hospital.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const toStaff = await hospital.post('/assistant/actions/send', {
+      peer_user_id: String(claimsUser.id), body: 'مطالبة محتاجة مراجعة سعر',
+    });
+    assert.equal(toStaff.status, 303, 'مقدم الخدمة لسه يقدر يبعت للفريق الداخلي');
+
+    // 3) محادثة مساعد غير موجودة: 404 مش 500
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const missing = await member.post('/assistant/exchanges/999999/answer', {});
+    assert.equal(missing.status, 404);
+
+    // 4) صلاحية عرض بس على الوثائق: مايضيفش ومايراجعش
+    q.run(app.db, 'UPDATE users SET permissions = ? WHERE email = ?',
+      JSON.stringify({ documents: 'view' }), 'other@demo.local');
+    assert.equal((await other.get('/documents')).status, 200);
+    const req = q.get(app.db, 'SELECT * FROM approval_requests WHERE member_id = ? ORDER BY id LIMIT 1', me.id);
+    const add = await other.post('/documents', {
+      entity_type: 'request', entity_id: String(req.id), doc_type: 'other', title: 'محاولة إضافة مستند',
+    });
+    assert.equal(add.status, 403);
+
+    // 5) مستند «مطلوب» مايتراجعش قبل ما صاحبه يرفعه
+    const approvals = new Client(app.base);
+    await approvals.login('approvals@demo.local');
+    const requestedDoc = q.get(app.db, "SELECT * FROM documents WHERE status = 'requested' LIMIT 1");
+    const review = await approvals.post(`/documents/${requestedDoc.id}/status`, { status: 'accepted' });
+    assert.equal(review.status, 409);
   } finally { await app.close(); }
 });
