@@ -10,6 +10,7 @@ import { findApplicable, consumeAuth, createClaimForRequest } from '../lib/preau
 import { text, id, HttpError } from '../lib/validate.js';
 import { requirePerm } from '../lib/perms.js';
 import { decisionBrief, adviceText } from '../lib/decision.js';
+import { claimPricingBrief, pricingAdviceText, providerBatchBrief, batchAdviceText } from '../lib/claims-advice.js';
 import { nextServiceCode } from '../lib/codes.js';
 import {
   personaFor, providerUserFor as providerAccountFor, loadVisitByCode, loadExchange, listExchanges, newExchange, respond, engineName,
@@ -243,10 +244,26 @@ export default function assistantRoutes(db) {
                    ORDER BY ar.created_at DESC, ar.id DESC LIMIT 50`)
       : [];
 
+    // مساعد الكليمز: مطالبات محتاجة تسعير + مقدمون عليهم مستحقات
+    const pricingClaims = ['claims', 'admin'].includes(user.role)
+      ? q.all(db, `SELECT c.id, c.claim_no, c.status, s.name AS service_name, p.name AS provider_name
+                   FROM claims c JOIN services s ON s.id = c.service_id JOIN providers p ON p.id = c.provider_id
+                   WHERE c.status IN ('received','calculated')
+                   ORDER BY CASE c.status WHEN 'received' THEN 0 ELSE 1 END, c.created_at DESC, c.id DESC LIMIT 40`)
+      : [];
+    const batchProviders = ['claims', 'admin'].includes(user.role)
+      ? q.all(db, `SELECT p.id, p.name,
+                     (SELECT COUNT(*) FROM claims c WHERE c.provider_id = p.id
+                       AND c.status IN ('calculated','partially_paid') AND c.net_payable_piasters > c.paid_piasters) AS ready
+                   FROM providers p WHERE p.active = 1
+                   ORDER BY ready DESC, p.name`)
+      : [];
+
     res.render('assistant/index', {
       title: 'مساعدك',
       threads, active, messages, services, providers, peerTargets, myEntities, appointments,
       PROVIDER_TYPES, DOC_TYPES, persona, exchanges, pendingForMe, myVisits, drugServices, openRequests,
+      pricingClaims, batchProviders,
       assistantEngine: engineName(),
     });
   });
@@ -281,7 +298,9 @@ export default function assistantRoutes(db) {
 
     // ===== مساعد الموافقات: اقتراح قرار على طلب بالرقم =====
     const requestCode = (body.match(/REQ-\d{4}-\d{4}/i) || [])[0];
+    const claimCode = (body.match(/CLM-\d{4}-\d{4}/i) || [])[0];
     const isDecider = ['approvals', 'admin'].includes(user.role);
+    const isPricer = ['claims', 'admin'].includes(user.role);
     if (isDecider && requestCode) {
       const hit = q.get(db, 'SELECT id FROM approval_requests WHERE request_no = ? COLLATE NOCASE', requestCode.toUpperCase());
       if (!hit) {
@@ -302,6 +321,35 @@ export default function assistantRoutes(db) {
         ? `عندك ${open.length} طلب مفتوح:\n${open.map((r, i) => `${i + 1}) ${r.request_no} — ${r.service_name} — ${r.member_name}`).join('\n')}\nاكتب رقم الطلب (زي ${open[0].request_no}) وأنا أقترح قرار عليه بالأسباب.`
         : 'مفيش طلبات مفتوحة دلوقتي.';
       action = 'open_requests';
+    } else if (isPricer && claimCode) {
+      // ===== مساعد الكليمز: اقتراح تسعير مطالبة بالكود =====
+      const hit = q.get(db, 'SELECT id FROM claims WHERE claim_no = ? COLLATE NOCASE', claimCode.toUpperCase());
+      if (!hit) {
+        reply = `مفيش مطالبة بالكود ${claimCode}. اكتب «مطالبات محتاجة تسعير» وأنا أعرضلك الأكواد الصح.`;
+        action = 'pricing_missing';
+      } else {
+        reply = pricingAdviceText(claimPricingBrief(db, hit.id));
+        action = 'pricing_advice';
+      }
+    } else if (isPricer && /(دفعة مجمعة|الدفعة المجمعة|تجهيز دفعة|مستحقات)/.test(body)) {
+      const provs = q.all(db, `SELECT p.name,
+          (SELECT COUNT(*) FROM claims c WHERE c.provider_id = p.id
+            AND c.status IN ('calculated','partially_paid') AND c.net_payable_piasters > c.paid_piasters) AS ready,
+          (SELECT COALESCE(SUM(c.net_payable_piasters - c.paid_piasters), 0) FROM claims c WHERE c.provider_id = p.id
+            AND c.status IN ('calculated','partially_paid') AND c.net_payable_piasters > c.paid_piasters) AS due
+        FROM providers p WHERE p.active = 1 ORDER BY ready DESC, p.name`).filter((p) => p.ready > 0);
+      reply = provs.length
+        ? `مقدمين عليهم مستحقات جاهزة للسداد:\n${provs.map((p, i) => `${i + 1}) ${p.name} — ${p.ready} مطالبة بإجمالي ${formatEGP(p.due)}`).join('\n')}\nاختار مقدم الخدمة من كارت «تجهيز دفعة مجمعة» تحت، وأنا أقولك مين جاهز ومين مستبعد وليه.`
+        : 'مفيش مطالبات جاهزة للسداد دلوقتي — كله بانتظار تسعير أو مسدّد أو مرفوض.';
+      action = 'batch_help';
+    } else if (isPricer && /(محتاجة تسعير|تسعير)/.test(body)) {
+      const list = q.all(db, `SELECT c.claim_no, s.name AS service_name, p.name AS provider_name
+                             FROM claims c JOIN services s ON s.id = c.service_id JOIN providers p ON p.id = c.provider_id
+                             WHERE c.status = 'received' ORDER BY c.created_at DESC LIMIT 20`);
+      reply = list.length
+        ? `عندك ${list.length} مطالبة بانتظار التسعير:\n${list.map((c, i) => `${i + 1}) ${c.claim_no} — ${c.service_name} — ${c.provider_name}`).join('\n')}\nاكتب كود المطالبة وأنا أقترح التسعير بالأرقام والمصادر.`
+        : 'مفيش مطالبات بانتظار التسعير.';
+      action = 'pricing_help';
     } else if (/(قواعد|مستند|لائحة|تحمل|سقف)/.test(body)) {
       const service = findService(body) || q.get(db, 'SELECT * FROM services WHERE active = 1 ORDER BY id LIMIT 1');
       reply = `دي قواعد الخدمة والمستندات المطلوبة: ${rulesFor(service, user.role === 'member' ? null : null)}`;
@@ -483,6 +531,38 @@ export default function assistantRoutes(db) {
     q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'advice', thread.id);
     audit(db, user.id, 'assistant.advice', 'approval_request', rid, { verdict: brief.advice.verdict });
     setFlash(db, req, `الاقتراح جاهز للطلب ${brief.request.request_no} — ${brief.advice.label}.`);
+    res.redirect(303, `/assistant?thread=${thread.id}`);
+  });
+
+  // ===== مساعد الكليمز: اقتراح تسعير مطالبة =====
+  r.post('/actions/price-advise', requirePerm('claims', 'view'), (req, res) => {
+    const user = req.user;
+    if (!['claims', 'admin'].includes(user.role)) throw new HttpError(403, 'اقتراح التسعير متاح لحساب الكليمز.');
+    const cid = id(req.body.claim_id, { field: 'المطالبة' });
+    const brief = claimPricingBrief(db, cid);
+    if (!brief) throw new HttpError(404, 'المطالبة غير موجودة.');
+    const thread = selfThread(user);
+    addMessage(thread.id, 'user', `اقترح تسعير للمطالبة ${brief.claim.claim_no}.`);
+    addMessage(thread.id, 'assistant', pricingAdviceText(brief), 'pricing_advice');
+    q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'pricing_advice', thread.id);
+    audit(db, user.id, 'assistant.pricing_advice', 'claim', cid, { verdict: brief.advice.verdict });
+    setFlash(db, req, `الاقتراح جاهز للمطالبة ${brief.claim.claim_no} — ${brief.advice.label}.`);
+    res.redirect(303, `/assistant?thread=${thread.id}`);
+  });
+
+  // ===== مساعد الكليمز: تجهيز دفعة مجمعة =====
+  r.post('/actions/batch-advise', requirePerm('claims', 'view'), (req, res) => {
+    const user = req.user;
+    if (!['claims', 'admin'].includes(user.role)) throw new HttpError(403, 'تجهيز الدفعة متاح لحساب الكليمز.');
+    const providerId = id(req.body.provider_id, { field: 'مقدم الخدمة' });
+    const brief = providerBatchBrief(db, providerId);
+    if (!brief) throw new HttpError(404, 'مقدم الخدمة غير موجود.');
+    const thread = selfThread(user);
+    addMessage(thread.id, 'user', `جهّز دفعة مجمعة لـ ${brief.provider.name}.`);
+    addMessage(thread.id, 'assistant', batchAdviceText(brief), 'batch_advice');
+    q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'batch_advice', thread.id);
+    audit(db, user.id, 'assistant.batch_advice', 'provider', providerId, { ready: brief.ready.length, total: brief.total });
+    setFlash(db, req, `قائمة الدفعة جاهزة لـ ${brief.provider.name} — ${brief.ready.length} مطالبة.`);
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 

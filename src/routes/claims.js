@@ -7,6 +7,7 @@ import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
 import { text, id, oneOf, HttpError } from '../lib/validate.js';
 import { docsFor } from './documents.js';
+import { claimPricingBrief } from '../lib/claims-advice.js';
 
 const STATUS_LABEL = {
   received: 'مستلمة (بانتظار التسعير)',
@@ -88,6 +89,7 @@ export default function claimsRoutes(db) {
     const remaining = Math.max(0, Number(claim.net_payable_piasters) - Number(claim.paid_piasters));
     res.render('claims/detail', {
       title: claim.claim_no, claim, payments, remaining, STATUS_LABEL, METHODS,
+      brief: claimPricingBrief(db, cid),
       docs: docsFor(db, 'claim', cid),
       docEntity: { type: 'claim', id: cid, back: `/claims/${cid}` },
       canUpload: true, canRequest: true, canReview: true,

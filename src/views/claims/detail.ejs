@@ -7,6 +7,52 @@
   <span class="badge <%= tone(claim.status) %>"><%= STATUS_LABEL[claim.status] %></span>
 </div>
 
+<% if (brief) { %>
+<div class="card advice-card">
+  <div class="section-title">
+    <h2>اقتراح المساعد — مدقّق</h2>
+    <span class="badge <%= brief.advice.tone %>"><%= brief.advice.label %></span>
+  </div>
+  <p class="advice-headline"><%= brief.advice.headline %></p>
+
+  <h3 class="advice-subtitle">الخطوات اللي بنيت عليها الاقتراح</h3>
+  <ol class="advice-steps">
+    <% brief.reasons.forEach((r, i) => { %>
+    <li class="advice-step tone-<%= r.tone %>">
+      <span class="advice-num"><%= i + 1 %></span>
+      <span class="advice-body">
+        <span class="advice-text"><%= r.text %></span>
+        <span class="chip advice-source">المصدر: <%= r.source %></span>
+      </span>
+    </li>
+    <% }) %>
+  </ol>
+
+  <% if (brief.history.sameProvider.length) { %>
+  <h3 class="advice-subtitle">نفس الخدمة عند نفس مقدم الخدمة</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>المطالبة</th><th>المشترك</th><th>الحالة</th><th>المبلغ المطالب به</th><th>صافي الوثيقة</th><th>سبب الرفض</th></tr></thead>
+      <tbody>
+        <% brief.history.sameProvider.slice(0, 5).forEach((c) => { %>
+        <tr>
+          <td class="num"><%= c.claim_no %></td>
+          <td><%= c.member_name %></td>
+          <td><span class="badge <%= c.status === 'rejected' ? 'bad' : c.status === 'paid' ? 'ok' : 'info' %>"><%= ({ received: 'بانتظار التسعير', calculated: 'محسوبة', partially_paid: 'مسددة جزئيًا', paid: 'مسددة بالكامل', rejected: 'مرفوضة' })[c.status] || c.status %></span></td>
+          <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
+          <td class="num"><%= formatEGP(c.net_payable_piasters || 0) %></td>
+          <td><%= c.rejection_reason || '—' %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+
+  <p class="hint advice-next"><%= brief.advice.nextStep %> القرار والتنفيذ ليك — المساعد بيحسب ويقترح ويوضح المصادر بس.</p>
+</div>
+<% } %>
+
 <div class="grid cols-2">
   <div class="card">
     <h2>بيانات المطالبة</h2>

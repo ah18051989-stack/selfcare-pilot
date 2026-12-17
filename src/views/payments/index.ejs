@@ -30,6 +30,50 @@
     <noscript><button class="btn btn-outline" type="submit">عرض</button></noscript>
   </form>
 
+  <% if (batchBrief) { %>
+  <div class="card advice-card" style="margin-top:.8rem">
+    <div class="section-title">
+      <h2>اقتراح المساعد — مدقّق</h2>
+      <span class="badge <%= batchBrief.advice.tone %>"><%= batchBrief.advice.label %></span>
+    </div>
+    <p class="advice-headline"><%= batchBrief.advice.headline %></p>
+    <ol class="advice-steps">
+      <% batchBrief.reasons.forEach((r, i) => { %>
+      <li class="advice-step tone-<%= r.tone %>">
+        <span class="advice-num"><%= i + 1 %></span>
+        <span class="advice-body">
+          <span class="advice-text"><%= r.text %></span>
+          <span class="chip advice-source">المصدر: <%= r.source %></span>
+        </span>
+      </li>
+      <% }) %>
+    </ol>
+
+    <% if (batchBrief.excluded.length) { %>
+    <h3 class="advice-subtitle">مطالبات مستبعدة وليه</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>المطالبة</th><th>الخدمة</th><th>المشترك</th><th>المتبقي</th><th>سبب الاستبعاد</th></tr></thead>
+        <tbody>
+          <% batchBrief.excluded.slice(0, 12).forEach((c) => { %>
+          <tr>
+            <td class="num"><%= c.claim_no %></td>
+            <td><%= c.service_name %></td>
+            <td><%= c.member_name %></td>
+            <td class="num"><%= formatEGP(c.remaining) %></td>
+            <td><%= c.reason %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% if (batchBrief.excluded.length > 12) { %><p class="hint">و<%= batchBrief.excluded.length - 12 %> مطالبة كمان مستبعدة.</p><% } %>
+    <% } %>
+
+    <p class="hint advice-next"><%= batchBrief.advice.nextStep %> التنفيذ ليك — المساعد بيجهّز القائمة بس.</p>
+  </div>
+  <% } %>
+
   <% if (!providerId) { %>
     <div class="empty">اختار مقدم خدمة عشان تشوف المطالبات المستحقة وتسجّل الدفعة.</div>
   <% } else if (!openClaims.length) { %>

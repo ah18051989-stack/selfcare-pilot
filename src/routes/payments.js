@@ -6,6 +6,8 @@ import { notify, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { id, oneOf, HttpError } from '../lib/validate.js';
 
+import { providerBatchBrief } from '../lib/claims-advice.js';
+
 export const METHODS = { bank_transfer: 'تحويل بنكي', cheque: 'شيك', cash: 'نقدي' };
 
 const CLAIM_LABEL = {
@@ -61,6 +63,7 @@ export default function paymentRoutes(db) {
       title: 'الدفع',
       batches, payments, totals: totals || {}, providers: providerOptions(),
       providerId, openClaims, dueByProvider, METHODS, CLAIM_LABEL,
+      batchBrief: providerId ? providerBatchBrief(db, providerId) : null,
       canPay: req.user.role === 'claims',
     });
   });

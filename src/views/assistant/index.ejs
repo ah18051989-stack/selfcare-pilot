@@ -279,6 +279,48 @@
     </div>
     <% } %>
 
+    <% if (pricingClaims.length || batchProviders.length) { %>
+    <div class="grid cols-2">
+      <% if (pricingClaims.length) { %>
+      <div class="card">
+        <h2>اقتراح تسعير مطالبة</h2>
+        <p class="muted small">المساعد بيقرا سعر الخدمة عند مقدم الخدمة، والفرق عن المبلغ المطالب به، وتحمّل المريض وصافي الوثيقة، وأسباب الرفض السابقة على نفس الخدمة.</p>
+        <form method="post" action="/assistant/actions/price-advise" class="stack">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label><span>المطالبة</span>
+            <select name="claim_id" required>
+              <% pricingClaims.forEach((c) => { %>
+              <option value="<%= c.id %>"><%= c.claim_no %> — <%= c.service_name %> — <%= c.provider_name %><%= c.status === 'received' ? ' (لسه ماتسعرتش)' : '' %></option>
+              <% }) %>
+            </select>
+          </label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">اقترح تسعير</button></div>
+          <p class="hint">أو اكتب كود المطالبة في المحادثة (مثال: CLM-2026-0001).</p>
+        </form>
+      </div>
+      <% } %>
+
+      <% if (batchProviders.length) { %>
+      <div class="card">
+        <h2>تجهيز دفعة مجمعة</h2>
+        <p class="muted small">المساعد بيقولك أنهي مطالبات جاهزة للسداد لمقدم الخدمة، وأنهي مستبعدة وليه، وإجمالي المتبقي.</p>
+        <form method="post" action="/assistant/actions/batch-advise" class="stack">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label><span>مقدم الخدمة</span>
+            <select name="provider_id" required>
+              <% batchProviders.forEach((p) => { %>
+              <option value="<%= p.id %>"><%= p.name %><%= p.ready ? ` — ${p.ready} مطالبة جاهزة` : ' — مفيش جاهز' %></option>
+              <% }) %>
+            </select>
+          </label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">جهّز القائمة</button></div>
+          <p class="hint">التنفيذ من شاشة الدفع بعد المراجعة.</p>
+        </form>
+      </div>
+      <% } %>
+    </div>
+    <% } %>
+
     <% if (appointments.length) { %>
     <div class="card">
       <h2>المواعيد</h2>
