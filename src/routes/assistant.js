@@ -8,6 +8,8 @@ import { effectivePrice, providerScope, PROVIDER_TYPES } from '../lib/pricing.js
 import { DOC_TYPES } from './documents.js';
 import { findApplicable, consumeAuth, createClaimForRequest } from '../lib/preauth.js';
 import { text, id, HttpError } from '../lib/validate.js';
+import { requirePerm } from '../lib/perms.js';
+import { decisionBrief, adviceText } from '../lib/decision.js';
 import { nextServiceCode } from '../lib/codes.js';
 import {
   personaFor, providerUserFor as providerAccountFor, loadVisitByCode, loadExchange, listExchanges, newExchange, respond, engineName,
@@ -230,11 +232,21 @@ export default function assistantRoutes(db) {
                    WHERE v.member_id = ? ORDER BY v.visit_date DESC, v.id DESC LIMIT 20`, user.id)
       : [];
     const drugServices = q.all(db, "SELECT id, name, code FROM services WHERE active = 1 AND category LIKE '%أدوية%' ORDER BY name");
+    // مساعد الموافقات: الطلبات المفتوحة اللي ينفع يقترح عليها قرار
+    const openRequests = ['approvals', 'admin'].includes(user.role)
+      ? q.all(db, `SELECT ar.id, ar.request_no, ar.status, ar.estimated_amount_piasters,
+                          s.name AS service_name, m.full_name AS member_name
+                   FROM approval_requests ar
+                   JOIN services s ON s.id = ar.service_id
+                   JOIN users m ON m.id = ar.member_id
+                   WHERE ar.status IN ('pending','documents_requested')
+                   ORDER BY ar.created_at DESC, ar.id DESC LIMIT 50`)
+      : [];
 
     res.render('assistant/index', {
       title: 'مساعدك',
       threads, active, messages, services, providers, peerTargets, myEntities, appointments,
-      PROVIDER_TYPES, DOC_TYPES, persona, exchanges, pendingForMe, myVisits, drugServices,
+      PROVIDER_TYPES, DOC_TYPES, persona, exchanges, pendingForMe, myVisits, drugServices, openRequests,
       assistantEngine: engineName(),
     });
   });
@@ -267,7 +279,30 @@ export default function assistantRoutes(db) {
     let reply;
     let action = null;
 
-    if (/(قواعد|مستند|لائحة|تحمل|سقف)/.test(body)) {
+    // ===== مساعد الموافقات: اقتراح قرار على طلب بالرقم =====
+    const requestCode = (body.match(/REQ-\d{4}-\d{4}/i) || [])[0];
+    const isDecider = ['approvals', 'admin'].includes(user.role);
+    if (isDecider && requestCode) {
+      const hit = q.get(db, 'SELECT id FROM approval_requests WHERE request_no = ? COLLATE NOCASE', requestCode.toUpperCase());
+      if (!hit) {
+        reply = `مفيش طلب بالرقم ${requestCode}. اكتب «الطلبات المفتوحة» وأنا أعرضلك الأرقام الصح.`;
+        action = 'advice_missing';
+      } else {
+        reply = adviceText(decisionBrief(db, hit.id));
+        action = 'advice';
+      }
+    } else if (isDecider && /(الطلبات المفتوحة|طلبات مفتوحة|محتاجة قرار)/.test(body)) {
+      const open = q.all(db, `SELECT ar.request_no, s.name AS service_name, m.full_name AS member_name
+                             FROM approval_requests ar
+                             JOIN services s ON s.id = ar.service_id
+                             JOIN users m ON m.id = ar.member_id
+                             WHERE ar.status IN ('pending','documents_requested')
+                             ORDER BY ar.created_at DESC LIMIT 20`);
+      reply = open.length
+        ? `عندك ${open.length} طلب مفتوح:\n${open.map((r, i) => `${i + 1}) ${r.request_no} — ${r.service_name} — ${r.member_name}`).join('\n')}\nاكتب رقم الطلب (زي ${open[0].request_no}) وأنا أقترح قرار عليه بالأسباب.`
+        : 'مفيش طلبات مفتوحة دلوقتي.';
+      action = 'open_requests';
+    } else if (/(قواعد|مستند|لائحة|تحمل|سقف)/.test(body)) {
       const service = findService(body) || q.get(db, 'SELECT * FROM services WHERE active = 1 ORDER BY id LIMIT 1');
       reply = `دي قواعد الخدمة والمستندات المطلوبة: ${rulesFor(service, user.role === 'member' ? null : null)}`;
       action = 'rules';
@@ -432,6 +467,22 @@ export default function assistantRoutes(db) {
       `تم حجز الموعد عند ${provider.name} يوم ${scheduledAt}${service ? ' — ' + service.name : ''}. بلّغت مقدم الخدمة، والموعد ظاهر في حسابك وفي بوابته.`,
       'appointment.created');
     setFlash(db, req, `تم حجز الموعد عند ${provider.name} — ${scheduledAt}.`);
+    res.redirect(303, `/assistant?thread=${thread.id}`);
+  });
+
+  // ===== مساعد الموافقات: اقتراح قرار على طلب =====
+  r.post('/actions/advise', requirePerm('requests', 'view'), (req, res) => {
+    const user = req.user;
+    if (!['approvals', 'admin'].includes(user.role)) throw new HttpError(403, 'اقتراح القرار متاح لحساب الموافقات.');
+    const rid = id(req.body.request_id, { field: 'الطلب' });
+    const brief = decisionBrief(db, rid);
+    if (!brief) throw new HttpError(404, 'الطلب غير موجود.');
+    const thread = selfThread(user);
+    addMessage(thread.id, 'user', `اقترح قرار على الطلب ${brief.request.request_no}.`);
+    addMessage(thread.id, 'assistant', adviceText(brief), 'advice');
+    q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'advice', thread.id);
+    audit(db, user.id, 'assistant.advice', 'approval_request', rid, { verdict: brief.advice.verdict });
+    setFlash(db, req, `الاقتراح جاهز للطلب ${brief.request.request_no} — ${brief.advice.label}.`);
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 

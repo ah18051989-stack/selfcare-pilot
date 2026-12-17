@@ -8,6 +8,7 @@ import { nowIso } from '../lib/dates.js';
 import { computeClaim } from '../lib/money.js';
 import { effectivePrice, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { docsFor } from './documents.js';
+import { decisionBrief } from '../lib/decision.js';
 import { text, id, oneOf, HttpError } from '../lib/validate.js';
 
 const STATUS_LABEL = {
@@ -92,6 +93,7 @@ export default function approvalsRoutes(db) {
     res.render('approvals/detail', {
       title: row.request_no, request: row, estimate, STATUS_LABEL,
       priceSource, PRICE_SOURCE_LABEL,
+      brief: decisionBrief(db, rid),
       docs: docsFor(db, 'request', rid),
       docEntity: { type: 'request', id: rid, back: `/approvals/${rid}` },
       canUpload: true, canRequest: true, canReview: true,

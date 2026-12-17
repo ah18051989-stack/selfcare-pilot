@@ -11,6 +11,52 @@
   <span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span>
 </div>
 
+<% if (brief && (request.status === 'pending' || request.status === 'documents_requested')) { %>
+<div class="card advice-card">
+  <div class="section-title">
+    <h2>اقتراح المساعد — حكيم</h2>
+    <span class="badge <%= brief.advice.tone %>"><%= brief.advice.label %></span>
+  </div>
+  <p class="advice-headline"><%= brief.advice.headline %></p>
+
+  <h3 class="advice-subtitle">الخطوات اللي بنيت عليها الاقتراح</h3>
+  <ol class="advice-steps">
+    <% brief.reasons.forEach((r, i) => { %>
+    <li class="advice-step tone-<%= r.tone %>">
+      <span class="advice-num"><%= i + 1 %></span>
+      <span class="advice-body">
+        <span class="advice-text"><%= r.text %></span>
+        <span class="chip advice-source">المصدر: <%= r.source %></span>
+      </span>
+    </li>
+    <% }) %>
+  </ol>
+
+  <% if (brief.auths.length) { %>
+  <h3 class="advice-subtitle">الموافقات المسبقة السارية على الخدمة دي</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>رقم الموافقة</th><th>النوع</th><th>سارية لحد</th><th>المتبقي</th><th>سقف مالي متبقي</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <% brief.auths.forEach((a) => { %>
+        <tr>
+          <td class="num"><a href="/preauth/<%= a.id %>"><%= a.auth_no %></a></td>
+          <td><%= a.kind === 'chronic' ? 'مزمنة متكررة' : 'عادية' %></td>
+          <td class="num"><%= a.valid_to %></td>
+          <td class="num"><%= a.remaining %> من <%= a.quantity_limit %></td>
+          <td class="num"><%= a.amountRemaining === null ? 'مفيش سقف' : formatEGP(a.amountRemaining) %></td>
+          <td><span class="badge <%= a.appliesHere ? 'ok' : 'warn' %>"><%= a.appliesHere ? 'تغطي مقدم الخدمة ده' : 'لمقدم خدمة تاني' %></span></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+
+  <p class="hint advice-next"><%= brief.advice.nextStep %> القرار النهائي ليك — المساعد بيقترح ويوضح اللي بنى عليه بس.</p>
+</div>
+<% } %>
+
 <div class="grid cols-2">
   <div class="card">
     <h2>بيانات الطلب</h2>

@@ -260,6 +260,25 @@
     </div>
     <% } %>
 
+    <% if (openRequests.length) { %>
+    <div class="card">
+      <h2>اقتراح قرار على طلب</h2>
+      <p class="muted small">المساعد بيقرا الطلب جنب الموافقات المسبقة السارية للمشترك، وسعر الخدمة في قائمة مقدم الخدمة، وسجل الطلبات المشابهة، ويطلّع اقتراح قرار في سطر مع الأسباب. القرار بيفضل ليك.</p>
+      <form method="post" action="/assistant/actions/advise" class="stack">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label><span>الطلب المفتوح</span>
+          <select name="request_id" required>
+            <% openRequests.forEach((r) => { %>
+            <option value="<%= r.id %>"><%= r.request_no %> — <%= r.service_name %> — <%= r.member_name %><%= r.status === 'documents_requested' ? ' (مطلوب مستندات)' : '' %></option>
+            <% }) %>
+          </select>
+        </label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">اقترح قرار</button></div>
+        <p class="hint">تقدر كمان تكتب رقم الطلب في المحادثة (مثال: REQ-2026-0001) وأنا أرد بالاقتراح والأسباب.</p>
+      </form>
+    </div>
+    <% } %>
+
     <% if (appointments.length) { %>
     <div class="card">
       <h2>المواعيد</h2>

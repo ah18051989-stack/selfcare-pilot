@@ -394,3 +394,21 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 .conv-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-start; border-top: 1px dashed var(--line); padding-top: .7rem; }
 .conv-prescribe { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
 .conv-prescribe input { min-width: 18rem; }
+
+/* v0.9.5 — مساعد الموافقات (اقتراح قرار بخطوات ومصادر) */
+.advice-card { border-inline-start: 4px solid var(--brand, #0f766e); }
+.advice-headline { font-size: 1.05rem; font-weight: 700; margin: 0 0 .9rem; line-height: 1.7; }
+.advice-subtitle { font-size: .9rem; color: var(--muted); margin: .9rem 0 .5rem; font-weight: 600; }
+.advice-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.advice-step { display: flex; gap: .7rem; align-items: flex-start; background: #f8fafb;
+  border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .8rem; }
+.advice-step.tone-ok { border-inline-start: 3px solid var(--ok, #15803d); }
+.advice-step.tone-warn { border-inline-start: 3px solid var(--warn, #b45309); }
+.advice-step.tone-bad { border-inline-start: 3px solid var(--bad, #b91c1c); }
+.advice-step.tone-info { border-inline-start: 3px solid var(--info, #0369a1); }
+.advice-num { flex: 0 0 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--brand, #0f766e); color: #fff; font-weight: 700; font-size: .85rem; }
+.advice-body { display: flex; flex-direction: column; gap: .35rem; }
+.advice-text { line-height: 1.75; }
+.advice-source { align-self: flex-start; font-size: .76rem; }
+.advice-next { margin-top: 1rem; }
