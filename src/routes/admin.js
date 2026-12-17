@@ -8,6 +8,7 @@ import { parseAmountToPiasters, parsePercentToBps } from '../lib/money.js';
 import { PROVIDER_TYPES, PARENT_TYPES, priceListFor } from '../lib/pricing.js';
 import { text, id, oneOf, email as emailV, password as passwordV, HttpError } from '../lib/validate.js';
 import { listExchanges, engineName } from '../lib/assistant.js';
+import { providerNetworkBrief } from '../lib/network-advice.js';
 
 const PROVIDER_ORDER = `CASE type WHEN 'hospital' THEN 0 WHEN 'clinic' THEN 1 WHEN 'scan' THEN 2
   WHEN 'lab' THEN 3 WHEN 'pharmacy' THEN 4 ELSE 5 END`;
@@ -266,6 +267,7 @@ export default function adminRoutes(db) {
       title: 'قوائم الأسعار',
       providers, provider, parent, rows,
       PROVIDER_TYPES,
+      networkBrief: providerNetworkBrief(db, provider.id),
       saved: String(req.query.saved || ''),
     });
   });

@@ -8,9 +8,13 @@ import { effectivePrice, providerScope, PROVIDER_TYPES } from '../lib/pricing.js
 import { DOC_TYPES } from './documents.js';
 import { findApplicable, consumeAuth, createClaimForRequest } from '../lib/preauth.js';
 import { text, id, HttpError } from '../lib/validate.js';
-import { requirePerm } from '../lib/perms.js';
+import { requirePerm, can } from '../lib/perms.js';
 import { decisionBrief, adviceText } from '../lib/decision.js';
 import { claimPricingBrief, pricingAdviceText, providerBatchBrief, batchAdviceText } from '../lib/claims-advice.js';
+import {
+  dictionaryBrief, dictionaryText, serviceComparison, comparisonText,
+  providerNetworkBrief, providerNetworkText,
+} from '../lib/network-advice.js';
 import { nextServiceCode } from '../lib/codes.js';
 import {
   personaFor, providerUserFor as providerAccountFor, loadVisitByCode, loadExchange, listExchanges, newExchange, respond, engineName,
@@ -258,12 +262,19 @@ export default function assistantRoutes(db) {
                    FROM providers p WHERE p.active = 1
                    ORDER BY ready DESC, p.name`)
       : [];
+    // مساعد الشبكة: القاموس ومقارنة الأسعار
+    const networkServices = can(user, 'network', 'view')
+      ? q.all(db, 'SELECT id, code, name, category FROM services WHERE active = 1 ORDER BY category, name') : [];
+    const networkProviders = can(user, 'network', 'view')
+      ? q.all(db, 'SELECT id, name, type FROM providers WHERE active = 1 ORDER BY name') : [];
+    const dictionary = can(user, 'catalog', 'view') ? dictionaryBrief(db) : null;
 
     res.render('assistant/index', {
       title: 'مساعدك',
       threads, active, messages, services, providers, peerTargets, myEntities, appointments,
       PROVIDER_TYPES, DOC_TYPES, persona, exchanges, pendingForMe, myVisits, drugServices, openRequests,
       pricingClaims, batchProviders,
+      networkServices, networkProviders, dictionary,
       assistantEngine: engineName(),
     });
   });
@@ -350,6 +361,24 @@ export default function assistantRoutes(db) {
         ? `عندك ${list.length} مطالبة بانتظار التسعير:\n${list.map((c, i) => `${i + 1}) ${c.claim_no} — ${c.service_name} — ${c.provider_name}`).join('\n')}\nاكتب كود المطالبة وأنا أقترح التسعير بالأرقام والمصادر.`
         : 'مفيش مطالبات بانتظار التسعير.';
       action = 'pricing_help';
+    } else if (can(user, 'catalog', 'view') && /(القاموس|قاموس)/.test(body)) {
+      // ===== مساعد الشبكة: القاموس الطبي =====
+      reply = dictionaryText(dictionaryBrief(db));
+      action = 'dictionary';
+    } else if (can(user, 'network', 'view') && /\b[A-Z]{2,10}-\d{1,3}\b/i.test(body)) {
+      // ===== مساعد الشبكة: مقارنة أسعار خدمة بالكود =====
+      const codeHit = body.match(/\b[A-Z]{2,10}-\d{1,3}\b/i)[0].toUpperCase();
+      const svc = q.get(db, 'SELECT id FROM services WHERE code = ? COLLATE NOCASE', codeHit);
+      reply = svc
+        ? comparisonText(serviceComparison(db, svc.id))
+        : `مفيش خدمة بالكود ${codeHit} في الكتالوج.`;
+      action = svc ? 'price_compare' : 'price_missing';
+    } else if (can(user, 'network', 'view') && /(مقارنة|مقارن|أسعار|اسعار)/.test(body)) {
+      const prov = findProvider(body);
+      reply = prov
+        ? providerNetworkText(providerNetworkBrief(db, prov.id))
+        : 'اكتب كود خدمة (زي RAD-MRI) وأنا أقارن أسعارها بين المقدمين، أو اسم مقدم خدمة وأنا أراجع أسعاره مقارنة بالشبكة.';
+      action = prov ? 'provider_network' : 'network_help';
     } else if (/(قواعد|مستند|لائحة|تحمل|سقف)/.test(body)) {
       const service = findService(body) || q.get(db, 'SELECT * FROM services WHERE active = 1 ORDER BY id LIMIT 1');
       reply = `دي قواعد الخدمة والمستندات المطلوبة: ${rulesFor(service, user.role === 'member' ? null : null)}`;
@@ -563,6 +592,50 @@ export default function assistantRoutes(db) {
     q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'batch_advice', thread.id);
     audit(db, user.id, 'assistant.batch_advice', 'provider', providerId, { ready: brief.ready.length, total: brief.total });
     setFlash(db, req, `قائمة الدفعة جاهزة لـ ${brief.provider.name} — ${brief.ready.length} مطالبة.`);
+    res.redirect(303, `/assistant?thread=${thread.id}`);
+  });
+
+  // ===== مساعد الشبكة: تدقيق القاموس الطبي =====
+  r.post('/actions/dictionary-advise', requirePerm('catalog', 'view'), (req, res) => {
+    const user = req.user;
+    const brief = dictionaryBrief(db);
+    const thread = selfThread(user);
+    addMessage(thread.id, 'user', 'دقّق القاموس الطبي.');
+    addMessage(thread.id, 'assistant', dictionaryText(brief), 'dictionary');
+    q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'dictionary', thread.id);
+    audit(db, user.id, 'assistant.dictionary', 'service', null, { issues: brief.issues.length });
+    setFlash(db, req, `تدقيق القاموس جاهز — ${brief.issues.length} ملاحظة.`);
+    res.redirect(303, `/assistant?thread=${thread.id}`);
+  });
+
+  // ===== مساعد الشبكة: مقارنة أسعار خدمة =====
+  r.post('/actions/price-compare', requirePerm('network', 'view'), (req, res) => {
+    const user = req.user;
+    const serviceId = id(req.body.service_id, { field: 'الخدمة' });
+    const brief = serviceComparison(db, serviceId);
+    if (!brief) throw new HttpError(404, 'الخدمة غير موجودة.');
+    const providerId = req.body.provider_id ? id(req.body.provider_id, { field: 'مقدم الخدمة' }) : null;
+    const thread = selfThread(user);
+    addMessage(thread.id, 'user', `قارن أسعار «${brief.service.name}» بين مقدمي الخدمة.`);
+    addMessage(thread.id, 'assistant', comparisonText(brief, providerId), 'price_compare');
+    q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'price_compare', thread.id);
+    audit(db, user.id, 'assistant.price_compare', 'service', serviceId, { spread: brief.spread });
+    setFlash(db, req, `مقارنة «${brief.service.name}» جاهزة.`);
+    res.redirect(303, `/assistant?thread=${thread.id}`);
+  });
+
+  // ===== مساعد الشبكة: مراجعة أسعار مقدم خدمة =====
+  r.post('/actions/provider-network', requirePerm('network', 'view'), (req, res) => {
+    const user = req.user;
+    const providerId = id(req.body.provider_id, { field: 'مقدم الخدمة' });
+    const brief = providerNetworkBrief(db, providerId);
+    if (!brief) throw new HttpError(404, 'مقدم الخدمة غير موجود.');
+    const thread = selfThread(user);
+    addMessage(thread.id, 'user', `راجع أسعار ${brief.provider.name} مقارنة بالشبكة.`);
+    addMessage(thread.id, 'assistant', providerNetworkText(brief), 'provider_network');
+    q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'provider_network', thread.id);
+    audit(db, user.id, 'assistant.provider_network', 'provider', providerId, { gaps: brief.gaps.length });
+    setFlash(db, req, `مراجعة أسعار ${brief.provider.name} جاهزة.`);
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 

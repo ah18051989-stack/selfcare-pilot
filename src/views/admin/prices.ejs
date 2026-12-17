@@ -33,6 +33,71 @@
   <div class="stat"><div class="label">خدمات بسعر التعاقد</div><div class="value"><%= rows.filter((r) => r.source === 'contract').length %></div></div>
 </div>
 
+<% if (networkBrief) { %>
+<div class="card advice-card" style="margin-bottom:1rem">
+  <div class="section-title">
+    <h2>مساعد الشبكة — مقارنة الأسعار</h2>
+    <span class="badge <%= networkBrief.advice.tone %>"><%= networkBrief.advice.label %></span>
+  </div>
+  <p class="advice-headline"><%= networkBrief.advice.headline %></p>
+  <ol class="advice-steps">
+    <% networkBrief.reasons.forEach((r, i) => { %>
+    <li class="advice-step tone-<%= r.tone %>">
+      <span class="advice-num"><%= i + 1 %></span>
+      <span class="advice-body">
+        <span class="advice-text"><%= r.text %></span>
+        <span class="chip advice-source">المصدر: <%= r.source %></span>
+      </span>
+    </li>
+    <% }) %>
+  </ol>
+
+  <% if (networkBrief.comparisons.length) { %>
+  <h3 class="advice-subtitle">أسعار <%= provider.name %> مقارنة بالشبكة</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الخدمة</th><th>سعر <%= provider.name %></th><th>أقل سعر</th><th>أعلى سعر</th><th>الفرق</th><th>مكانه</th></tr></thead>
+      <tbody>
+        <% networkBrief.comparisons.slice(0, 8).forEach((c) => { %>
+        <tr>
+          <td><%= c.service.name %> <small class="muted num"><%= c.service.code %></small></td>
+          <td class="num"><%= formatEGP(c.position.row.price) %></td>
+          <td class="num"><%= formatEGP(c.brief.min.price) %> <small class="muted"><%= c.brief.min.provider.name %></small></td>
+          <td class="num"><%= formatEGP(c.brief.max.price) %> <small class="muted"><%= c.brief.max.provider.name %></small></td>
+          <td class="num"><%= formatEGP(c.brief.spread) %> (<%= c.brief.spreadPct %>%)</td>
+          <td><span class="badge <%= c.position.cheaper === 0 ? 'ok' : c.position.dearer === 0 ? 'bad' : 'info' %>"><%= c.position.cheaper === 0 ? 'الأرخص' : c.position.dearer === 0 ? 'الأغلى' : 'في الوسط' %></span></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% if (networkBrief.comparisons.length > 8) { %><p class="hint">و<%= networkBrief.comparisons.length - 8 %> خدمة كمان.</p><% } %>
+  <% } %>
+
+  <% if (networkBrief.gaps.length) { %>
+  <h3 class="advice-subtitle">خدمات في الكتالوج من غير سعر خاص عند <%= provider.name %></h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الخدمة</th><th>بيتحسب بكام</th><th>المصدر</th><th>أرخص مقدم في الشبكة</th></tr></thead>
+      <tbody>
+        <% networkBrief.gaps.slice(0, 8).forEach((g) => { %>
+        <tr>
+          <td><%= g.service.name %> <small class="muted num"><%= g.service.code %></small></td>
+          <td class="num"><%= formatEGP(g.effective) %></td>
+          <td><%= g.sourceLabel %></td>
+          <td class="num"><%= g.position.cheaper ? `${formatEGP(g.min.price)} — ${g.min.provider.name}` : 'هو الأرخص' %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% if (networkBrief.gaps.length > 8) { %><p class="hint">و<%= networkBrief.gaps.length - 8 %> خدمة كمان.</p><% } %>
+  <% } %>
+
+  <p class="hint advice-next"><%= networkBrief.advice.nextStep %></p>
+</div>
+<% } %>
+
 <% if (parent) { %>
   <div class="card tight">
     <p class="muted small" style="margin:0">

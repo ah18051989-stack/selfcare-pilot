@@ -321,6 +321,58 @@
     </div>
     <% } %>
 
+    <% if (networkServices.length || dictionary) { %>
+    <div class="grid cols-2">
+      <% if (dictionary) { %>
+      <div class="card">
+        <h2>تدقيق القاموس الطبي</h2>
+        <p class="muted small">المساعد بيراجع أسماء الخدمات وأكوادها في الكتالوج، ويقول لو كود مش مطابق للتصنيف، أو اسم متكرر بصيغة تانية، أو خدمة ناقصة وحدة/وصف.</p>
+        <p><span class="badge <%= dictionary.advice.tone %>"><%= dictionary.advice.label %></span> <%= dictionary.advice.headline %></p>
+        <form method="post" action="/assistant/actions/dictionary-advise" class="stack">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="form-actions"><button class="btn btn-primary" type="submit">دقّق القاموس</button></div>
+        </form>
+      </div>
+      <% } %>
+
+      <% if (networkServices.length) { %>
+      <div class="card">
+        <h2>مقارنة أسعار خدمة</h2>
+        <p class="muted small">أقل سعر وأعلى سعر والفرق بينهم، ومكان سعر مقدم خدمة معين من المدى.</p>
+        <form method="post" action="/assistant/actions/price-compare" class="stack">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label><span>الخدمة</span>
+            <select name="service_id" required>
+              <% networkServices.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %> — <%= s.code %></option><% }) %>
+            </select>
+          </label>
+          <label><span>مقدم الخدمة (اختياري — مكانه من المدى)</span>
+            <select name="provider_id">
+              <option value="">— بدون —</option>
+              <% networkProviders.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
+            </select>
+          </label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">قارن الأسعار</button></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>مراجعة أسعار مقدم خدمة</h2>
+        <p class="muted small">أسعاره مقارنة بالشبكة، والخدمات اللي من غير سعر خاص عنده، والخدمات اللي سعره فيها أعلى من الكل.</p>
+        <form method="post" action="/assistant/actions/provider-network" class="stack">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label><span>مقدم الخدمة</span>
+            <select name="provider_id" required>
+              <% networkProviders.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
+            </select>
+          </label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">راجع أسعاره</button></div>
+        </form>
+      </div>
+      <% } %>
+    </div>
+    <% } %>
+
     <% if (appointments.length) { %>
     <div class="card">
       <h2>المواعيد</h2>

@@ -18,6 +18,35 @@
   <div class="stat"><div class="label">خدمات محتاجة موافقة مسبقة</div><div class="value"><%= rows.filter((r) => r.service.requires_preapproval).length %></div></div>
 </div>
 
+<% if (dictionary) { %>
+<div class="card advice-card" style="margin-bottom:1rem">
+  <div class="section-title">
+    <h2>مساعد الشبكة — القاموس الطبي</h2>
+    <span class="badge <%= dictionary.advice.tone %>"><%= dictionary.advice.label %></span>
+  </div>
+  <p class="advice-headline"><%= dictionary.advice.headline %></p>
+  <% if (dictionary.issues.length) { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الكود</th><th>الخدمة</th><th>الملاحظة</th><th>المصدر</th></tr></thead>
+      <tbody>
+        <% dictionary.issues.slice(0, 8).forEach((i) => { %>
+        <tr>
+          <td class="num"><%= i.service.code %></td>
+          <td><%= i.service.name %></td>
+          <td><span class="badge <%= i.tone %>"><%= i.type === 'code_mismatch' ? 'كود' : i.type === 'duplicate_name' ? 'اسم مكرر' : i.type === 'no_provider_price' ? 'سعر' : 'ناقص' %></span> <%= i.message %></td>
+          <td class="muted small"><%= i.source %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% if (dictionary.issues.length > 8) { %><p class="hint">و<%= dictionary.issues.length - 8 %> ملاحظة كمان.</p><% } %>
+  <% } %>
+  <p class="hint advice-next"><%= dictionary.advice.nextStep %></p>
+</div>
+<% } %>
+
 <div class="tabs">
   <a href="/catalog<%= search ? '?q=' + encodeURIComponent(search) : '' %>" class="<%= category ? '' : 'active' %>">كل التصنيفات</a>
   <% categories.forEach((c) => { %>
