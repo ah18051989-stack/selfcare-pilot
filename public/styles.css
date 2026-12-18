@@ -597,3 +597,7 @@ h1 { overflow-wrap: anywhere; }
   .table-wrap table.table-cards td:first-child { position: static; background: transparent; }
   .table-wrap table.table-cards td:empty { display: none; }
 }
+/* A column never collapses to zero width: cells keep a floor so amounts stay in their own column. */
+.table-wrap td, .table-wrap th { min-width: 6rem; }
+.table-wrap td.num, .table-wrap th.num { min-width: 7rem; }
+.table-wrap td { overflow-wrap: break-word; }
