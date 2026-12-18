@@ -534,6 +534,9 @@ h1 { overflow-wrap: anywhere; }
 [dir="rtl"] .num, [dir="rtl"] .ltr, [dir="rtl"] input[type="date"], [dir="rtl"] .side-version {
   direction: ltr; unicode-bidi: embed; display: inline-block;
 }
+/* A numeric table cell must stay a grid cell: inline-block pulls the column out of the
+   table grid, which is what threw the amount columns off the header in Arabic. */
+[dir="rtl"] td.num, [dir="rtl"] th.num { display: table-cell; }
 [dir="rtl"] .side-link.sub { padding-inline-start: 2.1rem; padding-inline-end: .55rem; }
 [dir="rtl"] .brand-text, [dir="rtl"] .user-meta { text-align: right; }
 [dir="rtl"] .lang-switch { order: -1; }
