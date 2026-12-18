@@ -561,3 +561,6 @@ h1 { overflow-wrap: anywhere; }
 }
 /* Status badges are short Latin/Arabic labels: never let a mirrored table split them. */
 [dir="rtl"] :is(.badge, .pill, .tag, .chip) { white-space: nowrap; }
+/* Mirrored tables keep their natural column widths and scroll instead of stacking amounts. */
+[dir="rtl"] .table-wrap table { min-width: max-content; }
+[dir="rtl"] .table-wrap th { white-space: nowrap; }
