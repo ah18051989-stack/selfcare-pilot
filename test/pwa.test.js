@@ -79,7 +79,7 @@ test('PWA: every page carries the manifest, the theme colour and the install ban
     const login = await fetch(`${app.base}/login`);
     const loginHtml = await login.text();
     assert.ok(loginHtml.includes('rel="manifest" href="/manifest.webmanifest"'));
-    assert.ok(loginHtml.includes('name="theme-color" content="#0b5563"'));
+    assert.ok(loginHtml.includes('name="theme-color" content="#004B93"'));
     assert.ok(loginHtml.includes('rel="apple-touch-icon"'));
     assert.ok(loginHtml.includes('name="apple-mobile-web-app-capable"'));
 

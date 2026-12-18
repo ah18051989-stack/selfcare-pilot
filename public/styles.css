@@ -1,22 +1,25 @@
 :root {
+  /* Brand: Pepsi blue, white surfaces, calm neutrals */
   --brand: #004B93;
   --brand-2: #003A73;
   --brand-soft: #E8F0F9;
-  --ink: #16232b;
-  --muted: #64748b;
-  --line: #e2e8ec;
-  --bg: #f4f7f9;
-  --card: #ffffff;
-  --ok: #0f7b4f;
-  --ok-bg: #e6f6ee;
-  --warn: #8a5a00;
-  --warn-bg: #fdf3dc;
-  --bad: #a52121;
-  --bad-bg: #fdeaea;
+  --focus: #7FB0E8;
+  --ink: #1A2733;
+  --muted: #5B6B7C;
+  --faint: #8794A3;
+  --line: #DDE5EE;
+  --bg: #F7F9FC;
+  --card: #FFFFFF;
+  --ok: #1E7B4F;
+  --ok-bg: #E7F4ED;
+  --warn: #B26A00;
+  --warn-bg: #FDF3E3;
+  --bad: #B3261E;
+  --bad-bg: #FBEAE9;
   --info: #004B93;
-  --info-bg: #e5f1f3;
-  --radius: 14px;
-  --shadow: 0 1px 2px rgba(16, 40, 50, .06), 0 8px 24px rgba(16, 40, 50, .05);
+  --info-bg: #E8F0F9;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(26, 39, 51, .04), 0 4px 14px rgba(26, 39, 51, .04);
 }
 
 * { box-sizing: border-box; }
@@ -50,7 +53,7 @@ td.num { display: table-cell; white-space: nowrap; unicode-bidi: isolate; }
 .topbar {
   background: linear-gradient(90deg, var(--brand), var(--brand-2));
   color: #fff;
-  box-shadow: 0 2px 10px rgba(11, 85, 99, .25);
+  box-shadow: 0 2px 10px rgba(0, 75, 147, .25);
   position: sticky; top: 0; z-index: 20;
 }
 .topbar-inner {
@@ -156,7 +159,7 @@ input, select, textarea {
   font: inherit; padding: .55rem .7rem; border: 1px solid #cfdbe1; border-radius: 10px;
   background: #fff; color: var(--ink); width: 100%;
 }
-input:focus, select:focus, textarea:focus { outline: 2px solid rgba(15,125,140,.25); border-color: var(--brand-2); }
+input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--brand); }
 input[dir="ltr"], .ltr { direction: ltr; text-align: left; }
 textarea { min-height: 100px; resize: vertical; }
 .form-grid { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
@@ -429,7 +432,7 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 10px 30px rgba(11, 85, 99, .18);
+  box-shadow: 0 10px 30px rgba(0, 75, 147, .16);
   z-index: 60;
 }
 .pwa-install[hidden] { display: none; }
