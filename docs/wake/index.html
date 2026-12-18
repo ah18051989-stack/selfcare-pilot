@@ -73,6 +73,7 @@
 
     <div class="status" id="status" role="status" aria-live="polite">بنبعت إشارة صحّي…</div>
 
+    <button class="btn" id="wake" type="button" hidden>صحّي المنصة</button>
     <a class="btn" id="enter" href="https://selfcare-pilot.onrender.com" hidden>ادخل على السيستم</a>
     <button class="btn secondary" id="retry" type="button" hidden>جرّب تاني</button>
 
@@ -82,6 +83,8 @@
   <script>
     (function () {
       var APP = 'https://selfcare-pilot.onrender.com';
+      // رابط Cloudflare Worker اللي بيشغّل الديبلوي. فاضي = الزرار مخفي والصفحة بتعمل زي الأول.
+      var WAKE_ENDPOINT = 'https://selfcare-wake.ah-18051989.workers.dev';
       var STEP_MS = 3000;
       var MAX_MS = 120000;
       var started = Date.now();
@@ -93,6 +96,7 @@
       var elapsed = document.getElementById('elapsed');
       var counter = document.getElementById('attempts');
       var enter = document.getElementById('enter');
+      var wakeBtn = document.getElementById('wake');
       var retry = document.getElementById('retry');
 
       function paint() {
@@ -151,6 +155,46 @@
         paint();
         ping();
       });
+
+      if (WAKE_ENDPOINT) {
+        wakeBtn.hidden = false;
+        wakeBtn.addEventListener('click', function () {
+          wakeBtn.disabled = true;
+          wakeBtn.textContent = 'بنبعت إشارة تشغيل…';
+          status.className = 'status';
+          status.textContent = 'بنطلب من السيرفر يقوم…';
+          var ctrl = new AbortController();
+          var timer = setTimeout(function () { ctrl.abort(); }, 15000);
+          fetch(WAKE_ENDPOINT.replace(/\/$/, '') + '/wake', {
+            method: 'POST', cache: 'no-store', signal: ctrl.signal,
+          })
+            .then(function (res) { return res.json().catch(function () { return {}; }); })
+            .then(function (data) {
+              clearTimeout(timer);
+              started = Date.now();
+              attempts = 0;
+              done = false;
+              enter.hidden = true;
+              retry.hidden = true;
+              status.className = 'status';
+              status.textContent = data && data.already
+                ? 'فيه تشغيل شغال بالفعل — بنستنى المنصة ترد…'
+                : 'بعتناه يشغّل المنصة — بنستنى ترد…';
+              paint();
+              ping();
+            })
+            .catch(function () {
+              clearTimeout(timer);
+              // لو الـ Worker مش متاح، الصفحة بترجع لسلوكها القديم: بتحاول لوحدها
+              status.className = 'status';
+              status.textContent = 'مقدرناش نبعت إشارة التشغيل — بنحاول لوحدنا…';
+              started = Date.now();
+              attempts = 0;
+              done = false;
+              ping();
+            });
+        });
+      }
 
       setInterval(paint, 500);
       ping();

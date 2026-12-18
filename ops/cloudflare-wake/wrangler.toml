@@ -1,0 +1,9 @@
+name = "selfcare-wake"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# القيم اللي مش سرية — المفتاح نفسه بيتحط بـ `wrangler secret put RENDER_API_KEY`
+[vars]
+SERVICE_ID = "srv-dch7fvuc6qcc73bq7ah0"
+ALLOWED_ORIGIN = "https://ah18051989-stack.github.io"
+APP_URL = "https://selfcare-pilot.onrender.com"
