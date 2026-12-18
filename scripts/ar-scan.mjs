@@ -53,6 +53,8 @@ const links = (html, base) => {
 
 const arabicSamples = (html) => {
   const text = html
+    // elements explicitly marked as Arabic (lang="ar") are allowed by design
+    .replace(/<([a-z0-9]+)[^>]*lang="ar"[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ');

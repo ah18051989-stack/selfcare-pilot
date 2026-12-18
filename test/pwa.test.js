@@ -91,3 +91,20 @@ test('PWA: every page carries the manifest, the theme colour and the install ban
     assert.ok(homeHtml.includes("navigator.serviceWorker.register('/sw.js')"), 'the worker is registered');
   } finally { await app.close(); }
 });
+
+test('login: the Arabic pilot note sits under the logo, marked as Arabic, and the English disclaimer stays', async () => {
+  const app = await boot();
+  try {
+    const res = await fetch(`${app.base}/login`);
+    const html = await res.text();
+    const note = html.match(/<p class="pilot-note-ar"[^>]*>([^<]+)<\/p>/);
+    assert.ok(note, 'the Arabic note is on the login page');
+    assert.match(html, /<p class="pilot-note-ar" dir="rtl" lang="ar">/, 'the note carries dir=rtl and lang=ar');
+    assert.match(note[1], /[\u0600-\u06FF]/, 'the note is in Arabic');
+    const logoAt = html.indexOf('login-logo');
+    const noteAt = html.indexOf('pilot-note-ar');
+    assert.ok(logoAt > 0 && noteAt > logoAt, 'the note comes after the logo');
+    assert.ok(html.includes('Pilot version — for evaluation only. Not for commercial or promotional use.'),
+      'the English disclaimer is still there');
+  } finally { await app.close(); }
+});

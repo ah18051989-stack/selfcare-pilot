@@ -464,3 +464,11 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 .form-grid .wide { grid-column: 1 / -1; }
 .form-grid .check { display: flex; align-items: center; gap: .45rem; }
 .form-grid .check span { color: var(--muted); font-size: .88rem; }
+
+/* A single Arabic line under the logo (the rest of the UI stays English) */
+.pilot-note-ar {
+  font-size: .74rem;
+  color: var(--faint);
+  margin: .15rem 0 .5rem;
+  line-height: 1.5;
+}
