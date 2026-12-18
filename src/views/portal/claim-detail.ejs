@@ -1,56 +1,56 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Claim <span class="num"><%= claim.claim_no %></span></h1>
-    <p class="muted">From request <span class="num"><%= claim.request_no %></span> — for member <%= claim.member_name %><% if (claim.employee_no) { %> (employee no. <span class="num"><%= claim.employee_no %></span>)<% } %></p>
+    <h1><%= t('approvals_detail.claim') %> <span class="num"><%= claim.claim_no %></span></h1>
+    <p class="muted"><%= t('claims_detail.from_request') %> <span class="num"><%= claim.request_no %></span> — for member <%= claim.member_name %><% if (claim.employee_no) { %> (employee no. <span class="num"><%= claim.employee_no %></span>)<% } %></p>
   </div>
   <span class="badge <%= tone(claim.status) %>"><%= CLAIM_LABEL[claim.status] %></span>
 </div>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Claim details</h2>
+    <h2><%= t('claims_detail.claim_details') %></h2>
     <dl class="kv">
-      <dt>Service</dt><dd><%= claim.service_name %> — <span class="num"><%= claim.service_code %></span></dd>
-      <dt>Provider</dt><dd><%= claim.provider_name %></dd>
-      <dt>Medical recommendation</dt><dd style="font-weight:400"><%= claim.medical_recommendation %></dd>
-      <dt>Invoice no.</dt><dd class="num"><%= claim.invoice_no || '—' %></dd>
-      <dt>Invoice amount</dt><dd class="num"><%= claim.invoice_amount_piasters ? formatEGP(claim.invoice_amount_piasters) : 'Not received yet' %></dd>
-      <dt>Your list price</dt><dd class="num"><%= formatEGP(claim.contract_price_piasters) %></dd>
-      <% if (claim.rejection_reason) { %><dt>Rejection reason</dt><dd><%= claim.rejection_reason %></dd><% } %>
+      <dt><%= t('approvals_list.service') %></dt><dd><%= claim.service_name %> — <span class="num"><%= claim.service_code %></span></dd>
+      <dt><%= t('role.provider') %></dt><dd><%= claim.provider_name %></dd>
+      <dt><%= t('approvals_detail.medical_recommendation') %></dt><dd style="font-weight:400"><%= claim.medical_recommendation %></dd>
+      <dt><%= t('claims_list.invoice_no') %></dt><dd class="num"><%= claim.invoice_no || '—' %></dd>
+      <dt><%= t('claims_list.invoice_amount') %></dt><dd class="num"><%= claim.invoice_amount_piasters ? formatEGP(claim.invoice_amount_piasters) : 'Not received yet' %></dd>
+      <dt><%= t('portal_claim-detail.your_list_price') %></dt><dd class="num"><%= formatEGP(claim.contract_price_piasters) %></dd>
+      <% if (claim.rejection_reason) { %><dt><%= t('claims_detail.rejection_reason') %></dt><dd><%= claim.rejection_reason %></dd><% } %>
     </dl>
   </div>
 
   <div class="card">
-    <h2>Calculation</h2>
+    <h2><%= t('claims_detail.calculation') %></h2>
     <% if (claim.invoice_amount_piasters) { %>
     <table class="breakdown">
       <tbody>
-        <tr><td>Invoice amount</td><td class="num"><%= formatEGP(claim.invoice_amount_piasters) %></td></tr>
-        <tr><td>Calculated on the list price</td><td class="num"><%= formatEGP(claim.billable_piasters) %></td></tr>
-        <tr><td>Contract discount</td><td class="num">- <%= formatEGP(claim.discount_piasters) %></td></tr>
+        <tr><td><%= t('claims_list.invoice_amount') %></td><td class="num"><%= formatEGP(claim.invoice_amount_piasters) %></td></tr>
+        <tr><td><%= t('portal_claim-detail.calculated_on_the_list_price') %></td><td class="num"><%= formatEGP(claim.billable_piasters) %></td></tr>
+        <tr><td><%= t('claims_detail.contract_discount') %></td><td class="num">- <%= formatEGP(claim.discount_piasters) %></td></tr>
         <tr><td>Admin fee (<%= formatPct(claim.admin_fee_bps) %>)</td><td class="num">- <%= formatEGP(claim.admin_fee_piasters) %></td></tr>
-        <tr><td>Patient share</td><td class="num">- <%= formatEGP(claim.patient_share_piasters) %></td></tr>
-        <tr class="total"><td>Net payable to you</td><td class="num"><%= formatEGP(claim.net_payable_piasters) %></td></tr>
-        <tr><td>Paid</td><td class="num"><%= formatEGP(claim.paid_piasters) %></td></tr>
-        <tr class="total"><td>Remaining</td><td class="num"><%= formatEGP(remaining) %></td></tr>
+        <tr><td><%= t('claims_detail.patient_share') %></td><td class="num">- <%= formatEGP(claim.patient_share_piasters) %></td></tr>
+        <tr class="total"><td><%= t('portal_claim-detail.net_payable_to_you') %></td><td class="num"><%= formatEGP(claim.net_payable_piasters) %></td></tr>
+        <tr><td><%= t('claims_list.paid') %></td><td class="num"><%= formatEGP(claim.paid_piasters) %></td></tr>
+        <tr class="total"><td><%= t('approvals_detail.remaining') %></td><td class="num"><%= formatEGP(remaining) %></td></tr>
       </tbody>
     </table>
     <% } else { %>
-      <p class="muted">The claim is still awaiting invoice entry and pricing in Claims.</p>
+      <p class="muted"><%= t('portal_claim-detail.the_claim_is_still_awaiting_invoice_entr') %></p>
     <% } %>
-    <div class="form-actions"><a class="btn btn-outline" href="/portal/claims">Back to claims</a></div>
+    <div class="form-actions"><a class="btn btn-outline" href="/portal/claims"><%= t('portal_claim-detail.back_to_claims') %></a></div>
   </div>
 </div>
 
 <div class="card">
-  <h2>Payment history</h2>
+  <h2><%= t('claims_detail.payment_history') %></h2>
   <% if (!payments.length) { %>
-    <div class="empty">No payments recorded on this claim yet.</div>
+    <div class="empty"><%= t('portal_claim-detail.no_payments_recorded_on_this_claim_yet') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th></tr></thead>
+      <thead><tr><th><%= t('approvals_list.date') %></th><th><%= t('claims_detail.amount') %></th><th><%= t('claims_detail.method') %></th><th><%= t('claims_detail.reference') %></th></tr></thead>
       <tbody>
         <% payments.forEach((p) => { %>
         <tr>

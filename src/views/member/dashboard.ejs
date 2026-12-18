@@ -2,43 +2,43 @@
 <div class="page-head">
   <div>
     <h1>Welcome, <%= user.full_name.split(' ')[0] %></h1>
-    <p class="muted">Raise an approval request here and follow it step by step.</p>
+    <p class="muted"><%= t('member_dashboard.raise_an_approval_request_here_and_follo') %></p>
   </div>
-  <a class="btn btn-primary" href="/member/requests/new">+ New approval request</a>
+  <a class="btn btn-primary" href="/member/requests/new"><%= t('member_dashboard.new_approval_request') %></a>
 </div>
 
 <%- include('../partials/approvals-tabs') %>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Under review</div><div class="value"><%= stats.pending || 0 %></div></div>
-  <div class="stat"><div class="label">Approved</div><div class="value"><%= stats.approved || 0 %></div></div>
-  <div class="stat"><div class="label">Documents requested</div><div class="value"><%= stats.docs || 0 %></div></div>
-  <div class="stat"><div class="label">Rejected</div><div class="value"><%= stats.rejected || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('status.pending') %></div><div class="value"><%= stats.pending || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('status.approved') %></div><div class="value"><%= stats.approved || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('status.documents_requested') %></div><div class="value"><%= stats.docs || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('status.rejected') %></div><div class="value"><%= stats.rejected || 0 %></div></div>
 </div>
 
 <div class="grid cols-2">
-  <div class="stat"><div class="label">My total share on claims</div><div class="value sm num"><%= formatEGP(totals.my_share || 0) %></div></div>
-  <div class="stat"><div class="label">Paid to providers</div><div class="value sm num"><%= formatEGP(totals.paid || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('member_dashboard.my_total_share_on_claims') %></div><div class="value sm num"><%= formatEGP(totals.my_share || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('member_dashboard.paid_to_providers') %></div><div class="value sm num"><%= formatEGP(totals.paid || 0) %></div></div>
 </div>
 
 <% if (preAuths && preAuths.length) { %>
 <div class="card">
   <div class="section-title">
-    <h2>My active pre-approvals</h2>
-    <a class="btn btn-outline btn-sm" href="/preauth">All</a>
+    <h2><%= t('member_dashboard.my_active_pre_approvals') %></h2>
+    <a class="btn btn-outline btn-sm" href="/preauth"><%= t('approvals_list.all') %></a>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>No.</th><th>Services</th><th>Provider</th><th>Validity</th><th>Remaining</th><th></th></tr></thead>
+      <thead><tr><th>No.</th><th><%= t('member_dashboard.services') %></th><th><%= t('role.provider') %></th><th><%= t('member_dashboard.validity') %></th><th><%= t('approvals_detail.remaining') %></th><th></th></tr></thead>
       <tbody>
         <% preAuths.forEach((a) => { %>
         <tr>
-          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info">Chronic</span><% } %></td>
+          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info"><%= t('member_dashboard.chronic') %></span><% } %></td>
           <td><%= a.service_names %></td>
           <td><%= a.provider_name || 'Any provider' %></td>
           <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
           <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> of <%= a.quantity_limit %></td>
-          <td><a class="btn btn-outline btn-sm" href="/preauth/<%= a.id %>">Details</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/preauth/<%= a.id %>"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>
       </tbody>
@@ -49,18 +49,18 @@
 
 <div class="card">
   <div class="section-title">
-    <h2>My requests</h2>
+    <h2><%= t('member_dashboard.my_requests') %></h2>
     <span class="muted small"><%= stats.total || 0 %> in total</span>
   </div>
   <% if (!requests.length) { %>
-    <div class="empty">No requests yet. Start with a new approval request.</div>
+    <div class="empty"><%= t('member_dashboard.no_requests_yet_start_with_a_new_approva') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th>Request no.</th><th>Service</th><th>Provider</th><th>Estimated amount</th>
-          <th>Your estimated share</th><th>Status</th><th>Date</th><th></th>
+          <th><%= t('approvals_list.request_no') %></th><th><%= t('approvals_list.service') %></th><th><%= t('role.provider') %></th><th><%= t('approvals_list.estimated_amount') %></th>
+          <th><%= t('member_dashboard.your_estimated_share') %></th><th><%= t('approvals_list.status') %></th><th><%= t('approvals_list.date') %></th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -73,7 +73,7 @@
           <td class="num"><%= formatEGP(r.patient_share_estimate_piasters) %></td>
           <td><span class="badge <%= tone(r.status) %>"><%= statusLabel(r.status) %></span></td>
           <td class="num"><%= formatDate(r.created_at) %></td>
-          <td><a class="btn btn-outline btn-sm" href="/member/requests/<%= r.id %>">Details</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/member/requests/<%= r.id %>"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>
       </tbody>
@@ -84,12 +84,12 @@
 <% if (appointments && appointments.length) { %>
 <div class="card">
   <div class="section-title">
-    <h2>My appointments</h2>
-    <a class="btn btn-outline btn-sm" href="/assistant">Your assistant</a>
+    <h2><%= t('member_dashboard.my_appointments') %></h2>
+    <a class="btn btn-outline btn-sm" href="/assistant"><%= t('member_dashboard.your_assistant') %></a>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Appointment</th><th>Provider</th><th>Service</th><th>Status</th></tr></thead>
+      <thead><tr><th><%= t('member_dashboard.appointment') %></th><th><%= t('role.provider') %></th><th><%= t('approvals_list.service') %></th><th><%= t('approvals_list.status') %></th></tr></thead>
       <tbody>
         <% appointments.forEach((a) => { %>
         <tr>

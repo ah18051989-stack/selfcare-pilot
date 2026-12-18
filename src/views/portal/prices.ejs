@@ -4,13 +4,13 @@
     <h1>Price list — <%= provider.name %></h1>
     <p class="muted">These prices appear on the Approvals desk and on the member account when a request is made. Only an administrator can change them.</p>
   </div>
-  <a class="btn btn-outline" href="/portal">Back to portal</a>
+  <a class="btn btn-outline" href="/portal"><%= t('portal_prices.back_to_portal') %></a>
 </div>
 
 <div class="card">
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Service</th><th>Category</th><th>Your price</th><th>General contract price</th><th>Difference</th><th>Source</th></tr></thead>
+      <thead><tr><th><%= t('approvals_list.service') %></th><th><%= t('portal_prices.category') %></th><th><%= t('portal_dashboard.your_price') %></th><th><%= t('portal_dashboard.general_contract_price') %></th><th><%= t('portal_prices.difference') %></th><th><%= t('portal_dashboard.source') %></th></tr></thead>
       <tbody>
         <% rows.forEach((row) => { %>
         <tr>
@@ -35,11 +35,11 @@
 <div class="card">
   <div class="section-title">
     <h2><%= parent.name %> prices</h2>
-    <span class="muted small">Applied to you for services with no provider-specific price</span>
+    <span class="muted small"><%= t('portal_prices.applied_to_you_for_services_with_no_prov') %></span>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Service</th><th><%= parent.name %> price</th></tr></thead>
+      <thead><tr><th><%= t('approvals_list.service') %></th><th><%= parent.name %> price</th></tr></thead>
       <tbody>
         <% inherited.forEach((row) => { %>
         <tr><td><%= row.service.name %></td><td class="num"><%= formatEGP(row.price) %></td></tr>

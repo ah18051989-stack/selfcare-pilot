@@ -10,30 +10,30 @@
     </p>
   </div>
   <div class="actions-row">
-    <a class="btn btn-primary" href="/portal/requests/new">+ New approval request</a>
-    <a class="btn btn-outline" href="/portal/prices">Price list</a>
+    <a class="btn btn-primary" href="/portal/requests/new"><%= t('member_dashboard.new_approval_request') %></a>
+    <a class="btn btn-outline" href="/portal/prices"><%= t('portal_dashboard.price_list') %></a>
   </div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Open requests</div><div class="value"><%= stats.open_requests || 0 %></div></div>
-  <div class="stat"><div class="label">Approved requests</div><div class="value"><%= stats.approved || 0 %></div></div>
-  <div class="stat"><div class="label">Open claims</div><div class="value"><%= stats.claims_open || 0 %></div></div>
-  <div class="stat"><div class="label">Due, not yet paid</div><div class="value sm num"><%= formatEGP(stats.due_total || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_dashboard.open_requests') %></div><div class="value"><%= stats.open_requests || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_dashboard.approved_requests') %></div><div class="value"><%= stats.approved || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_dashboard.open_claims') %></div><div class="value"><%= stats.claims_open || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_dashboard.due_not_yet_paid') %></div><div class="value sm num"><%= formatEGP(stats.due_total || 0) %></div></div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Total net payable</div><div class="value sm num"><%= formatEGP(stats.net_total || 0) %></div></div>
-  <div class="stat"><div class="label">Actually paid</div><div class="value sm num"><%= formatEGP(stats.paid_total || 0) %></div></div>
-  <div class="stat"><div class="label">Claims awaiting pricing</div><div class="value"><%= stats.claims_new || 0 %></div></div>
-  <div class="stat"><div class="label">Your own prices</div><div class="value"><%= ownPriceCount %> / <%= prices.length %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_claims.total_net_payable') %></div><div class="value sm num"><%= formatEGP(stats.net_total || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_dashboard.actually_paid') %></div><div class="value sm num"><%= formatEGP(stats.paid_total || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_dashboard.claims_awaiting_pricing') %></div><div class="value"><%= stats.claims_new || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_dashboard.your_own_prices') %></div><div class="value"><%= ownPriceCount %> / <%= prices.length %></div></div>
 </div>
 
 <% if (children.length) { %>
 <div class="card tight">
   <div class="section-title" style="margin:0">
-    <h2 style="font-size:1rem">Affiliated doctors</h2>
-    <span class="muted small">Their cases are visible to you here</span>
+    <h2 style="font-size:1rem"><%= t('portal_dashboard.affiliated_doctors') %></h2>
+    <span class="muted small"><%= t('portal_dashboard.their_cases_are_visible_to_you_here') %></span>
   </div>
   <div class="chips">
     <% children.forEach((c) => { %>
@@ -46,15 +46,15 @@
 <div class="grid cols-2">
   <div class="card">
     <div class="section-title">
-      <h2>Latest approval requests</h2>
-      <a class="btn btn-outline btn-sm" href="/portal/requests">All</a>
+      <h2><%= t('portal_dashboard.latest_approval_requests') %></h2>
+      <a class="btn btn-outline btn-sm" href="/portal/requests"><%= t('approvals_list.all') %></a>
     </div>
     <% if (!requests.length) { %>
       <div class="empty">No requests yet for <%= provider.name %>.</div>
     <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Request</th><th>Member</th><th>Service</th><th>Status</th></tr></thead>
+        <thead><tr><th><%= t('approvals_detail.request') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th><th><%= t('approvals_list.status') %></th></tr></thead>
         <tbody>
           <% requests.forEach((r) => { %>
           <tr>
@@ -72,15 +72,15 @@
 
   <div class="card">
     <div class="section-title">
-      <h2>Latest claims</h2>
-      <a class="btn btn-outline btn-sm" href="/portal/claims">All</a>
+      <h2><%= t('portal_dashboard.latest_claims') %></h2>
+      <a class="btn btn-outline btn-sm" href="/portal/claims"><%= t('approvals_list.all') %></a>
     </div>
     <% if (!claims.length) { %>
-      <div class="empty">No claims yet. A claim is created after Approvals approves a request.</div>
+      <div class="empty"><%= t('portal_dashboard.no_claims_yet_a_claim_is_created_after_a') %></div>
     <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Claim</th><th>Member</th><th>Net payable</th><th>Status</th></tr></thead>
+        <thead><tr><th><%= t('approvals_detail.claim') %></th><th><%= t('role.member') %></th><th><%= t('claims_list.net_payable') %></th><th><%= t('approvals_list.status') %></th></tr></thead>
         <tbody>
           <% claims.forEach((c) => { %>
           <tr>
@@ -100,21 +100,21 @@
 <% if (auths && auths.length) { %>
 <div class="card">
   <div class="section-title">
-    <h2>Active member pre-approvals</h2>
-    <a class="btn btn-outline btn-sm" href="/preauth">All</a>
+    <h2><%= t('portal_dashboard.active_member_pre_approvals') %></h2>
+    <a class="btn btn-outline btn-sm" href="/preauth"><%= t('approvals_list.all') %></a>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>No.</th><th>Member</th><th>Services</th><th>Validity</th><th>Remaining</th><th></th></tr></thead>
+      <thead><tr><th>No.</th><th><%= t('role.member') %></th><th><%= t('member_dashboard.services') %></th><th><%= t('member_dashboard.validity') %></th><th><%= t('approvals_detail.remaining') %></th><th></th></tr></thead>
       <tbody>
         <% auths.forEach((a) => { %>
         <tr>
-          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info">Chronic</span><% } %></td>
+          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info"><%= t('member_dashboard.chronic') %></span><% } %></td>
           <td><%= a.member_name %><% if (a.employee_no) { %> <span class="muted small">(<%= a.employee_no %>)</span><% } %></td>
           <td><%= a.service_names %></td>
           <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
           <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> of <%= a.quantity_limit %></td>
-          <td><a class="btn btn-outline btn-sm" href="/preauth">Details</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/preauth"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>
       </tbody>
@@ -126,12 +126,12 @@
 
 <div class="card">
   <div class="section-title">
-    <h2>Price list summary</h2>
-    <a class="btn btn-outline btn-sm" href="/portal/prices">Details</a>
+    <h2><%= t('portal_dashboard.price_list_summary') %></h2>
+    <a class="btn btn-outline btn-sm" href="/portal/prices"><%= t('member_dashboard.details') %></a>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Service</th><th>Your price</th><th>General contract price</th><th>Source</th></tr></thead>
+      <thead><tr><th><%= t('approvals_list.service') %></th><th><%= t('portal_dashboard.your_price') %></th><th><%= t('portal_dashboard.general_contract_price') %></th><th><%= t('portal_dashboard.source') %></th></tr></thead>
       <tbody>
         <% prices.forEach((row) => { %>
         <tr>
@@ -150,12 +150,12 @@
 <% if (appointments && appointments.length) { %>
 <div class="card">
   <div class="section-title">
-    <h2>Booked appointments</h2>
-    <span class="muted small">Bookings made through the members' assistant</span>
+    <h2><%= t('portal_dashboard.booked_appointments') %></h2>
+    <span class="muted small"><%= t('portal_dashboard.bookings_made_through_the_members_assist') %></span>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Appointment</th><th>Member</th><th>Service</th><th>Status</th></tr></thead>
+      <thead><tr><th><%= t('member_dashboard.appointment') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th><th><%= t('approvals_list.status') %></th></tr></thead>
       <tbody>
         <% appointments.forEach((a) => { %>
         <tr>

@@ -1,56 +1,56 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Dispense receipt <span class="num"><%= row.dispense_no %></span></h1>
+    <h1><%= t('pharmacy_detail.dispense_receipt') %> <span class="num"><%= row.dispense_no %></span></h1>
     <p class="muted">
       <%= row.member_name %><% if (row.employee_no) { %> (employee no. <span class="num"><%= row.employee_no %></span>)<% } %>
       — <%= row.pharmacy_name %> — <span class="num"><%= formatDateTime(row.created_at) %></span>
     </p>
   </div>
-  <a class="btn btn-outline" href="/dispense">History Dispenses</a>
+  <a class="btn btn-outline" href="/dispense"><%= t('pharmacy_detail.history_dispenses') %></a>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Public price</div><div class="value sm num"><%= formatEGP(row.total_public_piasters) %></div></div>
-  <div class="stat"><div class="label">Contract price</div><div class="value sm num"><%= formatEGP(row.total_contract_piasters) %></div></div>
-  <div class="stat"><div class="label">Member share</div><div class="value sm num"><%= formatEGP(row.patient_share_piasters) %></div></div>
-  <div class="stat"><div class="label">Claim net Pharmacy</div><div class="value sm num"><%= formatEGP(row.net_payable_piasters) %></div></div>
+  <div class="stat"><div class="label"><%= t('member_dispenses.public_price') %></div><div class="value sm num"><%= formatEGP(row.total_public_piasters) %></div></div>
+  <div class="stat"><div class="label"><%= t('member_request-detail.contract_price') %></div><div class="value sm num"><%= formatEGP(row.total_contract_piasters) %></div></div>
+  <div class="stat"><div class="label"><%= t('pharmacy_detail.member_share') %></div><div class="value sm num"><%= formatEGP(row.patient_share_piasters) %></div></div>
+  <div class="stat"><div class="label"><%= t('pharmacy_detail.claim_net_pharmacy') %></div><div class="value sm num"><%= formatEGP(row.net_payable_piasters) %></div></div>
 </div>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Details Dispenses</h2>
+    <h2><%= t('pharmacy_detail.details_dispenses') %></h2>
     <dl class="kv">
-      <dt>Dispense no.</dt><dd class="num"><%= row.dispense_no %></dd>
-      <dt>Pharmacy</dt><dd><%= row.pharmacy_name %></dd>
-      <dt>Pharmacist</dt><dd><%= row.pharmacist_name || '—' %></dd>
-      <dt>Service code</dt><dd class="num"><% if (row.service_code) { %><a href="/s/<%= row.service_code %>"><%= row.service_code %></a><% } else { %>—<% } %></dd>
-      <dt>Request</dt><dd class="num"><% if (row.request_no) { %><a href="/s/<%= row.request_no %>"><%= row.request_no %></a><% } else { %>—<% } %></dd>
-      <dt>Claim</dt><dd class="num"><% if (row.claim_no && claimHref(row.claim_id)) { %><a href="<%= claimHref(row.claim_id) %>"><%= row.claim_no %></a><% } else if (row.claim_no) { %><%= row.claim_no %><% } else { %>—<% } %></dd>
-      <dt>Approval pre-approvals</dt><dd class="num"><% if (row.auth_no && authHref(row.pre_auth_id)) { %><a href="<%= authHref(row.pre_auth_id) %>"><%= row.auth_no %></a><% } else if (row.auth_no) { %><%= row.auth_no %><% } else { %>without approval<% } %></dd>
-      <% if (row.note) { %><dt>Note</dt><dd><%= row.note %></dd><% } %>
+      <dt><%= t('claims_detail.dispense_no') %></dt><dd class="num"><%= row.dispense_no %></dd>
+      <dt><%= t('member_dispenses.pharmacy') %></dt><dd><%= row.pharmacy_name %></dd>
+      <dt><%= t('pharmacy_detail.pharmacist') %></dt><dd><%= row.pharmacist_name || '—' %></dd>
+      <dt><%= t('approvals_detail.service_code') %></dt><dd class="num"><% if (row.service_code) { %><a href="/s/<%= row.service_code %>"><%= row.service_code %></a><% } else { %>—<% } %></dd>
+      <dt><%= t('approvals_detail.request') %></dt><dd class="num"><% if (row.request_no) { %><a href="/s/<%= row.request_no %>"><%= row.request_no %></a><% } else { %>—<% } %></dd>
+      <dt><%= t('approvals_detail.claim') %></dt><dd class="num"><% if (row.claim_no && claimHref(row.claim_id)) { %><a href="<%= claimHref(row.claim_id) %>"><%= row.claim_no %></a><% } else if (row.claim_no) { %><%= row.claim_no %><% } else { %>—<% } %></dd>
+      <dt><%= t('pharmacy_detail.approval_pre_approvals') %></dt><dd class="num"><% if (row.auth_no && authHref(row.pre_auth_id)) { %><a href="<%= authHref(row.pre_auth_id) %>"><%= row.auth_no %></a><% } else if (row.auth_no) { %><%= row.auth_no %><% } else { %>without approval<% } %></dd>
+      <% if (row.note) { %><dt><%= t('pharmacy_detail.note') %></dt><dd><%= row.note %></dd><% } %>
     </dl>
   </div>
 
   <div class="card">
-    <h2>Claim status</h2>
+    <h2><%= t('member_request-detail.claim_status') %></h2>
     <dl class="kv">
-      <dt>Status</dt><dd><span class="badge <%= tone(row.claim_status) %>"><%= CLAIM_STATUS[row.claim_status] || '—' %></span></dd>
-      <dt>Net Claim</dt><dd class="num"><%= formatEGP(row.net_payable_piasters) %></dd>
-      <dt>Paid</dt><dd class="num"><%= formatEGP(row.paid_piasters || 0) %></dd>
+      <dt><%= t('approvals_list.status') %></dt><dd><span class="badge <%= tone(row.claim_status) %>"><%= CLAIM_STATUS[row.claim_status] || '—' %></span></dd>
+      <dt><%= t('pharmacy_detail.net_claim') %></dt><dd class="num"><%= formatEGP(row.net_payable_piasters) %></dd>
+      <dt><%= t('claims_list.paid') %></dt><dd class="num"><%= formatEGP(row.paid_piasters || 0) %></dd>
     </dl>
     <% if (canOpenClaim && row.claim_id) { %>
-    <% if (claimHref(row.claim_id)) { %><div class="actions-row"><a class="btn btn-outline" href="<%= claimHref(row.claim_id) %>">Open Claim</a></div><% } %>
+    <% if (claimHref(row.claim_id)) { %><div class="actions-row"><a class="btn btn-outline" href="<%= claimHref(row.claim_id) %>"><%= t('pharmacy_detail.open_claim') %></a></div><% } %>
     <% } %>
-    <p class="hint">The dispense is recorded on the member account and the claim reaches Claims automatically.</p>
+    <p class="hint"><%= t('pharmacy_detail.the_dispense_is_recorded_on_the_member_a') %></p>
   </div>
 </div>
 
 <div class="card">
-  <h2>Drugs dispensed</h2>
+  <h2><%= t('pharmacy_detail.drugs_dispensed') %></h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Drug code</th><th>Drug</th><th>Active ingredient</th><th>Dose and duration</th><th>Total units</th><th>Packs</th><th>Public price</th>
+      <thead><tr><th><%= t('pharmacy_detail.drug_code') %></th><th><%= t('pharmacy_detail.drug') %></th><th><%= t('pharmacy_detail.active_ingredient') %></th><th><%= t('pharmacy_detail.dose_and_duration') %></th><th><%= t('pharmacy_detail.total_units') %></th><th><%= t('pharmacy_detail.packs') %></th><th><%= t('member_dispenses.public_price') %></th>
       <tbody>
         <% items.forEach((it) => { %>
         <tr>

@@ -1,33 +1,33 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Drug Catalog</h1>
+    <h1><%= t('nav.drug_catalog') %></h1>
     <p class="muted">Every drug has a fixed code (DRG-0001), a public price, a contract price, and a member share with its cap.</p>
   </div>
   <form method="get" action="/drugs" class="search-form">
     <input name="q" value="<%= term %>" placeholder="Search by code, trade name or active ingredient">
-    <button class="btn btn-primary" type="submit">Search</button>
+    <button class="btn btn-primary" type="submit"><%= t('pharmacy_drugs.search') %></button>
   </form>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">No drugs match the search.</div>
+    <div class="empty"><%= t('pharmacy_drugs.no_drugs_match_the_search') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th>Drug code</th><th>Trade name</th><th>Active ingredient</th><th>Form/Strength</th><th>Pack</th>
-          <th>Public price</th><% if (canSeeCost) { %><th>Contract price</th><% } %>
-          <th>Member share</th><th>Share cap</th><th>Share per pack</th>
+          <th><%= t('pharmacy_detail.drug_code') %></th><th><%= t('pharmacy_drugs.trade_name') %></th><th><%= t('pharmacy_detail.active_ingredient') %></th><th><%= t('pharmacy_drugs.form_strength') %></th><th><%= t('pharmacy_drugs.pack') %></th>
+          <th><%= t('member_dispenses.public_price') %></th><% if (canSeeCost) { %><th><%= t('member_request-detail.contract_price') %></th><% } %>
+          <th><%= t('pharmacy_detail.member_share') %></th><th><%= t('member_request-detail.share_cap') %></th><th><%= t('pharmacy_drugs.share_per_pack') %></th>
         </tr>
       </thead>
       <tbody>
         <% rows.forEach((d) => { %>
         <tr>
           <td class="num"><%= d.code %></td>
-          <td><%= d.trade_name %><% if (d.chronic) { %> <span class="badge info">Chronic</span><% } %></td>
+          <td><%= d.trade_name %><% if (d.chronic) { %> <span class="badge info"><%= t('member_dashboard.chronic') %></span><% } %></td>
           <td><%= d.active_ingredient %></td>
           <td><%= [d.form, d.strength].filter(Boolean).join(' — ') || '—' %></td>
           <td><small><%= d.packLabel %></small></td>

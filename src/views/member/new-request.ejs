@@ -1,10 +1,10 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>New approval request</h1>
+    <h1><%= t('member_new-request.new_approval_request') %></h1>
     <p class="muted">Choose the service and provider, then enter the medical recommendation and estimated amount.</p>
   </div>
-  <a class="btn btn-outline" href="/member">Back</a>
+  <a class="btn btn-outline" href="/member"><%= t('error.back') %></a>
 </div>
 
 <% if (preAuths && preAuths.length) { %>
@@ -20,9 +20,9 @@
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
       <label>
-        <span>Service</span>
+        <span><%= t('approvals_list.service') %></span>
         <select name="service_id" id="service_id" required>
-          <option value="">— Select —</option>
+          <option value=""><%= t('member_new-request.select') %></option>
           <% services.forEach((s) => { %>
             <option value="<%= s.id %>"
               data-price="<%= formatEGP(s.contract_price_piasters) %>"
@@ -37,9 +37,9 @@
         <small class="hint" id="service-hint"></small>
       </label>
       <label>
-        <span>Provider</span>
+        <span><%= t('role.provider') %></span>
         <select name="provider_id" id="provider_id" required>
-          <option value="">— Select —</option>
+          <option value=""><%= t('member_new-request.select') %></option>
           <% providers.forEach((p) => { %>
             <option value="<%= p.id %>" <%= String(form.provider_id || '') === String(p.id) ? 'selected' : '' %>>
               <%= label(p) %><%= p.specialty_name ? ' — ' + p.specialty_name : '' %><%= p.city ? ' — ' + p.city : '' %>
@@ -49,21 +49,21 @@
         <small class="hint" id="provider-hint"></small>
       </label>
       <label>
-        <span>Estimated amount (EGP)</span>
+        <span><%= t('member_new-request.estimated_amount_egp') %></span>
         <input type="text" name="estimated_amount" dir="ltr" inputmode="decimal" placeholder="1200.00"
                value="<%= form.estimated_amount || '' %>" required>
-        <small class="hint">If the amount exceeds the provider price list, the list price is used.</small>
+        <small class="hint"><%= t('member_new-request.if_the_amount_exceeds_the_provider_price') %></small>
       </label>
     </div>
     <label>
-      <span>Medical recommendation</span>
+      <span><%= t('approvals_detail.medical_recommendation') %></span>
       <textarea name="medical_recommendation" maxlength="1000" required
         placeholder="Complaint, initial diagnosis and doctor request..."><%= form.medical_recommendation || '' %></textarea>
-      <small class="hint">Up to 1000 characters. The request goes to Approvals immediately.</small>
+      <small class="hint"><%= t('member_new-request.up_to_1000_characters_the_request_goes_t') %></small>
     </label>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit">Submit request</button>
-      <a class="btn btn-outline" href="/member">Cancel</a>
+      <button class="btn btn-primary" type="submit"><%= t('member_new-request.submit_request') %></button>
+      <a class="btn btn-outline" href="/member"><%= t('common.cancel') %></a>
     </div>
   </form>
 </div>

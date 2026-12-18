@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Request <span class="num"><%= request.request_no %></span></h1>
+    <h1><%= t('approvals_detail.request') %> <span class="num"><%= request.request_no %></span></h1>
     <p class="muted">For member <%= request.member_name %><% if (request.employee_no) { %> — employee no. <span class="num"><%= request.employee_no %></span><% } %> — <%= formatDateTime(request.created_at) %></p>
   </div>
   <span class="badge <%= tone(request.status) %>"><%= statusLabel(request.status) %></span>
@@ -9,34 +9,34 @@
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Request details</h2>
+    <h2><%= t('approvals_detail.request_details') %></h2>
     <dl class="kv">
-      <dt>Service code</dt><dd class="num"><% if (request.svc_code) { %><a href="/s/<%= request.svc_code %>"><%= request.svc_code %></a><% } else { %>—<% } %></dd>
-      <% if (request.visit_id) { %><dt>Encounter no.</dt><dd class="num"><a href="/visits/<%= request.visit_id %>"><%= request.visit_no || 'Open encounter' %></a></dd><% } %>
-      <dt>Service</dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
-      <dt>Provider</dt><dd><%= request.provider_name %></dd>
-      <dt>Estimated amount</dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
-      <dt>Your list price</dt><dd class="num"><%= formatEGP(request.contract_price_piasters) %></dd>
-      <dt>Claim</dt><dd class="num"><%= request.claim_no || 'Not created yet' %></dd>
+      <dt><%= t('approvals_detail.service_code') %></dt><dd class="num"><% if (request.svc_code) { %><a href="/s/<%= request.svc_code %>"><%= request.svc_code %></a><% } else { %>—<% } %></dd>
+      <% if (request.visit_id) { %><dt><%= t('approvals_detail.encounter_no') %></dt><dd class="num"><a href="/visits/<%= request.visit_id %>"><%= request.visit_no || 'Open encounter' %></a></dd><% } %>
+      <dt><%= t('approvals_list.service') %></dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
+      <dt><%= t('role.provider') %></dt><dd><%= request.provider_name %></dd>
+      <dt><%= t('approvals_list.estimated_amount') %></dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
+      <dt><%= t('portal_claim-detail.your_list_price') %></dt><dd class="num"><%= formatEGP(request.contract_price_piasters) %></dd>
+      <dt><%= t('approvals_detail.claim') %></dt><dd class="num"><%= request.claim_no || 'Not created yet' %></dd>
     </dl>
-    <h3 style="margin-top:1rem">Medical recommendation</h3>
+    <h3 style="margin-top:1rem"><%= t('approvals_detail.medical_recommendation') %></h3>
     <p><%= request.medical_recommendation %></p>
   </div>
 
   <div class="card">
-    <h2>Decision status</h2>
+    <h2><%= t('portal_request-detail.decision_status') %></h2>
     <% if (request.decided_at) { %>
       <dl class="kv">
-        <dt>Decision</dt><dd><span class="badge <%= tone(request.status) %>"><%= statusLabel(request.status) %></span></dd>
-        <dt>Date</dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
-        <% if (request.decision_reason) { %><dt>Notes</dt><dd><%= request.decision_reason %></dd><% } %>
+        <dt><%= t('approvals_detail.decision') %></dt><dd><span class="badge <%= tone(request.status) %>"><%= statusLabel(request.status) %></span></dd>
+        <dt><%= t('approvals_list.date') %></dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
+        <% if (request.decision_reason) { %><dt><%= t('approvals_detail.notes') %></dt><dd><%= request.decision_reason %></dd><% } %>
       </dl>
     <% } else { %>
-      <p class="muted">The request is still awaiting an Approvals decision. No action is needed from you now.</p>
+      <p class="muted"><%= t('portal_request-detail.the_request_is_still_awaiting_an_approva') %></p>
     <% } %>
     <div class="form-actions">
-      <a class="btn btn-outline" href="/portal/requests">Back to requests</a>
-      <% if (request.claim_no) { %><a class="btn btn-primary" href="/portal/claims">My claims</a><% } %>
+      <a class="btn btn-outline" href="/portal/requests"><%= t('portal_new-request.back_to_requests') %></a>
+      <% if (request.claim_no) { %><a class="btn btn-primary" href="/portal/claims"><%= t('portal_request-detail.my_claims') %></a><% } %>
     </div>
   </div>
 </div>

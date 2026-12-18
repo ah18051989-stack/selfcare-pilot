@@ -1,27 +1,27 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>New approval request</h1>
+    <h1><%= t('member_new-request.new_approval_request') %></h1>
     <p class="muted">
       <%= provider.name %> — <%= PROVIDER_TYPES[provider.type] || provider.type %>.
       The request is recorded under the member, appears in the Approvals queue and on the member account, and is checked against pre-approval rules and annual limits.
     </p>
   </div>
-  <a class="btn btn-outline" href="/portal/requests">Back to requests</a>
+  <a class="btn btn-outline" href="/portal/requests"><%= t('portal_new-request.back_to_requests') %></a>
 </div>
 
 <% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Request details</h2>
+    <h2><%= t('approvals_detail.request_details') %></h2>
     <form method="post" action="/portal/requests" class="stack" id="provider-request-form">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="form-grid">
         <label>
-          <span>Member</span>
+          <span><%= t('role.member') %></span>
           <select name="member_id" id="member_id" required>
-            <option value="">— Select —</option>
+            <option value=""><%= t('member_new-request.select') %></option>
             <% members.forEach((m) => { %>
               <option value="<%= m.id %>" <%= String(form.member_id || '') === String(m.id) ? 'selected' : '' %>>
                 <%= m.full_name %><%= m.employee_no ? ' — ' + m.employee_no : '' %>
@@ -32,9 +32,9 @@
         </label>
 
         <label>
-          <span>Service (from your price list)</span>
+          <span><%= t('portal_new-request.service_from_your_price_list') %></span>
           <select name="service_id" id="service_id" required>
-            <option value="">— Select —</option>
+            <option value=""><%= t('member_new-request.select') %></option>
             <% prices.forEach((row) => { %>
               <option value="<%= row.service.id %>"
                 data-price="<%= row.price %>"
@@ -51,37 +51,37 @@
         </label>
 
         <label>
-          <span>Estimated cost (EGP)</span>
+          <span><%= t('portal_new-request.estimated_cost_egp') %></span>
           <input name="amount" id="amount" dir="ltr" inputmode="decimal" required
                  value="<%= form.amount || '' %>" placeholder="1200.00">
         </label>
 
         <label>
-          <span>Notes (optional)</span>
+          <span><%= t('portal_new-request.notes_optional') %></span>
           <input name="notes" maxlength="400" value="<%= form.notes || '' %>" placeholder="e.g. Sessions start next week">
         </label>
       </div>
 
       <label>
-        <span>Diagnosis and medical recommendation</span>
+        <span><%= t('portal_new-request.diagnosis_and_medical_recommendation') %></span>
         <textarea name="diagnosis" maxlength="900" required
           placeholder="Complaint, diagnosis and doctor request…"><%= form.diagnosis || '' %></textarea>
         <%- include('../partials/icd10-field', { value: form.diagnosis_code }) %>
 
-        <small class="hint">Up to 900 characters. The request goes to Approvals immediately.</small>
+        <small class="hint"><%= t('portal_new-request.up_to_900_characters_the_request_goes_to') %></small>
       </label>
 
       <div class="form-actions">
-        <button class="btn btn-primary" type="submit">Record request</button>
-        <a class="btn btn-outline" href="/portal/requests">Cancel</a>
+        <button class="btn btn-primary" type="submit"><%= t('portal_new-request.record_request') %></button>
+        <a class="btn btn-outline" href="/portal/requests"><%= t('common.cancel') %></a>
       </div>
     </form>
   </div>
 
   <div class="card">
-    <h2>Request rules</h2>
+    <h2><%= t('portal_new-request.request_rules') %></h2>
     <div id="rules-box" class="rules-box">
-      <p class="muted">Select the member and service to see the rules and estimated share.</p>
+      <p class="muted"><%= t('portal_new-request.select_the_member_and_service_to_see_the') %></p>
     </div>
     <p class="hint">
       Rules apply automatically: a service that needs no pre-approval is approved instantly and creates a claim,

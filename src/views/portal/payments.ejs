@@ -1,27 +1,27 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Payments</h1>
-    <p class="muted">Every amount transferred to you or your hospital, reconciled against claims.</p>
+    <h1><%= t('nav.payments') %></h1>
+    <p class="muted"><%= t('portal_payments.every_amount_transferred_to_you_or_your_') %></p>
   </div>
-  <a class="btn btn-outline" href="/portal/claims">Claims</a>
+  <a class="btn btn-outline" href="/portal/claims"><%= t('nav_group.claims') %></a>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Total paid</div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
-  <div class="stat"><div class="label">Payments</div><div class="value"><%= totals.batches_count || 0 %></div></div>
-  <div class="stat"><div class="label">Total due</div><div class="value sm num"><%= formatEGP(totals.net_total || 0) %></div></div>
-  <div class="stat"><div class="label">Remaining</div><div class="value sm num"><%= formatEGP(totals.due_total || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_payments.total_paid') %></div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('nav.payments') %></div><div class="value"><%= totals.batches_count || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_payments.total_due') %></div><div class="value sm num"><%= formatEGP(totals.net_total || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('approvals_detail.remaining') %></div><div class="value sm num"><%= formatEGP(totals.due_total || 0) %></div></div>
 </div>
 
 <div class="card">
-  <h2>Batch payments</h2>
+  <h2><%= t('portal_payments.batch_payments') %></h2>
   <% if (!batches.length) { %>
-    <div class="empty">No batch payments yet.</div>
+    <div class="empty"><%= t('portal_payments.no_batch_payments_yet') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Payment</th><th>Date</th><th>Claims</th><th>Total</th><th>Method</th><th>Reference</th></tr></thead>
+      <thead><tr><th><%= t('claims_detail.payment') %></th><th><%= t('approvals_list.date') %></th><th><%= t('nav_group.claims') %></th><th><%= t('portal_payments.total') %></th><th><%= t('claims_detail.method') %></th><th><%= t('claims_detail.reference') %></th></tr></thead>
       <tbody>
         <% batches.forEach((b) => { %>
         <tr>
@@ -40,13 +40,13 @@
 </div>
 
 <div class="card">
-  <h2>Payment history</h2>
+  <h2><%= t('claims_detail.payment_history') %></h2>
   <% if (!payments.length) { %>
-    <div class="empty">No payments recorded yet.</div>
+    <div class="empty"><%= t('portal_payments.no_payments_recorded_yet') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Date</th><th>Claim</th><th>Service</th><th>Amount</th><th>Method</th><th>Payment</th></tr></thead>
+      <thead><tr><th><%= t('approvals_list.date') %></th><th><%= t('approvals_detail.claim') %></th><th><%= t('approvals_list.service') %></th><th><%= t('claims_detail.amount') %></th><th><%= t('claims_detail.method') %></th><th><%= t('claims_detail.payment') %></th></tr></thead>
       <tbody>
         <% payments.forEach((p) => { %>
         <tr>

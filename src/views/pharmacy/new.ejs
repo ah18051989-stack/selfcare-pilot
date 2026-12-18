@@ -1,42 +1,42 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>New dispense</h1>
+    <h1><%= t('pharmacy_new.new_dispense') %></h1>
     <p class="muted">Enter the member (employee no. or ID) and select drugs — the system calculates the member share and deducts from a chronic pre-approval.</p>
   </div>
-  <a class="btn btn-outline" href="/dispense">History Dispenses</a>
+  <a class="btn btn-outline" href="/dispense"><%= t('pharmacy_detail.history_dispenses') %></a>
 </div>
 
 <% if (error) { %><div class="flash flash-bad" style="margin-bottom:1rem"><%= error %></div><% } %>
 
 <div class="card">
-  <h2>1) Member</h2>
+  <h2><%= t('pharmacy_new.1_member') %></h2>
   <form method="get" action="/dispense/new" class="search-form">
     <input name="member" value="<%= code %>" placeholder="codeMember — e.g.: EMP-1001" required>
-    <button class="btn btn-primary" type="submit">Search</button>
+    <button class="btn btn-primary" type="submit"><%= t('pharmacy_drugs.search') %></button>
   </form>
   <% if (member) { %>
   <div class="grid cols-3" style="margin-top:1rem">
-    <div class="stat"><div class="label">Member</div><div class="value sm"><%= member.full_name %></div></div>
-    <div class="stat"><div class="label">No. employee</div><div class="value sm num"><%= member.employee_no || '—' %></div></div>
-    <div class="stat"><div class="label">email</div><div class="value sm num"><%= member.email %></div></div>
+    <div class="stat"><div class="label"><%= t('role.member') %></div><div class="value sm"><%= member.full_name %></div></div>
+    <div class="stat"><div class="label"><%= t('pharmacy_new.no_employee') %></div><div class="value sm num"><%= member.employee_no || '—' %></div></div>
+    <div class="stat"><div class="label"><%= t('pharmacy_new.email') %></div><div class="value sm num"><%= member.email %></div></div>
   </div>
   <% } %>
 </div>
 
 <% if (member) { %>
 <div class="card">
-  <h2>2) Active pre-approvals</h2>
+  <h2><%= t('pharmacy_new.2_active_pre_approvals') %></h2>
   <% if (!auths.length) { %>
     <div class="empty">No active pre-approval for the member. Dispenses recorded directly with the member shareMember.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>No.</th><th>Type</th><th>Services</th><th>Validity</th><th>Remaining</th><th>Cap Remaining</th></tr></thead>
+      <thead><tr><th>No.</th><th><%= t('approvals_detail.type') %></th><th><%= t('member_dashboard.services') %></th><th><%= t('member_dashboard.validity') %></th><th><%= t('approvals_detail.remaining') %></th><th><%= t('pharmacy_new.cap_remaining') %></th></tr></thead>
       <tbody>
         <% auths.forEach((a) => { %>
         <tr>
-          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info">Chronic</span><% } %></td>
+          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info"><%= t('member_dashboard.chronic') %></span><% } %></td>
           <td><%= a.kind === 'chronic' ? 'Approval Chronic Recurring' : 'Pre-approval' %></td>
           <td><%= a.service_names %></td>
           <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
@@ -51,30 +51,30 @@
 </div>
 
 <div class="card">
-  <h2>3) Drugs</h2>
+  <h2><%= t('pharmacy_new.3_drugs') %></h2>
   <form method="get" action="/dispense/new" class="search-form">
     <input type="hidden" name="member" value="<%= member.employee_no || member.id %>">
     <input name="q" value="<%= term %>" placeholder="Search by drug code, trade name or active ingredient">
-    <button class="btn btn-outline" type="submit">Search</button>
+    <button class="btn btn-outline" type="submit"><%= t('pharmacy_drugs.search') %></button>
   </form>
 
   <form method="post" action="/dispense" class="stack" style="margin-top:1rem">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="hidden" name="member_code" value="<%= member.employee_no || member.id %>">
 
-    <label><span>Approval pre-approvals (Optional)</span>
+    <label><span><%= t('pharmacy_new.approval_pre_approvals_optional') %></span>
       <select name="pre_auth_id">
-        <option value="">without approval — Direct dispense</option>
+        <option value=""><%= t('pharmacy_new.without_approval_direct_dispense') %></option>
         <% auths.forEach((a) => { %>
         <option value="<%= a.id %>"><%= a.auth_no %> — <%= a.kind === 'chronic' ? 'Chronic' : 'pre-approval' %> — remaining <%= Math.max(0, a.quantity_limit - a.quantity_used) %></option>
         <% }) %>
       </select>
-      <small class="hint">If you pick an approval, one use and its value are deducted Dispenses from its cap.</small>
+      <small class="hint"><%= t('pharmacy_new.if_you_pick_an_approval_one_use_and_its_') %></small>
     </label>
 
     <div class="table-wrap">
       <table>
-        <thead><tr><th></th><th>Drug code</th><th>Drug</th><th>Pack</th><th>Public price</th><th>Contract price</th><th>Pack share</th><th>Dose per intake</th><th>Times/day</th><th>Days</th></tr></thead>
+        <thead><tr><th></th><th><%= t('pharmacy_detail.drug_code') %></th><th><%= t('pharmacy_detail.drug') %></th><th><%= t('pharmacy_drugs.pack') %></th><th><%= t('member_dispenses.public_price') %></th><th><%= t('member_request-detail.contract_price') %></th><th><%= t('pharmacy_new.pack_share') %></th><th><%= t('pharmacy_new.dose_per_intake') %></th><th><%= t('pharmacy_new.times_day') %></th><th><%= t('pharmacy_new.days') %></th></tr></thead>
         <tbody>
           <% drugs.forEach((d) => { %>
           <tr>
@@ -99,29 +99,29 @@
     </div>
 
     <div class="form-grid">
-      <label><span>Note on Dispenses (Optional)</span><input name="note" maxlength="300" placeholder="e.g.: Monthly dispense with usage instructions"></label>
+      <label><span><%= t('pharmacy_new.note_on_dispenses_optional') %></span><input name="note" maxlength="300" placeholder="e.g.: Monthly dispense with usage instructions"></label>
       <label class="check" style="align-items:center">
         <input type="checkbox" name="confirm_recent" value="1">
-        <span>Confirm Dispenses even if the same drug was dispensed recently</span>
+        <span><%= t('pharmacy_new.confirm_dispenses_even_if_the_same_drug_') %></span>
       </label>
     </div>
 
     <div class="card" style="box-shadow:none;border:1px dashed var(--border,#dbe4e8)">
-      <h2 style="font-size:1rem">Breakdown Dispenses before confirming</h2>
-      <div id="preview" class="table-wrap"><p class="muted">Select Drugs and enter the dose andValidity to show the breakdown.</p></div>
+      <h2 style="font-size:1rem"><%= t('pharmacy_new.breakdown_dispenses_before_confirming') %></h2>
+      <div id="preview" class="table-wrap"><p class="muted"><%= t('pharmacy_new.select_drugs_and_enter_the_dose_andvalid') %></p></div>
       <div id="preview-total" class="hint"></div>
     </div>
 
-    <div class="form-actions"><button class="btn btn-primary" type="submit">Execute Dispenses</button></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('pharmacy_new.execute_dispenses') %></button></div>
   </form>
 </div>
 
 <% if (recent.length) { %>
 <div class="card">
-  <h2>Latest dispenses forMember</h2>
+  <h2><%= t('pharmacy_new.latest_dispenses_formember') %></h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Dispense no.</th><th>Drugs</th><th>Pharmacy</th><th>member share</th><th>Date</th></tr></thead>
+      <thead><tr><th><%= t('claims_detail.dispense_no') %></th><th><%= t('member_dispenses.drugs') %></th><th><%= t('member_dispenses.pharmacy') %></th><th><%= t('pharmacy_new.member_share') %></th><th><%= t('approvals_list.date') %></th></tr></thead>
       <tbody>
         <% recent.forEach((d) => { %>
         <tr>

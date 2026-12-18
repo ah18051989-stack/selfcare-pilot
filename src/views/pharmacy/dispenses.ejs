@@ -1,30 +1,30 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Dispensing</h1>
+    <h1><%= t('nav.dispensing') %></h1>
     <p class="muted">
       Unified dispensing across all pharmacies: every dispense gets a code (DSP-2026-0001) and generates a claim for the pharmacy,
       deducted from a chronic pre-approval when one exists.
     </p>
   </div>
-  <% if (canDispense) { %><a class="btn btn-primary" href="/dispense/new">+ New Dispense</a><% } %>
+  <% if (canDispense) { %><a class="btn btn-primary" href="/dispense/new"><%= t('pharmacy_dispenses.new_dispense') %></a><% } %>
 </div>
 
 <div class="grid cols-3">
-  <div class="stat"><div class="label">Operations count Dispenses</div><div class="value"><%= totals.total || 0 %></div></div>
-  <div class="stat"><div class="label">Total member share</div><div class="value sm num"><%= formatEGP(totals.share || 0) %></div></div>
-  <div class="stat"><div class="label">Net payable to pharmacies</div><div class="value sm num"><%= formatEGP(totals.net || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('pharmacy_dispenses.operations_count_dispenses') %></div><div class="value"><%= totals.total || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('pharmacy_dispenses.total_member_share') %></div><div class="value sm num"><%= formatEGP(totals.share || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('pharmacy_dispenses.net_payable_to_pharmacies') %></div><div class="value sm num"><%= formatEGP(totals.net || 0) %></div></div>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">No dispenses yet.</div>
+    <div class="empty"><%= t('pharmacy_dispenses.no_dispenses_yet') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>Dispense no.</th><th>Member</th><th>Pharmacy</th><th>Items</th><th>Public price</th>
-        <th>Contract price</th><th>Member share</th><th>Claim net</th><th>Claim</th><th>Approval</th><th>Date</th></tr>
+        <tr><th><%= t('claims_detail.dispense_no') %></th><th><%= t('role.member') %></th><th><%= t('member_dispenses.pharmacy') %></th><th><%= t('pharmacy_dispenses.items') %></th><th><%= t('member_dispenses.public_price') %></th>
+        <th><%= t('member_request-detail.contract_price') %></th><th><%= t('pharmacy_detail.member_share') %></th><th><%= t('pharmacy_dispenses.claim_net') %></th><th><%= t('approvals_detail.claim') %></th><th><%= t('member_dispenses.approval') %></th><th><%= t('approvals_list.date') %></th></tr>
       </thead>
       <tbody>
         <% rows.forEach((d) => { %>

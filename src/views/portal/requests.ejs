@@ -1,33 +1,33 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Approval requests</h1>
+    <h1><%= t('approvals_list.approval_requests') %></h1>
     <p class="muted">Requests members submitted to <%= provider.name %>, plus the ones you or your facility recorded. Approvals makes the decision and you see the status as it changes.</p>
   </div>
-  <a class="btn btn-primary" href="/portal/requests/new">+ New approval request</a>
+  <a class="btn btn-primary" href="/portal/requests/new"><%= t('member_dashboard.new_approval_request') %></a>
 </div>
 
 <%- include('../partials/approvals-tabs') %>
 
 <div class="grid cols-3">
-  <div class="stat"><div class="label">Open</div><div class="value"><%= counts.open_count || 0 %></div></div>
-  <div class="stat"><div class="label">Approved</div><div class="value"><%= counts.approved || 0 %></div></div>
-  <div class="stat"><div class="label">Rejected</div><div class="value"><%= counts.rejected || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_requests.open') %></div><div class="value"><%= counts.open_count || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('status.approved') %></div><div class="value"><%= counts.approved || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('status.rejected') %></div><div class="value"><%= counts.rejected || 0 %></div></div>
 </div>
 
 <div class="tabs">
-  <a href="/portal/requests?tab=open" class="<%= tab === 'open' ? 'active' : '' %>">Open</a>
-  <a href="/portal/requests?tab=decided" class="<%= tab === 'decided' ? 'active' : '' %>">Decided</a>
-  <a href="/portal/requests?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">All</a>
+  <a href="/portal/requests?tab=open" class="<%= tab === 'open' ? 'active' : '' %>"><%= t('portal_requests.open') %></a>
+  <a href="/portal/requests?tab=decided" class="<%= tab === 'decided' ? 'active' : '' %>"><%= t('approvals_list.decided') %></a>
+  <a href="/portal/requests?tab=all" class="<%= tab === 'all' ? 'active' : '' %>"><%= t('approvals_list.all') %></a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">No requests in this section.</div>
+    <div class="empty"><%= t('approvals_list.no_requests_in_this_section') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Request</th><th>Member</th><th>Service</th><th>Facility / doctor</th><th>Estimated amount</th><th>Claim</th><th>Status</th><th>Date</th><th></th></tr></thead>
+      <thead><tr><th><%= t('approvals_detail.request') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th><th><%= t('portal_requests.facility_doctor') %></th><th><%= t('approvals_list.estimated_amount') %></th><th><%= t('approvals_detail.claim') %></th><th><%= t('approvals_list.status') %></th><th><%= t('approvals_list.date') %></th><th></th></tr></thead>
       <tbody>
         <% rows.forEach((r) => { %>
         <tr>
@@ -39,7 +39,7 @@
           <td class="num"><%= r.claim_no || '—' %></td>
           <td><span class="badge <%= tone(r.status) %>"><%= statusLabel(r.status) %></span></td>
           <td class="num"><%= formatDate(r.created_at) %></td>
-          <td><a class="btn btn-outline btn-sm" href="/portal/requests/<%= r.id %>">Details</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/portal/requests/<%= r.id %>"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>
       </tbody>

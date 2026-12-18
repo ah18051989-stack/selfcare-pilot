@@ -7,28 +7,28 @@
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Awaiting pricing</div><div class="value"><%= totals.received || 0 %></div></div>
-  <div class="stat"><div class="label">Open (calculated / partial)</div><div class="value"><%= totals.open_count || 0 %></div></div>
-  <div class="stat"><div class="label">Total net payable</div><div class="value sm num"><%= formatEGP(totals.net_total || 0) %></div></div>
-  <div class="stat"><div class="label">Paid</div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_list.awaiting_pricing') %></div><div class="value"><%= totals.received || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_claims.open_calculated_partial') %></div><div class="value"><%= totals.open_count || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_claims.total_net_payable') %></div><div class="value sm num"><%= formatEGP(totals.net_total || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_list.paid') %></div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
 </div>
 
 <div class="tabs">
-  <a href="/portal/claims?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">All</a>
-  <a href="/portal/claims?tab=received" class="<%= tab === 'received' ? 'active' : '' %>">Awaiting pricing</a>
-  <a href="/portal/claims?tab=calculated" class="<%= tab === 'calculated' ? 'active' : '' %>">Calculated</a>
-  <a href="/portal/claims?tab=partially_paid" class="<%= tab === 'partially_paid' ? 'active' : '' %>">Partially paid</a>
-  <a href="/portal/claims?tab=paid" class="<%= tab === 'paid' ? 'active' : '' %>">Paid</a>
-  <a href="/portal/claims?tab=rejected" class="<%= tab === 'rejected' ? 'active' : '' %>">Rejected</a>
+  <a href="/portal/claims?tab=all" class="<%= tab === 'all' ? 'active' : '' %>"><%= t('approvals_list.all') %></a>
+  <a href="/portal/claims?tab=received" class="<%= tab === 'received' ? 'active' : '' %>"><%= t('claims_list.awaiting_pricing') %></a>
+  <a href="/portal/claims?tab=calculated" class="<%= tab === 'calculated' ? 'active' : '' %>"><%= t('status.calculated') %></a>
+  <a href="/portal/claims?tab=partially_paid" class="<%= tab === 'partially_paid' ? 'active' : '' %>"><%= t('status.partially_paid') %></a>
+  <a href="/portal/claims?tab=paid" class="<%= tab === 'paid' ? 'active' : '' %>"><%= t('claims_list.paid') %></a>
+  <a href="/portal/claims?tab=rejected" class="<%= tab === 'rejected' ? 'active' : '' %>"><%= t('status.rejected') %></a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">No claims in this section.</div>
+    <div class="empty"><%= t('claims_list.no_claims_in_this_section') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Claim</th><th>Request</th><th>Member</th><th>Service</th><th>Invoice amount</th><th>Net payable</th><th>Paid</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th><%= t('approvals_detail.claim') %></th><th><%= t('approvals_detail.request') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th><th><%= t('claims_list.invoice_amount') %></th><th><%= t('claims_list.net_payable') %></th><th><%= t('claims_list.paid') %></th><th><%= t('approvals_list.status') %></th><th></th></tr></thead>
       <tbody>
         <% rows.forEach((c) => { %>
         <tr>
@@ -40,7 +40,7 @@
           <td class="num"><%= formatEGP(c.net_payable_piasters) %></td>
           <td class="num"><%= formatEGP(c.paid_piasters) %></td>
           <td><span class="badge <%= tone(c.status) %>"><%= CLAIM_LABEL[c.status] %></span></td>
-          <td><a class="btn btn-outline btn-sm" href="/portal/claims/<%= c.id %>">Details</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/portal/claims/<%= c.id %>"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>
       </tbody>

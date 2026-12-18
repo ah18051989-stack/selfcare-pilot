@@ -1,19 +1,19 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>My Claims</h1>
-    <p class="muted">Claims created after Approvals approved your requests.</p>
+    <h1><%= t('nav.my_claims') %></h1>
+    <p class="muted"><%= t('member_claims.claims_created_after_approvals_approved_') %></p>
   </div>
 </div>
 <div class="card">
   <% if (!claims.length) { %>
-    <div class="empty">No claims yet.</div>
+    <div class="empty"><%= t('member_claims.no_claims_yet') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>Claim</th><th>Service</th><th>Provider</th><th>Invoice amount</th>
-        <th>Your share</th><th>Net payable</th><th>Paid</th><th>Status</th></tr>
+        <tr><th><%= t('approvals_detail.claim') %></th><th><%= t('approvals_list.service') %></th><th><%= t('role.provider') %></th><th><%= t('claims_list.invoice_amount') %></th>
+        <th><%= t('member_claims.your_share') %></th><th><%= t('claims_list.net_payable') %></th><th><%= t('claims_list.paid') %></th><th><%= t('approvals_list.status') %></th></tr>
       </thead>
       <tbody>
         <% claims.forEach((c) => { %>
