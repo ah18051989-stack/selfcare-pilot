@@ -140,6 +140,7 @@ tbody tr:last-child td { border-bottom: none; }
   border: 1px solid transparent; border-radius: 10px; padding: .5rem .95rem;
   font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer;
   background: #eef3f5; color: var(--ink); transition: filter .15s ease;
+  white-space: nowrap;
 }
 .btn:hover { filter: brightness(.96); text-decoration: none; }
 .btn-primary { background: var(--brand); color: #fff; }
