@@ -1,19 +1,19 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Price lists</h1>
-    <p class="muted">The price of each service at each provider. These prices are what the Approvals desk sees when it reviews a request.</p>
+    <h1><%= t('admin.price_lists') %></h1>
+    <p class="muted"><%= t('admin.the_price_of_each_service_at_each_provid') %></p>
   </div>
-  <a class="btn btn-outline" href="/admin/providers">Network providers</a>
+  <a class="btn btn-outline" href="/admin/providers"><%= t('admin.network_providers') %></a>
 </div>
 
 <% if (!providers.length) { %>
-  <div class="card empty">No providers yet. Start from <a href="/admin/providers">Network providers</a>.</div>
+  <div class="card empty"><%= t('admin.no_providers_yet_start_from') %> <a href="/admin/providers"><%= t('admin.network_providers') %></a>.</div>
 <% } else { %>
 <div class="card tight">
   <form method="get" action="/admin/prices" class="actions-row">
     <label style="flex:1;max-width:420px">
-      <span>Provider</span>
+      <span><%= t('role.provider') %></span>
       <select name="provider" onchange="this.form.submit()">
         <% providers.forEach((p) => { %>
           <option value="<%= p.id %>" <%= Number(p.id) === Number(provider.id) ? 'selected' : '' %>>
@@ -22,21 +22,21 @@
         <% }) %>
       </select>
     </label>
-    <noscript><button class="btn btn-primary" type="submit">View</button></noscript>
+    <noscript><button class="btn btn-primary" type="submit"><%= t('common.view') %></button></noscript>
   </form>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Provider</div><div class="value sm"><%= provider.name %></div></div>
-  <div class="stat"><div class="label">Type</div><div class="value sm"><%= providerTypeLabel(provider.type) %></div></div>
-  <div class="stat"><div class="label">Own prices</div><div class="value"><%= rows.filter((r) => r.own).length %></div></div>
-  <div class="stat"><div class="label">Services at contract price</div><div class="value"><%= rows.filter((r) => r.source === 'contract').length %></div></div>
+  <div class="stat"><div class="label"><%= t('role.provider') %></div><div class="value sm"><%= provider.name %></div></div>
+  <div class="stat"><div class="label"><%= t('approvals_detail.type') %></div><div class="value sm"><%= providerTypeLabel(provider.type) %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.own_prices') %></div><div class="value"><%= rows.filter((r) => r.own).length %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.services_at_contract_price') %></div><div class="value"><%= rows.filter((r) => r.source === 'contract').length %></div></div>
 </div>
 
 <% if (networkBrief) { %>
 <div class="card advice-card" style="margin-bottom:1rem">
   <div class="section-title">
-    <h2>Network assistant — price comparison</h2>
+    <h2><%= t('admin.network_assistant_price_comparison') %></h2>
     <span class="badge <%= networkBrief.advice.tone %>"><%= networkBrief.advice.label %></span>
   </div>
   <p class="advice-headline"><%= networkBrief.advice.headline %></p>
@@ -46,17 +46,17 @@
       <span class="advice-num"><%= i + 1 %></span>
       <span class="advice-body">
         <span class="advice-text"><%= r.text %></span>
-        <span class="chip advice-source">Source: <%= r.source %></span>
+        <span class="chip advice-source"><%= t('portal_dashboard.source') %>: <%= r.source %></span>
       </span>
     </li>
     <% }) %>
   </ol>
 
   <% if (networkBrief.comparisons.length) { %>
-  <h3 class="advice-subtitle"><%= provider.name %> prices against the network</h3>
+  <h3 class="advice-subtitle"><%= t('admin.provider_prices_vs_network', { provider: provider.name }) %></h3>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Service</th><th><%= provider.name %> price</th><th>Lowest price</th><th>Highest price</th><th>Gap</th><th>Position</th></tr></thead>
+      <thead><tr><th><%= t('approvals_list.service') %></th><th><%= t('admin.provider_price_header', { provider: provider.name }) %></th><th><%= t('admin.lowest_price') %></th><th><%= t('admin.highest_price') %></th><th><%= t('admin.gap') %></th><th><%= t('admin.position') %></th></tr></thead>
       <tbody>
         <% networkBrief.comparisons.slice(0, 8).forEach((c) => { %>
         <tr>
@@ -71,14 +71,14 @@
       </tbody>
     </table>
   </div>
-  <% if (networkBrief.comparisons.length > 8) { %><p class="hint">and <%= networkBrief.comparisons.length - 8 %> more service(s).</p><% } %>
+  <% if (networkBrief.comparisons.length > 8) { %><p class="hint"><%= t('admin.and_more_services', { n: networkBrief.comparisons.length - 8 }) %></p><% } %>
   <% } %>
 
   <% if (networkBrief.gaps.length) { %>
-  <h3 class="advice-subtitle">Catalog services with no own price at <%= provider.name %></h3>
+  <h3 class="advice-subtitle"><%= t('admin.catalog_services_no_own_price_at', { provider: provider.name }) %></h3>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Service</th><th>What it is billed at</th><th>Source</th><th>Cheapest provider in the network</th></tr></thead>
+      <thead><tr><th><%= t('approvals_list.service') %></th><th><%= t('admin.what_it_is_billed_at') %></th><th><%= t('portal_dashboard.source') %></th><th><%= t('admin.cheapest_provider_in_the_network') %></th></tr></thead>
       <tbody>
         <% networkBrief.gaps.slice(0, 8).forEach((g) => { %>
         <tr>
@@ -91,7 +91,7 @@
       </tbody>
     </table>
   </div>
-  <% if (networkBrief.gaps.length > 8) { %><p class="hint">and <%= networkBrief.gaps.length - 8 %> more service(s).</p><% } %>
+  <% if (networkBrief.gaps.length > 8) { %><p class="hint"><%= t('admin.and_more_services', { n: networkBrief.gaps.length - 8 }) %></p><% } %>
   <% } %>
 
   <p class="hint advice-next"><%= networkBrief.advice.nextStep %></p>
@@ -101,7 +101,7 @@
 <% if (parent) { %>
   <div class="card tight">
     <p class="muted small" style="margin:0">
-      <%= provider.name %> is part of <strong><%= parent.name %></strong> — any service with no own price here takes the parent hospital price.
+      <%= t('admin.provider_is_part_of', { provider: provider.name }) %> <strong><%= parent.name %></strong> <%= t('admin.any_service_with_no_own_price_here_takes') %>
       <a href="/admin/prices?provider=<%= parent.id %>"><%= parent.name %> price list</a>
     </p>
   </div>
@@ -110,11 +110,11 @@
 <div class="card">
   <div class="section-title">
     <h2><%= provider.name %> prices</h2>
-    <span class="muted small">Effective price = the provider price when set, otherwise the general contract price</span>
+    <span class="muted small"><%= t('admin.effective_price_hint') %></span>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Service</th><th>Category</th><th>Contract price</th><th>Provider price</th><th>Effective price</th><th>Source</th><th>Update price</th><th></th></tr></thead>
+      <thead><tr><th><%= t('approvals_list.service') %></th><th><%= t('portal_prices.category') %></th><th><%= t('member_request-detail.contract_price') %></th><th><%= t('approvals_detail.provider_price') %></th><th><%= t('admin.effective_price') %></th><th><%= t('portal_dashboard.source') %></th><th><%= t('admin.update_price') %></th><th></th></tr></thead>
       <tbody>
         <% rows.forEach((row) => { %>
         <tr>
@@ -141,14 +141,14 @@
               <input type="hidden" name="service_id" value="<%= row.service.id %>">
               <input type="text" name="price" dir="ltr" inputmode="decimal" required
                      value="<%= (row.price / 100).toFixed(2) %>" aria-label="<%= row.service.name %> price">
-              <button class="btn btn-primary btn-sm" type="submit">Save</button>
+              <button class="btn btn-primary btn-sm" type="submit"><%= t('common.save') %></button>
             </form>
           </td>
           <td>
             <% if (row.own) { %>
             <form method="post" action="/admin/prices/<%= row.item.id %>/delete" class="inline-form">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <button class="btn btn-ghost btn-sm btn-plain" type="submit" title="Revert to the contract price">Remove</button>
+              <button class="btn btn-ghost btn-sm btn-plain" type="submit" title="Revert to the contract price"><%= t('admin.remove') %></button>
             </form>
             <% } %>
           </td>
@@ -157,7 +157,7 @@
       </tbody>
     </table>
   </div>
-<p class="hint">Amounts are in Egyptian pounds. Saving a price takes effect immediately on the Approvals desk and in the provider portal.</p>
+<p class="hint"><%= t('admin.amounts_are_in_egyptian_pounds_saving_a_') %></p>
 </div>
 <% } %>
 <%- include('../partials/footer') %>

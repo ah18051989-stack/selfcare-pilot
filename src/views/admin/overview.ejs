@@ -9,35 +9,35 @@
 %>
 <div class="page-head">
   <div>
-    <h1>Dashboard</h1>
-    <p class="muted">A quick picture of utilisation, approvals, claims and payments, plus the provider network and pricing.</p>
+    <h1><%= t('admin.dashboard') %></h1>
+    <p class="muted"><%= t('admin.a_quick_picture_of_utilisation_approvals') %></p>
   </div>
   <div class="actions-row">
-    <% if (can('network', 'view')) { %><a class="btn btn-outline" href="/admin/providers">Network providers</a><% } %>
-    <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices">Price lists</a><% } %>
+    <% if (can('network', 'view')) { %><a class="btn btn-outline" href="/admin/providers"><%= t('admin.network_providers') %></a><% } %>
+    <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices"><%= t('admin.price_lists') %></a><% } %>
   </div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Open requests</div><div class="value"><%= stats.open_requests || 0 %></div></div>
-  <div class="stat"><div class="label">Approval rate</div><div class="value"><%= approvalRate %>%</div></div>
+  <div class="stat"><div class="label"><%= t('portal_dashboard.open_requests') %></div><div class="value"><%= stats.open_requests || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.approval_rate') %></div><div class="value"><%= approvalRate %>%</div></div>
   <% const avgHours = Number(decisions.avg_hours); const saneAvg = Number.isFinite(avgHours) && avgHours > 0 && avgHours < 8760; %>
-  <div class="stat"><div class="label">Average decision time</div><div class="value sm"><%= saneAvg ? avgHours.toFixed(1) + ' h' : '—' %></div></div>
-  <div class="stat"><div class="label">Open claims</div><div class="value"><%= stats.open_claims || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.average_decision_time') %></div><div class="value sm"><%= saneAvg ? avgHours.toFixed(1) + ' h' : '—' %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_dashboard.open_claims') %></div><div class="value"><%= stats.open_claims || 0 %></div></div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Total net payable</div><div class="value sm num"><%= formatEGP(stats.billed || 0) %></div></div>
-  <div class="stat"><div class="label">Total paid out</div><div class="value sm num"><%= formatEGP(stats.paid_out || 0) %></div></div>
-  <div class="stat"><div class="label">Providers / doctors</div><div class="value"><%= stats.providers || 0 %> / <%= stats.doctors || 0 %></div></div>
-  <div class="stat"><div class="label">Documents requested</div><div class="value"><%= docStats.requested || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_claims.total_net_payable') %></div><div class="value sm num"><%= formatEGP(stats.billed || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.total_paid_out') %></div><div class="value sm num"><%= formatEGP(stats.paid_out || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.providers_doctors') %></div><div class="value"><%= stats.providers || 0 %> / <%= stats.doctors || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('status.documents_requested') %></div><div class="value"><%= docStats.requested || 0 %></div></div>
 </div>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Net payable by month</h2>
+    <h2><%= t('admin.net_payable_by_month') %></h2>
     <% if (!monthly.length) { %>
-      <div class="empty">No claims yet.</div>
+      <div class="empty"><%= t('member_claims.no_claims_yet') %></div>
     <% } else { %>
     <div class="bars">
       <% monthly.forEach((m) => { %>
@@ -48,14 +48,14 @@
       </div>
       <% }) %>
     </div>
-    <p class="hint">Amount = net payable to providers after discount, admin fee and patient share.</p>
+    <p class="hint"><%= t('admin.amount_hint') %></p>
     <% } %>
   </div>
 
   <div class="card">
-    <h2>Utilisation by category</h2>
+    <h2><%= t('admin.utilisation_by_category') %></h2>
     <% if (!byCategory.length) { %>
-      <div class="empty">No data yet.</div>
+      <div class="empty"><%= t('admin.no_data_yet') %></div>
     <% } else { %>
     <div class="bars">
       <% byCategory.forEach((c) => { %>
@@ -72,9 +72,9 @@
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Top providers by dues</h2>
+    <h2><%= t('admin.top_providers_by_dues') %></h2>
     <% if (!topProviders.length) { %>
-      <div class="empty">No claims yet.</div>
+      <div class="empty"><%= t('member_claims.no_claims_yet') %></div>
     <% } else { %>
     <div class="bars">
       <% topProviders.forEach((p) => { %>
@@ -85,59 +85,59 @@
       </div>
       <% }) %>
     </div>
-    <p class="hint">Paid to them: <span class="num"><%= formatEGP(topProviders.reduce((s, p) => s + Number(p.paid), 0)) %></span></p>
+    <p class="hint"><%= t('admin.paid_to_them') %> <span class="num"><%= formatEGP(topProviders.reduce((s, p) => s + Number(p.paid), 0)) %></span></p>
     <% } %>
   </div>
 
   <div class="card">
-    <h2>Approvals and documents status</h2>
-    <p class="bars-group-title">Requests</p>
+    <h2><%= t('admin.approvals_and_documents_status') %></h2>
+    <p class="bars-group-title"><%= t('member_requests.requests') %></p>
     <div class="bars">
       <div class="bar-row">
-        <span class="bar-label">Open requests</span>
+        <span class="bar-label"><%= t('portal_dashboard.open_requests') %></span>
         <span class="bar-track"><span class="bar-fill warn" style="width:<%= (Number(decisions.open_count || 0) / totalReqs * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= decisions.open_count || 0 %></span>
       </div>
       <div class="bar-row">
-        <span class="bar-label">Approved</span>
+        <span class="bar-label"><%= t('status.approved') %></span>
         <span class="bar-track"><span class="bar-fill" style="width:<%= (Number(decisions.approved || 0) / totalReqs * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= decisions.approved || 0 %></span>
       </div>
       <div class="bar-row">
-        <span class="bar-label">Rejected</span>
+        <span class="bar-label"><%= t('status.rejected') %></span>
         <span class="bar-track"><span class="bar-fill bad" style="width:<%= (Number(decisions.rejected || 0) / totalReqs * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= decisions.rejected || 0 %></span>
       </div>
     </div>
-    <p class="bars-group-title">Documents</p>
+    <p class="bars-group-title"><%= t('nav.documents') %></p>
     <div class="bars">
       <div class="bar-row">
-        <span class="bar-label">Documents requested</span>
+        <span class="bar-label"><%= t('status.documents_requested') %></span>
         <span class="bar-track"><span class="bar-fill warn" style="width:<%= (Number(docStats.requested || 0) / Math.max(1, Number(docStats.total || 0)) * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= docStats.requested || 0 %></span>
       </div>
       <div class="bar-row">
-        <span class="bar-label">Documents received</span>
+        <span class="bar-label"><%= t('admin.documents_received') %></span>
         <span class="bar-track"><span class="bar-fill alt" style="width:<%= (Number(docStats.received || 0) / Math.max(1, Number(docStats.total || 0)) * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= docStats.received || 0 %></span>
       </div>
     </div>
-    <div class="form-actions"><a class="btn btn-outline btn-sm" href="/documents">Documents</a></div>
+    <div class="form-actions"><a class="btn btn-outline btn-sm" href="/documents"><%= t('nav.documents') %></a></div>
   </div>
 </div>
 
 <div class="grid cols-2">
   <div class="card">
     <div class="section-title">
-    <h2>Latest requests</h2>
-    <% if (can('users', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/users">Users</a><% } %>
+    <h2><%= t('admin.latest_requests') %></h2>
+    <% if (can('users', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/users"><%= t('admin.users') %></a><% } %>
     </div>
     <% if (!recentRequests.length) { %>
-      <div class="empty">No requests yet.</div>
+      <div class="empty"><%= t('admin.no_requests_yet') %></div>
     <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Request</th><th>Member</th><th>Service</th><th>Provider</th><th>Status</th></tr></thead>
+        <thead><tr><th><%= t('approvals_detail.request') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th><th><%= t('role.provider') %></th><th><%= t('approvals_list.status') %></th></tr></thead>
         <tbody>
           <% recentRequests.forEach((r) => { %>
           <tr>
@@ -156,12 +156,12 @@
 
   <div class="card">
     <div class="section-title">
-      <h2>Network providers</h2>
-      <% if (can('network', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/providers">Manage network</a><% } %>
+      <h2><%= t('admin.network_providers') %></h2>
+      <% if (can('network', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/providers"><%= t('admin.manage_network') %></a><% } %>
     </div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Provider</th><th>Type</th><th>Accounts</th><th>Prices</th><th>Requests</th></tr></thead>
+        <thead><tr><th><%= t('role.provider') %></th><th><%= t('approvals_detail.type') %></th><th><%= t('admin.accounts') %></th><th><%= t('admin.prices') %></th><th><%= t('member_requests.requests') %></th></tr></thead>
         <tbody>
           <% network.forEach((p) => { %>
           <tr>
@@ -180,12 +180,12 @@
 
 <div class="card">
   <div class="section-title">
-    <h2>Latest actions</h2>
-    <a class="btn btn-outline btn-sm" href="/admin/audit">Full log</a>
+    <h2><%= t('admin.latest_actions') %></h2>
+    <a class="btn btn-outline btn-sm" href="/admin/audit"><%= t('admin.full_log') %></a>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Entity</th></tr></thead>
+      <thead><tr><th><%= t('admin.time') %></th><th><%= t('admin.user') %></th><th><%= t('admin.action') %></th><th><%= t('admin.entity') %></th></tr></thead>
       <tbody>
         <% recentEvents.forEach((e) => { %>
         <tr>

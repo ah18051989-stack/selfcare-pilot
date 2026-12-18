@@ -1,17 +1,15 @@
 <%- include('../partials/header') %>
-<h1>Diagnosis report (ICD-10)</h1>
-<p class="muted">Grouped by diagnosis code — last <%= days %> days (since <%= since %>).
-  Requests coded: <span class="num"><%= codedRequestCount %></span> of <span class="num"><%= requestCount %></span> ·
-  Encounters coded: <span class="num"><%= codedCount %></span> of <span class="num"><%= visitCount %></span>.</p>
+<h1><%= t('admin.diagnosis_report_icd_10') %></h1>
+<p class="muted"><%= t('admin.diagnosis_report_sub', { days, since, cr: codedRequestCount, rq: requestCount, cc: codedCount, vc: visitCount }) %></p>
 
 <div class="card">
   <table>
     <thead>
-      <tr><th>Code</th><th>Diagnosis</th><th>Chapter</th><th class="num">Requests</th><th class="num">Encounters</th><th class="num">Members</th><th class="num">Patient share</th><th class="num">Net payable</th></tr>
+      <tr><th><%= t('admin.code') %></th><th><%= t('admin.diagnosis') %></th><th><%= t('admin.chapter') %></th><th class="num"><%= t('member_requests.requests') %></th><th class="num"><%= t('nav.encounters') %></th><th class="num"><%= t('admin.members') %></th><th class="num"><%= t('claims_detail.patient_share') %></th><th class="num"><%= t('claims_list.net_payable') %></th></tr>
     </thead>
     <tbody>
       <% if (!rows.length) { %>
-        <tr><td colspan="8"><div class="empty">No coded requests or encounters in this period yet.</div></td></tr>
+        <tr><td colspan="8"><div class="empty"><%= t('admin.no_coded_requests_or_encounters_in_this_') %></div></td></tr>
       <% } %>
       <% rows.forEach((row) => { %>
         <tr>
@@ -27,14 +25,14 @@
       <% }) %>
     </tbody>
     <tfoot>
-      <tr class="total"><td colspan="3">Total</td><td class="num"><%= totals.requests %></td><td class="num"><%= totals.encounters %></td><td></td>
+      <tr class="total"><td colspan="3"><%= t('portal_payments.total') %></td><td class="num"><%= totals.requests %></td><td class="num"><%= totals.encounters %></td><td></td>
         <td class="num"><%= formatEGP(totals.patientShare) %></td><td class="num"><%= formatEGP(totals.netPayable) %></td></tr>
     </tfoot>
   </table>
 </div>
 
 <form method="get" action="/reports/diagnoses" class="inline-form">
-  <label><span>Period (days)</span><input name="days" type="number" min="1" max="365" value="<%= days %>"></label>
-  <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+  <label><span><%= t('admin.period_days') %></span><input name="days" type="number" min="1" max="365" value="<%= days %>"></label>
+  <button class="btn btn-primary btn-sm" type="submit"><%= t('admin.apply') %></button>
 </form>
 <%- include('../partials/footer') %>

@@ -1,17 +1,17 @@
 <%- include('../partials/header') %>
-<h1>ICD-10 code list</h1>
-<p class="muted">WHO core ICD-10 (not ICD-10-CM). The list ships with the app as a local data file — nothing is fetched from an external API at runtime.</p>
+<h1><%= t('admin.icd_10_code_list') %></h1>
+<p class="muted"><%= t('admin.who_core_icd_10_not_icd_10_cm_the_list_s') %></p>
 
 <div class="stats">
-  <div class="stat"><span class="stat-label">Codes loaded</span><span class="stat-value num"><%= stats.total %></span></div>
-  <div class="stat"><span class="stat-label">Without an Arabic name</span><span class="stat-value num"><%= stats.no_ar %></span></div>
-  <div class="stat"><span class="stat-label">In the bundled data file</span><span class="stat-value num"><%= sourceCount %></span></div>
+  <div class="stat"><span class="stat-label"><%= t('admin.codes_loaded') %></span><span class="stat-value num"><%= stats.total %></span></div>
+  <div class="stat"><span class="stat-label"><%= t('admin.without_an_arabic_name') %></span><span class="stat-value num"><%= stats.no_ar %></span></div>
+  <div class="stat"><span class="stat-label"><%= t('admin.in_the_bundled_data_file') %></span><span class="stat-value num"><%= sourceCount %></span></div>
 </div>
 
 <div class="card">
-  <h2>Chapters</h2>
+  <h2><%= t('admin.chapters') %></h2>
   <table>
-    <thead><tr><th>Chapter</th><th class="num">Codes</th></tr></thead>
+    <thead><tr><th><%= t('admin.chapter') %></th><th class="num"><%= t('admin.codes') %></th></tr></thead>
     <tbody>
       <% chapters.forEach((row) => { %>
         <tr><td><%= row.chapter || '—' %></td><td class="num"><%= row.n %></td></tr>
@@ -21,17 +21,17 @@
 </div>
 
 <div class="card">
-  <h2>First codes</h2>
+  <h2><%= t('admin.first_codes') %></h2>
   <table>
-    <thead><tr><th>Code</th><th>Name (English)</th><th>Chapter</th></tr></thead>
+    <thead><tr><th><%= t('admin.code') %></th><th><%= t('admin.name_english') %></th><th><%= t('admin.chapter') %></th></tr></thead>
     <tbody>
       <% sample.forEach((row) => { %>
         <tr><td class="num"><%= row.code %></td><td><%= row.name_en %></td><td class="muted small"><%= row.chapter %></td></tr>
       <% }) %>
     </tbody>
   </table>
-  <p class="muted small">Arabic names are left empty on purpose for now (<code>name_ar</code> stays null).</p>
+  <p class="muted small"><%= t('admin.arabic_names_are_left_empty_on_purpose_f') %><code>name_ar</code> <%= t('admin.stays_null') %></p>
 </div>
 
-<p><a class="btn btn-outline btn-sm" href="/reports/diagnoses">Diagnosis report</a></p>
+<p><a class="btn btn-outline btn-sm" href="/reports/diagnoses"><%= t('admin.diagnosis_report') %></a></p>
 <%- include('../partials/footer') %>

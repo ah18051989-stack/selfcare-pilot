@@ -1,18 +1,18 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Audit log (simplified)</h1>
-    <p class="muted">A basic record of the last 200 actions. This is not a complete audit trail and is not tamper-proof.</p>
+    <h1><%= t('admin.audit_log_simplified') %></h1>
+    <p class="muted"><%= t('admin.a_basic_record_of_the_last_200_actions_t') %></p>
   </div>
-  <a class="btn btn-outline" href="/admin">Back to dashboard</a>
+  <a class="btn btn-outline" href="/admin"><%= t('admin.back_to_dashboard') %></a>
 </div>
 <div class="card">
   <% if (!events.length) { %>
-    <div class="empty">No actions recorded.</div>
+    <div class="empty"><%= t('admin.no_actions_recorded') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Entity</th><th>No.</th></tr></thead>
+      <thead><tr><th><%= t('admin.time') %></th><th><%= t('admin.user') %></th><th><%= t('admin.action') %></th><th><%= t('admin.entity') %></th><th>No.</th></tr></thead>
       <tbody>
         <% events.forEach((e) => { %>
         <tr>

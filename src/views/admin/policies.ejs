@@ -1,17 +1,17 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Companies &amp; policies</h1>
-    <p class="muted">Each company carries one or more policies. A member belongs to a policy and can trade only while it is valid.</p>
+    <h1><%= t('admin.companies_amp_policies') %></h1>
+    <p class="muted"><%= t('admin.each_company_carries_one_or_more_policie') %></p>
   </div>
 </div>
 
 <div class="card">
-  <h2>Companies</h2>
+  <h2><%= t('admin.companies') %></h2>
   <table>
-    <thead><tr><th>Company</th><th>Code</th><th>Contact</th><th class="num">Policies</th><th>Status</th></tr></thead>
+    <thead><tr><th><%= t('admin.company') %></th><th><%= t('admin.code') %></th><th><%= t('admin.contact') %></th><th class="num"><%= t('admin.policies') %></th><th><%= t('approvals_list.status') %></th></tr></thead>
     <tbody>
-      <% if (!companies.length) { %><tr><td colspan="5"><div class="empty">No companies yet.</div></td></tr><% } %>
+      <% if (!companies.length) { %><tr><td colspan="5"><div class="empty"><%= t('admin.no_companies_yet') %></div></td></tr><% } %>
       <% companies.forEach((c) => { %>
         <tr>
           <td><%= c.name %></td>
@@ -24,24 +24,24 @@
     </tbody>
   </table>
   <details class="form-block">
-    <summary>Add a company</summary>
+    <summary><%= t('admin.add_a_company') %></summary>
     <form method="post" action="/admin/companies" class="form-grid">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <label><span>Company name</span><input name="name" required maxlength="120" placeholder="Nile Industries"></label>
-      <label><span>Code</span><input name="code" maxlength="20" placeholder="NILE"></label>
-      <label><span>Contact email</span><input name="contact_email" type="email" maxlength="120" placeholder="hr@company.com"></label>
-      <label><span>Phone</span><input name="phone" maxlength="30" placeholder="+20 100 000 0000"></label>
-      <div class="form-actions"><button class="btn btn-primary" type="submit">Add company</button></div>
+      <label><span><%= t('admin.company_name') %></span><input name="name" required maxlength="120" placeholder="Nile Industries"></label>
+      <label><span><%= t('admin.code') %></span><input name="code" maxlength="20" placeholder="NILE"></label>
+      <label><span><%= t('admin.contact_email') %></span><input name="contact_email" type="email" maxlength="120" placeholder="hr@company.com"></label>
+      <label><span><%= t('admin.phone') %></span><input name="phone" maxlength="30" placeholder="+20 100 000 0000"></label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('admin.add_company') %></button></div>
     </form>
   </details>
 </div>
 
 <div class="card">
-  <h2>Policies</h2>
+  <h2><%= t('admin.policies') %></h2>
   <table>
-    <thead><tr><th>Policy</th><th>Company</th><th>Valid</th><th class="num">Members</th><th class="num">Rules</th><th class="num">Pending exceptions</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th><%= t('admin.policy') %></th><th><%= t('admin.company') %></th><th><%= t('admin.valid') %></th><th class="num"><%= t('admin.members') %></th><th class="num"><%= t('admin.rules') %></th><th class="num"><%= t('admin.pending_exceptions') %></th><th><%= t('approvals_list.status') %></th><th></th></tr></thead>
     <tbody>
-      <% if (!policies.length) { %><tr><td colspan="8"><div class="empty">No policies yet.</div></td></tr><% } %>
+      <% if (!policies.length) { %><tr><td colspan="8"><div class="empty"><%= t('admin.no_policies_yet') %></div></td></tr><% } %>
       <% policies.forEach((p) => { %>
         <tr>
           <td><strong><%= p.policy_no %></strong><div class="muted small"><%= p.name %></div></td>
@@ -51,29 +51,29 @@
           <td class="num"><%= p.rules %></td>
           <td class="num"><%= p.pending %></td>
           <td><span class="badge <%= p.status === 'active' && p.end_date >= today ? 'ok' : p.status === 'suspended' ? 'bad' : 'warn' %>"><%= p.status === 'active' && p.end_date >= today ? 'Active' : p.status === 'suspended' ? 'Suspended' : 'Expired' %></span></td>
-          <td><a class="btn btn-outline btn-sm" href="/admin/policies/<%= p.id %>">Open</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/admin/policies/<%= p.id %>"><%= t('portal_requests.open') %></a></td>
         </tr>
       <% }) %>
     </tbody>
   </table>
   <details class="form-block">
-    <summary>Add a policy</summary>
+    <summary><%= t('admin.add_a_policy') %></summary>
     <form method="post" action="/admin/policies" class="form-grid">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <label><span>Company</span>
+      <label><span><%= t('admin.company') %></span>
         <select name="company_id" required>
-          <option value="">— Select —</option>
+          <option value=""><%= t('member_new-request.select') %></option>
           <% companies.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
         </select>
       </label>
-      <label><span>Policy number</span><input name="policy_no" required maxlength="40" placeholder="POL-2026-0002"></label>
-      <label><span>Policy name</span><input name="name" required maxlength="120" placeholder="Gold plan"></label>
-      <label><span>Start date</span><input name="start_date" type="date" required value="<%= today %>"></label>
-      <label><span>Term (months)</span><input name="term_months" type="number" min="1" max="60" value="12"></label>
-      <label><span>Exception pool (EGP)</span><input name="pool" inputmode="decimal" placeholder="50000.00"></label>
-      <label class="check"><input type="checkbox" name="auto_renew" value="1" checked> <span>Renews automatically for another term</span></label>
-      <label class="wide"><span>Notes</span><input name="notes" maxlength="400" placeholder="Internal note"></label>
-      <div class="form-actions"><button class="btn btn-primary" type="submit">Create policy</button></div>
+      <label><span><%= t('admin.policy_number') %></span><input name="policy_no" required maxlength="40" placeholder="POL-2026-0002"></label>
+      <label><span><%= t('admin.policy_name') %></span><input name="name" required maxlength="120" placeholder="Gold plan"></label>
+      <label><span><%= t('admin.start_date') %></span><input name="start_date" type="date" required value="<%= today %>"></label>
+      <label><span><%= t('admin.term_months') %></span><input name="term_months" type="number" min="1" max="60" value="12"></label>
+      <label><span><%= t('admin.exception_pool_egp') %></span><input name="pool" inputmode="decimal" placeholder="50000.00"></label>
+      <label class="check"><input type="checkbox" name="auto_renew" value="1" checked> <span><%= t('admin.renews_automatically_for_another_term') %></span></label>
+      <label class="wide"><span><%= t('approvals_detail.notes') %></span><input name="notes" maxlength="400" placeholder="Internal note"></label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('admin.create_policy') %></button></div>
     </form>
   </details>
 </div>

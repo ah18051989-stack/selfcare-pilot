@@ -1,16 +1,16 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Users & permissions</h1>
-    <p class="muted">Each account sees only its own modules by role. Provider accounts are linked to a provider in the network.</p>
+    <h1><%= t('admin.users_permissions') %></h1>
+    <p class="muted"><%= t('admin.each_account_sees_only_its_own_modules_b') %></p>
   </div>
-  <a class="btn btn-outline" href="/admin/providers">Provider accounts</a>
+  <a class="btn btn-outline" href="/admin/providers"><%= t('admin.provider_accounts') %></a>
 </div>
 
 <div class="card">
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Permissions</th><th>Linked to</th><th>Employee no.</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th><%= t('admin.name') %></th><th><%= t('login.email') %></th><th><%= t('admin.role') %></th><th><%= t('admin.permissions_2') %></th><th><%= t('admin.linked_to') %></th><th><%= t('admin.employee_no') %></th><th><%= t('approvals_list.status') %></th><th></th></tr></thead>
       <tbody>
         <% users.forEach((u) => { %>
         <tr>
@@ -18,10 +18,10 @@
           <td class="num"><%= u.email %></td>
           <td><span class="badge <%= u.role === 'admin' ? 'info' : u.role === 'provider' ? 'warn' : 'ok' %>"><%= ROLE_LABEL[u.role] %></span></td>
           <td>
-            <% if (u.role === 'admin') { %><span class="badge info">All permissions</span>
-            <% } else if (u.customPerms) { %><span class="badge warn">Custom</span> <small class="muted"><%= u.permsList.length %> modules</small>
-            <% } else { %><small class="muted">Role defaults (<%= u.permsList.length %> modules)</small><% } %>
-            <% if (u.role !== 'admin') { %><br><a class="btn btn-ghost btn-sm btn-plain" href="/admin/users/<%= u.id %>/permissions">Edit permissions</a><% } %>
+            <% if (u.role === 'admin') { %><span class="badge info"><%= t('admin.all_permissions') %></span>
+            <% } else if (u.customPerms) { %><span class="badge warn"><%= t('admin.custom') %></span> <small class="muted"><%= t('admin.modules_count', { n: u.permsList.length }) %></small>
+            <% } else { %><small class="muted"><%= t('admin.role_defaults_modules', { n: u.permsList.length }) %></small><% } %>
+            <% if (u.role !== 'admin') { %><br><a class="btn btn-ghost btn-sm btn-plain" href="/admin/users/<%= u.id %>/permissions"><%= t('admin.edit_permissions') %></a><% } %>
           </td>
           <td><%= u.provider_name ? u.provider_name + ' (' + (providerTypeLabel(u.provider_type)) + ')' : '—' %></td>
           <td class="num"><%= u.employee_no || '—' %></td>
@@ -41,54 +41,54 @@
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Add a user</h2>
+    <h2><%= t('admin.add_a_user') %></h2>
     <form method="post" action="/admin/users" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="form-grid">
-        <label><span>Full name</span><input name="full_name" maxlength="120" required></label>
-        <label><span>Email</span><input name="email" type="email" dir="ltr" required></label>
-        <label><span>Role</span>
+        <label><span><%= t('settings.full_name') %></span><input name="full_name" maxlength="120" required></label>
+        <label><span><%= t('login.email') %></span><input name="email" type="email" dir="ltr" required></label>
+        <label><span><%= t('admin.role') %></span>
           <select name="role" id="new-user-role" required>
             <% ROLES.forEach((r) => { %><option value="<%= r %>"><%= ROLE_LABEL[r] %></option><% }) %>
           </select>
         </label>
-        <label><span>Employee no. (for members)</span><input name="employee_no" dir="ltr" maxlength="30"></label>
-        <label id="new-user-provider-wrap"><span>Provider (for a provider account)</span>
+        <label><span><%= t('admin.employee_no_for_members') %></span><input name="employee_no" dir="ltr" maxlength="30"></label>
+        <label id="new-user-provider-wrap"><span><%= t('admin.provider_for_a_provider_account') %></span>
           <select name="provider_id">
-            <option value="">— Select —</option>
+            <option value=""><%= t('member_new-request.select') %></option>
             <% providers.forEach((p) => { %>
               <option value="<%= p.id %>"><%= p.name %> — <%= providerTypeLabel(p.type) %></option>
             <% }) %>
           </select>
         </label>
-        <label><span>Permission preset (optional)</span>
+        <label><span><%= t('admin.permission_preset_optional') %></span>
           <select name="preset">
-            <option value="">No preset — role default permissions</option>
+            <option value=""><%= t('admin.no_preset_role_default_permissions') %></option>
             <% PRESETS.forEach((p) => { %><option value="<%= p.key %>"><%= p.label %></option><% }) %>
           </select>
-          <small class="hint">A preset sets the role and permissions together; you can adjust after creating the account under "Edit permissions".</small>
+          <small class="hint"><%= t('admin.a_preset_sets_the_role_and_permissions_t') %></small>
         </label>
-        <label><span>Password (at least 8 characters)</span><input name="password" type="password" minlength="8" required></label>
+        <label><span><%= t('admin.password_at_least_8_characters') %></span><input name="password" type="password" minlength="8" required></label>
       </div>
-      <div class="form-actions"><button class="btn btn-primary" type="submit">Create user</button></div>
-      <p class="hint">For a provider account, choose the "Provider" role and select the linked provider.</p>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('admin.create_user') %></button></div>
+      <p class="hint"><%= t('admin.for_a_provider_account_choose_the_provid') %></p>
     </form>
   </div>
 
   <div class="card">
-    <h2>Change a password</h2>
+    <h2><%= t('admin.change_a_password') %></h2>
     <form method="post" action="/admin/users/0/password" class="stack" id="pw-form">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="form-grid">
-        <label><span>User</span>
+        <label><span><%= t('admin.user') %></span>
           <select id="pw-user" required>
             <% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.full_name %> — <%= u.email %></option><% }) %>
           </select>
         </label>
-        <label><span>New password</span><input name="password" type="password" minlength="8" required></label>
+        <label><span><%= t('admin.new_password') %></span><input name="password" type="password" minlength="8" required></label>
       </div>
-      <div class="form-actions"><button class="btn btn-warn" type="submit">Change password</button></div>
-      <p class="hint">Changing the password ends every open session for that user.</p>
+      <div class="form-actions"><button class="btn btn-warn" type="submit"><%= t('settings.save_password') %></button></div>
+      <p class="hint"><%= t('admin.changing_the_password_ends_every_open_se') %></p>
     </form>
   </div>
 </div>

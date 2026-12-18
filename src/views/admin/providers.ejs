@@ -6,27 +6,27 @@
 %>
 <div class="page-head">
   <div>
-    <h1>Network providers</h1>
-    <p class="muted">Hospitals, clinics, labs and imaging centres, the doctors belonging to each hospital or clinic, and their sign-in accounts.</p>
+    <h1><%= t('admin.network_providers') %></h1>
+    <p class="muted"><%= t('admin.hospitals_clinics_labs_and_imaging_centr') %></p>
   </div>
-  <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices">Price lists</a><% } %>
+  <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices"><%= t('admin.price_lists') %></a><% } %>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Providers</div><div class="value"><%= facilities.length %></div></div>
-  <div class="stat"><div class="label">Doctors</div><div class="value"><%= providers.filter((p) => p.type === 'doctor').length %></div></div>
-  <div class="stat"><div class="label">Sign-in accounts</div><div class="value"><%= accounts.length %></div></div>
-  <div class="stat"><div class="label">Price entries</div><div class="value"><%= providers.reduce((sum, p) => sum + Number(p.prices || 0), 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.providers') %></div><div class="value"><%= facilities.length %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.doctors') %></div><div class="value"><%= providers.filter((p) => p.type === 'doctor').length %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.sign_in_accounts') %></div><div class="value"><%= accounts.length %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.price_entries') %></div><div class="value"><%= providers.reduce((sum, p) => sum + Number(p.prices || 0), 0) %></div></div>
 </div>
 
 <div class="card">
   <div class="section-title">
-    <h2>Registered network</h2>
-    <span class="muted small">A doctor inherits the parent hospital prices when it has no own price</span>
+    <h2><%= t('admin.registered_network') %></h2>
+    <span class="muted small"><%= t('admin.a_doctor_inherits_the_parent_hospital_pr') %></span>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Provider</th><th>Type</th><th>City</th><th>Accounts</th><th>Prices</th><th>Requests</th><th>Claims</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th><%= t('role.provider') %></th><th><%= t('approvals_detail.type') %></th><th><%= t('admin.city') %></th><th><%= t('admin.accounts') %></th><th><%= t('admin.prices') %></th><th><%= t('member_requests.requests') %></th><th><%= t('nav_group.claims') %></th><th><%= t('approvals_list.status') %></th><th></th></tr></thead>
       <tbody>
         <% facilities.forEach((p) => { %>
           <tr class="row-parent">
@@ -39,7 +39,7 @@
             <td class="num"><%= p.claims %></td>
             <td><span class="badge <%= p.active ? 'ok' : 'bad' %>"><%= p.active ? 'Active' : 'Inactive' %></span></td>
             <td class="cell-actions">
-              <a class="btn btn-outline btn-sm" href="/admin/prices?provider=<%= p.id %>">Price list</a>
+              <a class="btn btn-outline btn-sm" href="/admin/prices?provider=<%= p.id %>"><%= t('portal_dashboard.price_list') %></a>
               <form method="post" action="/admin/providers/<%= p.id %>/toggle" class="inline-form">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <button class="btn btn-ghost btn-sm btn-plain" type="submit"><%= p.active ? 'Deactivate' : 'Activate' %></button>
@@ -49,7 +49,7 @@
           <% doctorsOf(p.id).forEach((d) => { %>
             <tr class="row-child">
               <td><span class="tree-mark">↳</span> <%= d.name %><% if (d.specialty) { %><br><small class="muted"><%= d.specialty %></small><% } %></td>
-              <td>Doctor</td>
+              <td><%= t('provider_type.doctor') %></td>
               <td><%= d.city || '—' %></td>
               <td class="num"><%= d.accounts %></td>
               <td class="num"><%= d.prices %></td>
@@ -57,7 +57,7 @@
               <td class="num"><%= d.claims %></td>
               <td><span class="badge <%= d.active ? 'ok' : 'bad' %>"><%= d.active ? 'Active' : 'Inactive' %></span></td>
               <td class="cell-actions">
-                <a class="btn btn-outline btn-sm" href="/admin/prices?provider=<%= d.id %>">Price list</a>
+                <a class="btn btn-outline btn-sm" href="/admin/prices?provider=<%= d.id %>"><%= t('portal_dashboard.price_list') %></a>
                 <form method="post" action="/admin/providers/<%= d.id %>/toggle" class="inline-form">
                   <input type="hidden" name="_csrf" value="<%= csrf %>">
                   <button class="btn btn-ghost btn-sm btn-plain" type="submit"><%= d.active ? 'Deactivate' : 'Activate' %></button>
@@ -69,14 +69,14 @@
         <% orphans.forEach((d) => { %>
           <tr class="row-child">
             <td><span class="tree-mark">↳</span> <%= d.name %><br><small class="muted"><%= d.specialty || '' %> — no hospital</small></td>
-            <td>Doctor</td>
+            <td><%= t('provider_type.doctor') %></td>
             <td><%= d.city || '—' %></td>
             <td class="num"><%= d.accounts %></td>
             <td class="num"><%= d.prices %></td>
             <td class="num"><%= d.requests %></td>
             <td class="num"><%= d.claims %></td>
             <td><span class="badge <%= d.active ? 'ok' : 'bad' %>"><%= d.active ? 'Active' : 'Inactive' %></span></td>
-            <td class="cell-actions"><a class="btn btn-outline btn-sm" href="/admin/prices?provider=<%= d.id %>">Price list</a></td>
+            <td class="cell-actions"><a class="btn btn-outline btn-sm" href="/admin/prices?provider=<%= d.id %>"><%= t('portal_dashboard.price_list') %></a></td>
           </tr>
         <% }) %>
       </tbody>
@@ -86,68 +86,68 @@
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Add a provider</h2>
+    <h2><%= t('admin.add_a_provider') %></h2>
     <form method="post" action="/admin/providers" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="form-grid">
-        <label><span>Name</span><input name="name" maxlength="120" required></label>
-        <label><span>Type</span>
+        <label><span><%= t('admin.name') %></span><input name="name" maxlength="120" required></label>
+        <label><span><%= t('approvals_detail.type') %></span>
           <select name="type" id="provider-type" required>
             <% Object.keys(PROVIDER_TYPES).forEach((k) => { %><option value="<%= k %>"><%= providerTypeLabel(k) %></option><% }) %>
           </select>
         </label>
-        <label id="provider-parent-wrap"><span>Belongs to a hospital or clinic (for doctors)</span>
+        <label id="provider-parent-wrap"><span><%= t('admin.belongs_to_a_hospital_or_clinic_for_doct') %></span>
           <select name="parent_id">
-            <option value="">— Select —</option>
+            <option value=""><%= t('member_new-request.select') %></option>
             <% parents.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %> — <%= providerTypeLabel(p.type) %></option><% }) %>
           </select>
         </label>
-        <label id="provider-specialty-wrap"><span>Specialty (for doctors)</span>
+        <label id="provider-specialty-wrap"><span><%= t('admin.specialty_for_doctors') %></span>
             <select name="specialty_id">
-              <option value="">— Select —</option>
+              <option value=""><%= t('member_new-request.select') %></option>
               <% (typeof specialties !== 'undefined' ? specialties : []).forEach((sp) => { %>
                 <option value="<%= sp.id %>"><%= sp.name %></option>
               <% }) %>
             </select>
           </label>
-        <label><span>City</span><input name="city" maxlength="60"></label>
-        <label><span>Phone (optional)</span><input name="phone" dir="ltr" maxlength="30"></label>
+        <label><span><%= t('admin.city') %></span><input name="city" maxlength="60"></label>
+        <label><span><%= t('admin.phone_optional') %></span><input name="phone" dir="ltr" maxlength="30"></label>
       </div>
-      <div class="form-actions"><button class="btn btn-primary" type="submit">Add to network</button></div>
-      <p class="hint">After adding, you are taken to its price list to set prices.</p>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('admin.add_to_network') %></button></div>
+      <p class="hint"><%= t('admin.after_adding_you_are_taken_to_its_price_') %></p>
     </form>
   </div>
 
   <div class="card">
-    <h2>Create a provider sign-in account</h2>
+    <h2><%= t('admin.create_a_provider_sign_in_account') %></h2>
     <form method="post" action="/admin/providers/0/account" class="stack" id="account-form">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="form-grid">
-        <label><span>Provider</span>
+        <label><span><%= t('role.provider') %></span>
           <select id="account-provider" required>
             <% providers.forEach((p) => { %>
               <option value="<%= p.id %>"><%= p.name %> — <%= providerTypeLabel(p.type) %></option>
             <% }) %>
           </select>
         </label>
-        <label><span>Account name</span><input name="full_name" maxlength="120" required placeholder="e.g. Nile Hospital administration"></label>
-        <label><span>Email</span><input name="email" type="email" dir="ltr" required></label>
-        <label><span>Password (at least 8 characters)</span><input name="password" type="password" minlength="8" required></label>
+        <label><span><%= t('admin.account_name') %></span><input name="full_name" maxlength="120" required placeholder="e.g. Nile Hospital administration"></label>
+        <label><span><%= t('login.email') %></span><input name="email" type="email" dir="ltr" required></label>
+        <label><span><%= t('admin.password_at_least_8_characters') %></span><input name="password" type="password" minlength="8" required></label>
       </div>
-      <div class="form-actions"><button class="btn btn-primary" type="submit">Create account</button></div>
-      <p class="hint">The account sees only that provider's requests and claims. A hospital also sees its affiliated doctors.</p>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('admin.create_account') %></button></div>
+      <p class="hint"><%= t('admin.the_account_sees_only_that_provider_s_re') %></p>
     </form>
   </div>
 </div>
 
 <div class="card">
-  <h2>Provider accounts</h2>
+  <h2><%= t('admin.provider_accounts') %></h2>
   <% if (!accounts.length) { %>
-    <div class="empty">No accounts yet. Create one with the form above.</div>
+    <div class="empty"><%= t('admin.no_accounts_yet_create_one_with_the_form') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Name</th><th>Email</th><th>Provider</th><th>Status</th></tr></thead>
+      <thead><tr><th><%= t('admin.name') %></th><th><%= t('login.email') %></th><th><%= t('role.provider') %></th><th><%= t('approvals_list.status') %></th></tr></thead>
       <tbody>
         <% accounts.forEach((a) => { %>
         <tr>

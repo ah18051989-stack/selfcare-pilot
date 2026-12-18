@@ -1,20 +1,20 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Service catalog</h1>
-    <p class="muted">The service dictionary: category, unit, contract price, patient share, share cap, whether a pre-approval is required, and the annual limit. Per-provider prices are set in the price lists.</p>
+    <h1><%= t('admin.service_catalog') %></h1>
+    <p class="muted"><%= t('admin.the_service_dictionary_category_unit_con') %></p>
   </div>
   <div class="actions-row">
-    <a class="btn btn-outline" href="/catalog">View catalog</a>
-    <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices">Price lists</a><% } %>
+    <a class="btn btn-outline" href="/catalog"><%= t('admin.view_catalog') %></a>
+    <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices"><%= t('admin.price_lists') %></a><% } %>
   </div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Services</div><div class="value"><%= services.length %></div></div>
-  <div class="stat"><div class="label">Categories</div><div class="value"><%= new Set(services.map((s) => s.category)).size %></div></div>
-  <div class="stat"><div class="label">Needing pre-approval</div><div class="value"><%= services.filter((s) => s.requires_preapproval).length %></div></div>
-  <div class="stat"><div class="label">With provider-specific prices</div><div class="value"><%= services.filter((s) => s.providers_count > 0).length %></div></div>
+  <div class="stat"><div class="label"><%= t('member_dashboard.services') %></div><div class="value"><%= services.length %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.categories') %></div><div class="value"><%= new Set(services.map((s) => s.category)).size %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.needing_pre_approval') %></div><div class="value"><%= services.filter((s) => s.requires_preapproval).length %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.with_provider_specific_prices') %></div><div class="value"><%= services.filter((s) => s.providers_count > 0).length %></div></div>
 </div>
 
 <div class="card">
@@ -22,9 +22,9 @@
     <table>
       <thead>
         <tr>
-          <th>Code</th><th>Service</th><th>Category</th><th>Unit</th><th>Contract price</th>
-          <th>Patient share</th><th>Share cap</th><th>Admin fee</th>
-          <th>Pre-approval</th><th>Annual limit</th><th>Providers with own price</th><th>Status</th><th></th>
+          <th><%= t('admin.code') %></th><th><%= t('approvals_list.service') %></th><th><%= t('portal_prices.category') %></th><th><%= t('admin.unit') %></th><th><%= t('member_request-detail.contract_price') %></th>
+          <th><%= t('claims_detail.patient_share') %></th><th><%= t('member_request-detail.share_cap') %></th><th><%= t('admin.admin_fee') %></th>
+          <th><%= t('admin.pre_approval') %></th><th><%= t('admin.annual_limit') %></th><th><%= t('admin.providers_with_own_price') %></th><th><%= t('approvals_list.status') %></th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -52,23 +52,23 @@
         <tr class="row-edit">
           <td colspan="13">
             <details class="inline-details">
-              <summary>Edit catalog entry — <%= s.name %></summary>
+              <summary><%= t('admin.edit_catalog_entry') %> — <%= s.name %></summary>
               <form method="post" action="/admin/services/<%= s.id %>/catalog" class="stack" style="margin-top:.7rem">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <div class="form-grid">
-                  <label><span>Description</span><input name="description" maxlength="300" value="<%= s.description || '' %>" placeholder="Short description of the service"></label>
-                  <label><span>Unit</span><input name="unit" maxlength="40" value="<%= s.unit || '' %>" placeholder="Session / test / procedure"></label>
-                  <label><span>Needs a pre-approval?</span>
+                  <label><span><%= t('admin.description') %></span><input name="description" maxlength="300" value="<%= s.description || '' %>" placeholder="Short description of the service"></label>
+                  <label><span><%= t('admin.unit') %></span><input name="unit" maxlength="40" value="<%= s.unit || '' %>" placeholder="Session / test / procedure"></label>
+                  <label><span><%= t('admin.needs_a_pre_approval') %></span>
                     <select name="requires_preapproval">
-                      <option value="1" <%= s.requires_preapproval ? 'selected' : '' %>>Required</option>
-                      <option value="0" <%= s.requires_preapproval ? '' : 'selected' %>>Not required</option>
+                      <option value="1" <%= s.requires_preapproval ? 'selected' : '' %>><%= t('admin.required') %></option>
+                      <option value="0" <%= s.requires_preapproval ? '' : 'selected' %>><%= t('admin.not_required') %></option>
                     </select>
                   </label>
-                  <label><span>Annual limit (number of times, optional)</span>
+                  <label><span><%= t('admin.annual_limit_number_of_times_optional') %></span>
                     <input name="annual_limit_count" dir="ltr" inputmode="numeric" value="<%= s.annual_limit_count || '' %>">
                   </label>
                 </div>
-                <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Save catalog entry</button></div>
+                <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit"><%= t('admin.save_catalog_entry') %></button></div>
               </form>
             </details>
           </td>
@@ -80,28 +80,28 @@
 </div>
 
 <div class="card">
-  <h2>Add a service</h2>
+  <h2><%= t('admin.add_a_service') %></h2>
   <form method="post" action="/admin/services" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
-      <label><span>Code</span><input name="code" dir="ltr" maxlength="20" required></label>
-      <label><span>Service name</span><input name="name" maxlength="120" required></label>
-      <label><span>Category</span><input name="category" maxlength="60" required placeholder="Imaging / Labs / Surgery"></label>
-      <label><span>Description (optional)</span><input name="description" maxlength="300"></label>
-      <label><span>Unit (optional)</span><input name="unit" maxlength="40" placeholder="Session / test"></label>
-      <label><span>Contract price (EGP)</span><input name="contract_price" dir="ltr" inputmode="decimal" required></label>
-      <label><span>Patient share %</span><input name="patient_share_pct" dir="ltr" inputmode="decimal" value="0" required></label>
-      <label><span>Share cap (EGP, optional)</span><input name="patient_share_cap" dir="ltr" inputmode="decimal"></label>
-      <label><span>Admin fee %</span><input name="admin_fee_pct" dir="ltr" inputmode="decimal" value="5" required></label>
-      <label><span>Annual limit (number of times, optional)</span><input name="annual_limit_count" dir="ltr" inputmode="numeric"></label>
-      <label><span>Needs a pre-approval?</span>
+      <label><span><%= t('admin.code') %></span><input name="code" dir="ltr" maxlength="20" required></label>
+      <label><span><%= t('admin.service_name') %></span><input name="name" maxlength="120" required></label>
+      <label><span><%= t('portal_prices.category') %></span><input name="category" maxlength="60" required placeholder="Imaging / Labs / Surgery"></label>
+      <label><span><%= t('admin.description_optional') %></span><input name="description" maxlength="300"></label>
+      <label><span><%= t('admin.unit_optional') %></span><input name="unit" maxlength="40" placeholder="Session / test"></label>
+      <label><span><%= t('admin.contract_price_egp') %></span><input name="contract_price" dir="ltr" inputmode="decimal" required></label>
+      <label><span><%= t('claims_detail.patient_share') %> %</span><input name="patient_share_pct" dir="ltr" inputmode="decimal" value="0" required></label>
+      <label><span><%= t('admin.share_cap_egp_optional') %></span><input name="patient_share_cap" dir="ltr" inputmode="decimal"></label>
+      <label><span><%= t('admin.admin_fee') %> %</span><input name="admin_fee_pct" dir="ltr" inputmode="decimal" value="5" required></label>
+      <label><span><%= t('admin.annual_limit_number_of_times_optional') %></span><input name="annual_limit_count" dir="ltr" inputmode="numeric"></label>
+      <label><span><%= t('admin.needs_a_pre_approval') %></span>
         <select name="requires_preapproval">
-          <option value="1">Required</option>
-          <option value="0">Not required</option>
+          <option value="1"><%= t('admin.required') %></option>
+          <option value="0"><%= t('admin.not_required') %></option>
         </select>
       </label>
     </div>
-    <div class="form-actions"><button class="btn btn-primary" type="submit">Add</button></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('admin.add') %></button></div>
   </form>
 </div>
 <%- include('../partials/footer') %>

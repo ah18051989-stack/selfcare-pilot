@@ -1,39 +1,39 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Permissions — <span><%= target.full_name %></span></h1>
+    <h1><%= t('admin.permissions') %> <span><%= target.full_name %></span></h1>
     <p class="muted">
       <%= target.email %> — <%= ROLE_LABEL[target.role] %>
       <% if (target.provider_name) { %> — <%= target.provider_name %><% } %>
-      <% if (custom) { %><span class="badge info">Custom permissions</span><% } else { %><span class="badge">Role default permissions</span><% } %>
+      <% if (custom) { %><span class="badge info"><%= t('admin.custom_permissions') %></span><% } else { %><span class="badge"><%= t('admin.role_default_permissions') %></span><% } %>
     </p>
   </div>
-  <a class="btn btn-outline" href="/admin/users">Back to users</a>
+  <a class="btn btn-outline" href="/admin/users"><%= t('admin.back_to_users') %></a>
 </div>
 
 <% if (target.role === 'admin') { %>
-<div class="card"><div class="flash flash-ok">The administrator account always has every permission; it cannot be limited or edited.</div></div>
+<div class="card"><div class="flash flash-ok"><%= t('admin.the_administrator_account_always_has_eve') %></div></div>
 <% } else { %>
 
 <div class="card">
-  <h2>Presets</h2>
-  <p class="hint">Pick a preset to fill the permissions quickly, then adjust what you need.</p>
+  <h2><%= t('admin.presets') %></h2>
+  <p class="hint"><%= t('admin.pick_a_preset_to_fill_the_permissions_qu') %></p>
   <div class="actions-row" style="flex-wrap:wrap">
     <% PRESETS.forEach((p) => { %>
     <button class="btn btn-outline btn-sm preset-btn" type="button"
       data-perms='<%= JSON.stringify(p.perms) %>'><%= p.label %></button>
     <% }) %>
-    <button class="btn btn-ghost btn-sm preset-btn" type="button" data-perms='{}'>Clear all permissions</button>
+    <button class="btn btn-ghost btn-sm preset-btn" type="button" data-perms='{}'><%= t('admin.clear_all_permissions') %></button>
   </div>
 </div>
 
 <form method="post" action="/admin/users/<%= target.id %>/permissions" class="stack">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <div class="card">
-    <h2>Permissions by module</h2>
+    <h2><%= t('admin.permissions_by_module') %></h2>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Module</th><th>Permission</th><th>Current level</th></tr></thead>
+        <thead><tr><th><%= t('admin.module') %></th><th><%= t('admin.permission') %></th><th><%= t('admin.current_level') %></th></tr></thead>
         <tbody>
           <% MODULES.forEach((m) => { %>
           <tr>
@@ -52,9 +52,9 @@
       </table>
     </div>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit">Save permissions</button>
+      <button class="btn btn-primary" type="submit"><%= t('admin.save_permissions') %></button>
     </div>
-    <p class="hint">Any permission change is recorded in the audit log (who changed it, when, and from what to what), and the account's sessions are ended so the new permissions apply immediately.</p>
+    <p class="hint"><%= t('admin.any_permission_change_is_recorded_in_the') %></p>
   </div>
 </form>
 
@@ -62,9 +62,9 @@
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <input type="hidden" name="reset" value="1">
   <div class="card">
-    <h2>Revert to default</h2>
-    <p class="hint">Restores the account's role default permissions and clears the customisation.</p>
-    <button class="btn btn-outline" type="submit">Revert to role permissions</button>
+    <h2><%= t('admin.revert_to_default') %></h2>
+    <p class="hint"><%= t('admin.restores_the_account_s_role_default_perm') %></p>
+    <button class="btn btn-outline" type="submit"><%= t('admin.revert_to_role_permissions') %></button>
   </div>
 </form>
 
