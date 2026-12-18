@@ -70,7 +70,7 @@
       <dt><%= t('approvals_detail.provider_price') %></dt>
       <dd class="num"><%= formatEGP(request.contract_price_piasters) %>
         <span class="badge <%= priceSource === 'provider' ? 'ok' : priceSource === 'parent' ? 'info' : 'warn' %>" style="margin-inline-start:.4rem">
-          <%= PRICE_SOURCE_LABEL[priceSource] %>
+          <%= priceSourceLabel(priceSource) %>
         </span>
       </dd>
       <dt><%= t('approvals_detail.service_share_rate') %></dt><dd><%= formatPct(request.patient_share_bps) %></dd>

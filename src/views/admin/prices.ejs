@@ -119,7 +119,7 @@
         <% rows.forEach((row) => { %>
         <tr>
           <td><%= row.service.name %><br><small class="muted num"><%= row.service.code %></small></td>
-          <td><%= row.service.category %></td>
+          <td><%= categoryLabel(row.service.category) %></td>
           <td class="num"><%= formatEGP(row.service.contract_price_piasters) %></td>
           <td class="num">
             <% if (row.own) { %><%= formatEGP(row.price) %><% } else { %><span class="muted">—</span><% } %>

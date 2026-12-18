@@ -106,7 +106,7 @@
         <select name="service_id" required>
           <option value="">— Select —</option>
           <% servicesCatalog.forEach((s) => { %>
-          <option value="<%= s.id %>"><%= s.name %> — <%= s.category %> (<%= s.code %>)</option>
+          <option value="<%= s.id %>"><%= s.name %> — <%= categoryLabel(s.category) %> (<%= s.code %>)</option>
           <% }) %>
         </select>
       </label>

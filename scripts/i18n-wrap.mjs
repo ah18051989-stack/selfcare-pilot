@@ -27,7 +27,7 @@ while ((m = re.exec(masked))) {
   if (!raw) continue;
   if (!/[A-Za-z]{3}/.test(raw)) continue;
   if (/[%{}=]/.test(raw)) continue;
-  if (raw.length > 90) continue;
+  if (raw.length > 260) continue;
   pieces.push({ start: m.index + 1, end: m.index + 1 + text.length, raw, lead: text.match(/^\s*/)[0], trail: text.match(/\s*$/)[0] });
 }
 

@@ -9,7 +9,7 @@ import { can, MODULES, LEVEL_LABEL, permsOf, PRESETS } from './lib/perms.js';
 import { makeT, localeOf, dirOf, normalizeLocale, LOCALE_LABEL, LOCALES } from './i18n/index.js';
 import { formatEGP, formatPct } from './lib/money.js';
 import { formatDate, formatDateTime } from './lib/dates.js';
-import { PROVIDER_TYPES } from './lib/pricing.js';
+import { PROVIDER_TYPES, PRICE_SOURCE_LABEL } from './lib/pricing.js';
 import { HttpError, jsonForScript, safeBack } from './lib/validate.js';
 import authRoutes from './routes/auth.js';
 import memberRoutes from './routes/member.js';
@@ -117,6 +117,16 @@ export function createApp({ db, config }) {
       const key = `method.${method}`;
       const label = t(key);
       return label === key ? method : label;
+    };
+    res.locals.categoryLabel = (category) => {
+      const key = `category.${String(category || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')}`;
+      const label = t(key);
+      return label === key ? category : label;
+    };
+    res.locals.priceSourceLabel = (source) => {
+      const key = `price_source.${source}`;
+      const label = t(key);
+      return label === key ? (PRICE_SOURCE_LABEL[source] || source) : label;
     };
     res.locals.providerTypeLabel = (type) => {
       const key = `provider_type.${type}`;

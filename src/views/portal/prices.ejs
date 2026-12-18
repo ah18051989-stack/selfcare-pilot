@@ -15,7 +15,7 @@
         <% rows.forEach((row) => { %>
         <tr>
           <td><%= row.service.name %><br><small class="muted num"><%= row.service.code %></small></td>
-          <td><%= row.service.category %></td>
+          <td><%= categoryLabel(row.service.category) %></td>
           <td class="num"><strong><%= formatEGP(row.price) %></strong></td>
           <td class="num"><%= formatEGP(row.service.contract_price_piasters) %></td>
           <td class="num">
@@ -23,7 +23,7 @@
               <span class="<%= row.diff > 0 ? 'delta-up' : 'delta-down' %>"><%= row.diff > 0 ? '+' : '−' %><%= formatEGP(Math.abs(row.diff)) %></span>
             <% } %>
           </td>
-          <td><span class="badge <%= row.source === 'provider' ? 'ok' : row.source === 'parent' ? 'info' : 'warn' %>"><%= PRICE_SOURCE_LABEL[row.source] %></span></td>
+          <td><span class="badge <%= row.source === 'provider' ? 'ok' : row.source === 'parent' ? 'info' : 'warn' %>"><%= priceSourceLabel(row.source) %></span></td>
         </tr>
         <% }) %>
       </tbody>

@@ -70,7 +70,7 @@
           <label class="check">
             <input type="checkbox" name="service_ids" value="<%= s.id %>"
               <%= (form.service_ids ? [].concat(form.service_ids).map(String).includes(String(s.id)) : false) ? 'checked' : '' %>>
-            <span><%= s.name %> <small class="muted">— <%= s.category %> (<span class="num"><%= s.code %></span>)</small></span>
+            <span><%= s.name %> <small class="muted">— <%= categoryLabel(s.category) %> (<span class="num"><%= s.code %></span>)</small></span>
           </label>
           <% }) %>
         </div>

@@ -174,7 +174,7 @@
           <div class="form-grid">
             <label><span>Service</span>
               <select name="service_id" required>
-                <% services.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %> — <%= s.category %></option><% }) %>
+                <% services.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %> — <%= categoryLabel(s.category) %></option><% }) %>
               </select>
             </label>
             <label><span>Provider</span>

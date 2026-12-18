@@ -32,7 +32,7 @@
         <tr>
           <td class="num"><%= s.code %></td>
           <td><strong><%= s.name %></strong><% if (s.description) { %><br><small class="muted"><%= s.description %></small><% } %></td>
-          <td><%= s.category %></td>
+          <td><%= categoryLabel(s.category) %></td>
           <td><%= s.unit || '—' %></td>
           <td class="num"><%= formatEGP(s.contract_price_piasters) %></td>
           <td><%= formatPct(s.patient_share_bps) %></td>

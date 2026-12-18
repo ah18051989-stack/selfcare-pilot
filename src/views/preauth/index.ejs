@@ -89,7 +89,7 @@
     <label><span>Services (select one or more with Ctrl)</span>
       <select name="service_ids" multiple size="7" required>
         <% services.forEach((s) => { %>
-          <option value="<%= s.id %>"><%= s.name %> — <%= s.category %></option>
+          <option value="<%= s.id %>"><%= s.name %> — <%= categoryLabel(s.category) %></option>
         <% }) %>
       </select>
       <small class="hint">The approval covers every selected service, and one use is deducted per utilisation.</small>

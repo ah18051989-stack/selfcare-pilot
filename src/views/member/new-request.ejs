@@ -30,7 +30,7 @@
               data-share="<%= formatPct(s.patient_share_bps) %>"
               data-cap="<%= s.patient_share_cap_piasters === null ? '-' : formatEGP(s.patient_share_cap_piasters) %>"
               <%= String(form.service_id || '') === String(s.id) ? 'selected' : '' %>>
-              <%= s.name %> (<%= s.category %>)
+              <%= s.name %> (<%= categoryLabel(s.category) %>)
             </option>
           <% }) %>
         </select>
