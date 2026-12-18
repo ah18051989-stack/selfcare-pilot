@@ -606,11 +606,3 @@ h1 { overflow-wrap: anywhere; }
 }
 /* A column never collapses to zero width. */
 .table-wrap th { min-width: 4.5rem; }
-
-/* Desktop tables: fixed layout so the header row defines the grid and every body cell
-   lands under its own heading in both directions. Text wraps inside its column. */
-@media (min-width: 901px) {
-  .table-wrap table { table-layout: fixed; }
-  .table-wrap th, .table-wrap td { overflow-wrap: break-word; }
-  .table-wrap th { white-space: normal; }
-}
