@@ -55,3 +55,17 @@ document.addEventListener('DOMContentLoaded', function () {
   if (provider) provider.addEventListener('change', render);
   render();
 });
+
+
+// ===== Keep wide tables inside their own scroller so the page never scrolls sideways =====
+document.addEventListener('DOMContentLoaded', function () {
+  var tables = document.querySelectorAll('table');
+  for (var i = 0; i < tables.length; i += 1) {
+    var t = tables[i];
+    if (t.closest('.table-wrap')) continue;
+    var wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    t.parentNode.insertBefore(wrap, t);
+    wrap.appendChild(t);
+  }
+});

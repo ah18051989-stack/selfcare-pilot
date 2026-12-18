@@ -122,3 +122,16 @@ test('install banner: shows on every visit, hides for the visit only, and guides
     assert.ok(html.includes('id="pwa-install-btn" hidden'), 'the button waits for a real install prompt');
   } finally { await app.close(); }
 });
+
+test('mobile: every page ships the table wrapper script and the hardening rules', async () => {
+  const app = await boot();
+  try {
+    const js = await (await fetch(`${app.base}/static/app.js`)).text();
+    assert.ok(js.includes('table-wrap'), 'tables are wrapped in a scroller');
+    assert.ok(js.includes("closest('.table-wrap')"), 'already wrapped tables are left alone');
+    const css = await (await fetch(`${app.base}/static/styles.css`)).text();
+    assert.ok(css.includes('overflow-x: hidden'), 'the page cannot scroll sideways');
+    assert.ok(css.includes('.table-wrap { overflow-x: auto'), 'the table scroller is styled');
+    assert.ok(/@media \(max-width: 720px\)[\s\S]*font-size: 16px/.test(css), 'fields are 16px on a phone');
+  } finally { await app.close(); }
+});

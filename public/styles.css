@@ -125,7 +125,7 @@ thead th {
 tbody td { border-bottom: 1px solid #eef2f4; padding: .6rem .55rem; vertical-align: middle; }
 tbody tr:hover { background: #f8fbfc; }
 tbody tr:last-child td { border-bottom: none; }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 
 /* ===== الشارات ===== */
 .badge { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
@@ -479,4 +479,25 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
   color: var(--faint);
   margin: .15rem 0 .5rem;
   line-height: 1.5;
+}
+
+
+/* ===== Mobile hardening (390x844) ===== */
+body { overflow-x: hidden; }
+.card, .page-head, .stat { max-width: 100%; }
+.num { white-space: nowrap; }
+pre, code { overflow-x: auto; }
+svg, canvas, img { max-width: 100%; }
+h1 { overflow-wrap: anywhere; }
+
+@media (max-width: 720px) {
+  .page-head { flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
+  .page-head h1 { font-size: 1.3rem; line-height: 1.35; }
+  .grid.cols-2, .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr; }
+  .stat .value { font-size: 1.5rem; }
+  /* comfortable touch targets, and 16px fields so iOS does not zoom the page */
+  .btn, button, .tab, .side-link { min-height: 40px; }
+  input, select, textarea { font-size: 16px; }
+  .card { padding: .9rem; }
+  .table-wrap { margin-inline: -.9rem; padding-inline: .9rem; }
 }
