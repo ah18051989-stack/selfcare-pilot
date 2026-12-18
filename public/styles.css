@@ -260,8 +260,11 @@ legend { font-weight: 700; font-size: .88rem; padding: 0 .4rem; }
 }
 .side-foot {
   margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .7rem;
-  display: flex; justify-content: space-between; gap: .4rem; font-size: .72rem; color: var(--muted);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+  font-size: .72rem; color: var(--muted);
 }
+.side-foot .side-signout { flex: 1 0 100%; margin: 0 0 .2rem; }
+.side-foot .side-signout .btn { width: 100%; white-space: nowrap; }
 .container { flex: 1; min-width: 0; }
 .container-plain { max-width: 1180px; margin: 0 auto; }
 
