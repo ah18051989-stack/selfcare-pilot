@@ -93,10 +93,10 @@ export default function visitRoutes(db) {
     if (!canOpenEncounter(req.user)) throw new HttpError(403, 'Opening encounters is available to provider accounts.');
     const provider = actingProvider(req);
     const term = String(req.query.q || '').trim().slice(0, 60);
-    // الأدمن بيشتغل نيابة عن مقدم خدمة، فلازم الصفحة تبعت مقدم الخدمة مع البحث
-    if (!provider) return res.json({ term, count: 0, members: [], error: 'no_provider' });
+    // الأدمن من غير مقدم خدمة بيشوف كل الأعضاء المشمولين، ومقدم الخدمة بيشوف نطاقه (ونفس النتيجة، بس
+    // اللي عالجهم قبل كده بيطلعوا الأول). مفيش حالة ترجع فاضي بسبب غياب مقدم الخدمة.
     const rows = searchMembers(db, provider, term);
-    res.json({ term, count: rows.length, members: rows });
+    res.json({ term, count: rows.length, members: rows, scope: provider ? 'provider' : 'admin' });
   });
 
   // ===== New encounter =====
@@ -424,6 +424,7 @@ const MEMBER_SCOPE = `u.role = 'member' AND u.active = 1`;
 function searchMembers(db, provider, term) {
   const clean = String(term || '').trim();
   if (clean.length < 2) return [];
+  const pid = provider ? Number(provider.id) : 0;
   const like = `%${clean.toLowerCase()}%`;
   const prefix = `${clean.toLowerCase()}%`;
   return q.all(db, `SELECT ${MEMBER_FIELDS} ${MEMBER_FROM}
@@ -436,7 +437,7 @@ function searchMembers(db, provider, term) {
         ELSE 3 END,
       seen DESC, u.full_name
     LIMIT ${MEMBER_SEARCH_LIMIT}`,
-  provider.id, provider.id, provider.id, provider.id, like, like,
+  pid, pid, pid, pid, like, like,
   clean.toLowerCase(), prefix, prefix);
 }
 

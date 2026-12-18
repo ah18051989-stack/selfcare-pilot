@@ -108,8 +108,9 @@ test('the doctor finds a member by employee number or name, server-side, with co
     await admin.login('ahmed@demo.local', PASSWORD);
     const doctorProvider = q.get(app.db, "SELECT * FROM providers WHERE name LIKE 'Dr. Ahmed%' LIMIT 1");
     const adminNoProvider = await admin.json('/visits/members?q=NILE-2011');
-    assert.equal(adminNoProvider.error, 'no_provider', 'without a provider the search says which provider to pick');
-    assert.equal(adminNoProvider.members.length, 0);
+    assert.equal(adminNoProvider.scope, 'admin', 'the admin searches the full member scope');
+    assert.equal(adminNoProvider.members.length, 1, 'the admin gets results even before picking a provider');
+    assert.equal(adminNoProvider.members[0].employee_no, 'NILE-2011');
     const adminForm = await admin.get('/visits/new?provider=' + doctorProvider.id);
     assert.equal(adminForm.status, 200);
     assert.ok(adminForm.text.includes('data-provider="' + doctorProvider.id + '"'), 'the page carries the chosen provider into the search');

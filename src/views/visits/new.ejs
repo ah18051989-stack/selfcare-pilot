@@ -35,7 +35,6 @@
           <span class="member-pick-label"><%= t('role.member') %></span>
           <input type="search" data-member-search data-url="/visits/members" autocomplete="off"
                  data-provider="<%= provider ? provider.id : '' %>"
-                 data-need-provider="<%= t('ui.choose_the_provider_first') %>"
                  data-hint="<%= t('ui.search_covers_every_member_in_your_scope_type_at_least_two_characters') %>"
                  data-empty="<%= t('ui.no_member_matches_this_search') %>"
                  placeholder="<%= t('ui.search_by_employee_no_or_name') %>"
@@ -240,11 +239,6 @@
         .then(function (r) { return r.ok ? r.json() : { members: [] }; })
         .then(function (data) {
           if (mine !== seq) return;
-          if (data.error === 'no_provider') {
-            clearList();
-            hint.textContent = box.getAttribute('data-need-provider');
-            return;
-          }
           render(data.members || [], term);
         })
         .catch(function () { if (mine === seq) { clearList(); hint.textContent = box.getAttribute('data-empty'); } });
