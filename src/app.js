@@ -51,6 +51,8 @@ export function createApp({ db, config }) {
     version: pkg.version,
     modules: ['auth', 'member', 'approvals', 'claims', 'network', 'pricing', 'portal', 'catalog', 'documents', 'payments', 'preauth', 'visits', 'pharmacy', 'assistant', 'admin'],
     time: new Date().toISOString(),
+    startedAt: new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString(),
+    db: db.driver === 'pg' ? 'postgres' : 'sqlite',
   }));
 
   app.use(attachUser(db, config));
