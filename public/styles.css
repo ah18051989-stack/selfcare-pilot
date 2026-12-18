@@ -566,9 +566,9 @@ h1 { overflow-wrap: anywhere; }
 
 /* ===== Wide tables: sticky first column on a wide screen, cards on a narrow one ===== */
 .table-wrap { position: relative; }
-.table-wrap table { width: 100%; }
-/* A long service or provider name wraps instead of pushing the table wider. */
-.table-wrap td { white-space: normal; overflow-wrap: anywhere; }
+/* Columns keep their natural width so an amount never splits across lines; the wrapper scrolls. */
+.table-wrap table { min-width: max-content; }
+.table-wrap td { white-space: normal; overflow-wrap: break-word; }
 .table-wrap td:first-child, .table-wrap th:first-child {
   position: sticky; inset-inline-start: 0; background: #fff; z-index: 1;
 }
@@ -597,7 +597,5 @@ h1 { overflow-wrap: anywhere; }
   .table-wrap table.table-cards td:first-child { position: static; background: transparent; }
   .table-wrap table.table-cards td:empty { display: none; }
 }
-/* A column never collapses to zero width: cells keep a floor so amounts stay in their own column. */
+/* A column never collapses to zero width. */
 .table-wrap td, .table-wrap th { min-width: 6rem; }
-.table-wrap td.num, .table-wrap th.num { min-width: 7rem; }
-.table-wrap td { overflow-wrap: break-word; }
