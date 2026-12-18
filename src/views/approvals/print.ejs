@@ -26,7 +26,7 @@
       </li>
     </ul>
   <% } else { %>
-    <p class="print-empty">—</p>
+    <p class="print-empty"><%= t('print.not_recorded') %></p>
   <% } %>
   <% if (request.medical_recommendation) { %>
     <p class="print-note"><span class="print-label"><%= t('print.recommendation') %></span><%= request.medical_recommendation %></p>

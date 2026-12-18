@@ -1,7 +1,7 @@
 <%- include('../partials/print-head', { doc: {
   title: t('print.preauth_title'),
   no: auth.auth_no,
-  subtitle: PREAUTH_KIND[auth.kind] || auth.kind,
+  subtitle: t('preauth_kind.' + auth.kind),
   back: '/preauth/' + auth.id,
 } }) %>
 
@@ -28,7 +28,7 @@
       </li>
     </ul>
   <% } else { %>
-    <p class="print-empty">—</p>
+    <p class="print-empty"><%= t('print.not_recorded') %></p>
   <% } %>
   <% if (auth.reason) { %>
     <p class="print-note"><span class="print-label"><%= t('print.reason_diagnosis') %></span><%= auth.reason %></p>

@@ -1245,4 +1245,7 @@ export default {
   "preauth_state.canceled": "Cancelled",
   "preauth_state.not_started": "Not started yet",
   "preauth_state.missing": "Not found",
+  "preauth_kind.standard": "Standard",
+  "preauth_kind.chronic": "Chronic",
+  "print.not_recorded": "Not recorded",
 };

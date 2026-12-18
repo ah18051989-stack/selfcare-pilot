@@ -33,7 +33,7 @@
       <% }) %>
     </ul>
   <% } else { %>
-    <p class="print-empty">—</p>
+    <p class="print-empty"><%= t('print.not_recorded') %></p>
   <% } %>
   <% if (visit.diagnosis) { %>
     <p class="print-note"><span class="print-label"><%= t('print.typed_diagnosis') %></span><%= visit.diagnosis %></p>

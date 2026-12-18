@@ -1245,4 +1245,7 @@ export default {
   "preauth_state.canceled": "ملغاة",
   "preauth_state.not_started": "لم تبدأ بعد",
   "preauth_state.missing": "غير موجودة",
+  "preauth_kind.standard": "عادية",
+  "preauth_kind.chronic": "مزمنة",
+  "print.not_recorded": "غير مسجل",
 };
