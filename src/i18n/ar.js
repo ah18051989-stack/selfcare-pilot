@@ -1183,4 +1183,6 @@ export default {
   "msg.the_field_field_is_longer_than_max_characters": "الحقل \"{field}\" أطول من {max} حرف.",
   "msg.field_is_not_valid": "{field}: قيمة غير صحيحة.",
   "msg.the_selected_value_for_field_is_not_allowed": "القيمة المختارة لـ \"{field}\" غير مسموحة.",
+  "msg.too_many_failed_attempts_try_again_in_minutes_minute_s": "محاولات فاشلة كثيرة. جرّب تاني بعد {minutes} دقيقة.",
+  "msg.the_email_address_or_password_is_not_correct": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
 };

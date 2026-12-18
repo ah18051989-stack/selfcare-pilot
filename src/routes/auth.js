@@ -1,3 +1,4 @@
+import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q } from '../db/index.js';
 import {
@@ -42,7 +43,7 @@ export default function authRoutes(db, config) {
     if (blockedFor) {
       return res.status(429).render('login', {
         title: 'Sign in',
-        error: `Too many failed attempts. Try again in ${blockedFor} minute(s).`,
+        error: msgFor(req)('Too many failed attempts. Try again in {minutes} minute(s).', { minutes: blockedFor }),
         email, next,
       });
     }
@@ -54,7 +55,7 @@ export default function authRoutes(db, config) {
       audit(db, user ? user.id : null, 'login.failed', 'user', user ? user.id : null, { email });
       return res.status(401).render('login', {
         title: 'Sign in',
-        error: 'The email address or password is not correct.',
+        error: msgFor(req)('The email address or password is not correct.'),
         email, next,
       });
     }
