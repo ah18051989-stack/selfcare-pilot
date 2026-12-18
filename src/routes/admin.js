@@ -197,6 +197,154 @@ export default function adminRoutes(db) {
     res.redirect(303, '/admin/users');
   });
 
+
+  // ===== Companies and their policies =====
+  r.get('/policies', requirePerm('policies', 'view'), (req, res) => {
+    const companies = q.all(db, `SELECT c.*,
+        (SELECT COUNT(*) FROM policies p WHERE p.company_id = c.id) AS policies
+      FROM companies c ORDER BY c.active DESC, c.name`);
+    const policies = q.all(db, `SELECT p.*, c.name AS company_name,
+        (SELECT COUNT(*) FROM users u WHERE u.policy_id = p.id) AS members,
+        (SELECT COUNT(*) FROM policy_coverages pc WHERE pc.policy_id = p.id) AS rules,
+        (SELECT COUNT(*) FROM policy_exceptions e WHERE e.policy_id = p.id AND e.status = 'pending') AS pending
+      FROM policies p JOIN companies c ON c.id = p.company_id
+      ORDER BY p.status, p.end_date DESC`);
+    const members = q.all(db, `SELECT u.id, u.full_name, u.email, u.policy_id, u.gender
+      FROM users u WHERE u.role = 'member' ORDER BY u.full_name`);
+    res.render('admin/policies', {
+      title: 'Companies & policies', companies, policies, members,
+      today: new Date().toISOString().slice(0, 10),
+    });
+  });
+
+  r.post('/companies', requirePerm('policies', 'create'), (req, res) => {
+    const name = text(req.body.name, { field: 'company name', max: 120, min: 2 });
+    const code = String(req.body.code || '').trim().toUpperCase().slice(0, 20) || null;
+    const contact = String(req.body.contact_email || '').trim().slice(0, 120) || null;
+    const phone = String(req.body.phone || '').trim().slice(0, 30) || null;
+    const ins = q.run(db, `INSERT INTO companies (name, code, contact_email, phone, created_at) VALUES (?,?,?,?,?)`,
+      name, code, contact, phone, nowIso());
+    audit(db, req.user.id, 'company.created', 'company', ins.lastId, { name, code });
+    setFlash(db, req, `${name} was added.`);
+    res.redirect(303, '/admin/policies');
+  });
+
+  r.post('/policies', requirePerm('policies', 'create'), (req, res) => {
+    const companyId = id(req.body.company_id, { field: 'company' });
+    const company = q.get(db, 'SELECT * FROM companies WHERE id = ?', companyId);
+    if (!company) throw new HttpError(400, 'Choose the company the policy belongs to.');
+    const policyNo = text(req.body.policy_no, { field: 'policy number', max: 40, min: 3 });
+    if (q.get(db, 'SELECT id FROM policies WHERE policy_no = ?', policyNo)) {
+      throw new HttpError(400, `Policy number ${policyNo} is already used.`);
+    }
+    const name = text(req.body.name, { field: 'policy name', max: 120, min: 3 });
+    const startDate = String(req.body.start_date || '').trim();
+    const termMonths = Number(req.body.term_months || 12);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw new HttpError(400, 'Write the start date as YYYY-MM-DD.');
+    if (!Number.isInteger(termMonths) || termMonths < 1 || termMonths > 60) throw new HttpError(400, 'The term must be between 1 and 60 months.');
+    const end = new Date(`${startDate}T00:00:00Z`);
+    end.setUTCMonth(end.getUTCMonth() + termMonths);
+    end.setUTCDate(end.getUTCDate() - 1);
+    const endDate = end.toISOString().slice(0, 10);
+    const pool = req.body.pool ? parseAmountToPiasters(req.body.pool, { field: 'exception pool' }) : 0;
+    const ins = q.run(db, `INSERT INTO policies
+      (company_id, policy_no, name, start_date, end_date, term_months, auto_renew, status, pool_piasters, pool_used_piasters, notes, created_by, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?, 'active', ?, 0, ?, ?, ?, ?)`,
+    companyId, policyNo, name, startDate, endDate, termMonths, req.body.auto_renew ? 1 : 0,
+    pool, String(req.body.notes || '').trim().slice(0, 400) || null, req.user.id, nowIso(), nowIso());
+    audit(db, req.user.id, 'policy.created', 'policy', ins.lastId, { policy_no: policyNo, company: company.name, endDate });
+    setFlash(db, req, `Policy ${policyNo} was created, valid until ${endDate}.`);
+    res.redirect(303, `/admin/policies/${ins.lastId}`);
+  });
+
+  r.get('/policies/:id', requirePerm('policies', 'view'), (req, res) => {
+    const pid = id(req.params.id, { field: 'policy' });
+    const policy = q.get(db, `SELECT p.*, c.name AS company_name FROM policies p
+      JOIN companies c ON c.id = p.company_id WHERE p.id = ?`, pid);
+    if (!policy) throw new HttpError(404, 'Policy not found.');
+    const rules = q.all(db, `SELECT pc.*, s.name AS service_name, s.code AS service_code
+      FROM policy_coverages pc LEFT JOIN services s ON s.id = pc.service_id
+      WHERE pc.policy_id = ? ORDER BY pc.scope DESC, pc.category, s.name`, pid);
+    const services = q.all(db, 'SELECT id, code, name, category FROM services WHERE active = 1 ORDER BY category, name');
+    const categories = [...new Set(services.map((s) => s.category))].sort();
+    const members = q.all(db, `SELECT id, full_name, email, gender, active FROM users WHERE policy_id = ? AND role = 'member' ORDER BY full_name`, pid);
+    const free = q.all(db, `SELECT id, full_name, email FROM users WHERE role = 'member' AND (policy_id IS NULL OR policy_id <> ?) ORDER BY full_name`, pid);
+    res.render('admin/policy', {
+      title: `Policy ${policy.policy_no}`, policy, rules, services, categories, members, free,
+    });
+  });
+
+  r.post('/policies/:id', requirePerm('policies', 'edit'), (req, res) => {
+    const pid = id(req.params.id, { field: 'policy' });
+    const policy = q.get(db, 'SELECT * FROM policies WHERE id = ?', pid);
+    if (!policy) throw new HttpError(404, 'Policy not found.');
+    const status = oneOf(req.body.status, ['active', 'expired', 'suspended'], { field: 'status' });
+    const pool = parseAmountToPiasters(req.body.pool, { field: 'exception pool' });
+    const endDate = String(req.body.end_date || policy.end_date).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate)) throw new HttpError(400, 'Write the end date as YYYY-MM-DD.');
+    q.run(db, `UPDATE policies SET status = ?, pool_piasters = ?, end_date = ?, auto_renew = ?, updated_at = ? WHERE id = ?`,
+      status, pool, endDate, req.body.auto_renew ? 1 : 0, nowIso(), pid);
+    audit(db, req.user.id, 'policy.updated', 'policy', pid, { status, pool, endDate });
+    setFlash(db, req, `Policy ${policy.policy_no} was updated.`);
+    res.redirect(303, `/admin/policies/${pid}`);
+  });
+
+  r.post('/policies/:id/coverage', requirePerm('policies', 'edit'), (req, res) => {
+    const pid = id(req.params.id, { field: 'policy' });
+    const policy = q.get(db, 'SELECT * FROM policies WHERE id = ?', pid);
+    if (!policy) throw new HttpError(404, 'Policy not found.');
+    const scope = oneOf(req.body.scope, ['service', 'category'], { field: 'scope' });
+    const coverage = oneOf(req.body.coverage, ['covered', 'excluded'], { field: 'coverage' });
+    const note = String(req.body.note || '').trim().slice(0, 200) || null;
+    let serviceId = null;
+    let category = null;
+    if (scope === 'service') {
+      serviceId = id(req.body.service_id, { field: 'service' });
+      if (!q.get(db, 'SELECT id FROM services WHERE id = ?', serviceId)) throw new HttpError(400, 'Choose a service.');
+    } else {
+      category = text(req.body.category, { field: 'category', max: 60, min: 2 });
+    }
+    const existing = q.get(db, `SELECT * FROM policy_coverages WHERE policy_id = ? AND scope = ?
+      AND ${scope === 'service' ? 'service_id = ?' : 'category = ?'}`, pid, scope, scope === 'service' ? serviceId : category);
+    if (existing) {
+      q.run(db, 'UPDATE policy_coverages SET coverage = ?, note = ? WHERE id = ?', coverage, note, existing.id);
+    } else {
+      q.run(db, `INSERT INTO policy_coverages (policy_id, scope, service_id, category, coverage, note)
+                 VALUES (?,?,?,?,?,?)`, pid, scope, serviceId, category, coverage, note);
+    }
+    audit(db, req.user.id, 'policy.coverage_set', 'policy', pid, { scope, serviceId, category, coverage });
+    setFlash(db, req, `Rule saved: ${scope === 'service' ? 'service' : category} is ${coverage === 'covered' ? 'covered' : 'not covered'}.`);
+    res.redirect(303, `/admin/policies/${pid}`);
+  });
+
+  r.post('/policies/:id/coverage/:ruleId/delete', requirePerm('policies', 'edit'), (req, res) => {
+    const pid = id(req.params.id, { field: 'policy' });
+    const ruleId = id(req.params.ruleId, { field: 'rule' });
+    q.run(db, 'DELETE FROM policy_coverages WHERE id = ? AND policy_id = ?', ruleId, pid);
+    setFlash(db, req, 'Rule removed.');
+    res.redirect(303, `/admin/policies/${pid}`);
+  });
+
+  r.post('/policies/:id/members', requirePerm('policies', 'edit'), (req, res) => {
+    const pid = id(req.params.id, { field: 'policy' });
+    const memberId = id(req.body.member_id, { field: 'member' });
+    const gender = req.body.gender ? oneOf(req.body.gender, ['male', 'female'], { field: 'gender' }) : null;
+    const member = q.get(db, 'SELECT * FROM users WHERE id = ? AND role = ?', memberId, 'member');
+    if (!member) throw new HttpError(404, 'Member not found.');
+    q.run(db, 'UPDATE users SET policy_id = ?, gender = COALESCE(?, gender) WHERE id = ?', pid, gender, memberId);
+    audit(db, req.user.id, 'policy.member_linked', 'policy', pid, { memberId, gender });
+    setFlash(db, req, `${member.full_name} was linked to this policy.`);
+    res.redirect(303, `/admin/policies/${pid}`);
+  });
+
+  r.post('/policies/:id/members/:memberId/unlink', requirePerm('policies', 'edit'), (req, res) => {
+    const pid = id(req.params.id, { field: 'policy' });
+    const memberId = id(req.params.memberId, { field: 'member' });
+    q.run(db, 'UPDATE users SET policy_id = NULL WHERE id = ? AND policy_id = ?', memberId, pid);
+    setFlash(db, req, 'Member unlinked from this policy.');
+    res.redirect(303, `/admin/policies/${pid}`);
+  });
+
   // ===== Medical network =====
   r.get('/providers', requirePerm('network', 'view'), (req, res) => {
     const providers = q.all(db, `SELECT p.*, parent.name AS parent_name,

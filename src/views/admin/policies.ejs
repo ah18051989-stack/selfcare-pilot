@@ -1,0 +1,80 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>Companies &amp; policies</h1>
+    <p class="muted">Each company carries one or more policies. A member belongs to a policy and can trade only while it is valid.</p>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Companies</h2>
+  <table>
+    <thead><tr><th>Company</th><th>Code</th><th>Contact</th><th class="num">Policies</th><th>Status</th></tr></thead>
+    <tbody>
+      <% if (!companies.length) { %><tr><td colspan="5"><div class="empty">No companies yet.</div></td></tr><% } %>
+      <% companies.forEach((c) => { %>
+        <tr>
+          <td><%= c.name %></td>
+          <td class="num"><%= c.code || '—' %></td>
+          <td class="muted small"><%= c.contact_email || '—' %><%= c.phone ? ' · ' + c.phone : '' %></td>
+          <td class="num"><%= c.policies %></td>
+          <td><span class="badge <%= c.active ? 'ok' : 'bad' %>"><%= c.active ? 'Active' : 'Inactive' %></span></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <details class="form-block">
+    <summary>Add a company</summary>
+    <form method="post" action="/admin/companies" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label><span>Company name</span><input name="name" required maxlength="120" placeholder="Nile Industries"></label>
+      <label><span>Code</span><input name="code" maxlength="20" placeholder="NILE"></label>
+      <label><span>Contact email</span><input name="contact_email" type="email" maxlength="120" placeholder="hr@company.com"></label>
+      <label><span>Phone</span><input name="phone" maxlength="30" placeholder="+20 100 000 0000"></label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Add company</button></div>
+    </form>
+  </details>
+</div>
+
+<div class="card">
+  <h2>Policies</h2>
+  <table>
+    <thead><tr><th>Policy</th><th>Company</th><th>Valid</th><th class="num">Members</th><th class="num">Rules</th><th class="num">Pending exceptions</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      <% if (!policies.length) { %><tr><td colspan="8"><div class="empty">No policies yet.</div></td></tr><% } %>
+      <% policies.forEach((p) => { %>
+        <tr>
+          <td><strong><%= p.policy_no %></strong><div class="muted small"><%= p.name %></div></td>
+          <td><%= p.company_name %></td>
+          <td class="num small"><%= p.start_date %> → <%= p.end_date %><%= p.auto_renew ? ' · renews' : '' %></td>
+          <td class="num"><%= p.members %></td>
+          <td class="num"><%= p.rules %></td>
+          <td class="num"><%= p.pending %></td>
+          <td><span class="badge <%= p.status === 'active' && p.end_date >= today ? 'ok' : p.status === 'suspended' ? 'bad' : 'warn' %>"><%= p.status === 'active' && p.end_date >= today ? 'Active' : p.status === 'suspended' ? 'Suspended' : 'Expired' %></span></td>
+          <td><a class="btn btn-outline btn-sm" href="/admin/policies/<%= p.id %>">Open</a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <details class="form-block">
+    <summary>Add a policy</summary>
+    <form method="post" action="/admin/policies" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label><span>Company</span>
+        <select name="company_id" required>
+          <option value="">— Select —</option>
+          <% companies.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
+        </select>
+      </label>
+      <label><span>Policy number</span><input name="policy_no" required maxlength="40" placeholder="POL-2026-0002"></label>
+      <label><span>Policy name</span><input name="name" required maxlength="120" placeholder="Gold plan"></label>
+      <label><span>Start date</span><input name="start_date" type="date" required value="<%= today %>"></label>
+      <label><span>Term (months)</span><input name="term_months" type="number" min="1" max="60" value="12"></label>
+      <label><span>Exception pool (EGP)</span><input name="pool" inputmode="decimal" placeholder="50000.00"></label>
+      <label class="check"><input type="checkbox" name="auto_renew" value="1" checked> <span>Renews automatically for another term</span></label>
+      <label class="wide"><span>Notes</span><input name="notes" maxlength="400" placeholder="Internal note"></label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Create policy</button></div>
+    </form>
+  </details>
+</div>
+<%- include('../partials/footer') %>

@@ -244,3 +244,92 @@ test('policies: the pool cannot be overdrawn', async () => {
       (err) => err.status === 409);
   } finally { await app.close(); }
 });
+
+test('policies admin: the screens list the company, the policy and the contract', async () => {
+  const app = await boot();
+  try {
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const list = await admin.get('/admin/policies');
+    assert.equal(list.status, 200);
+    assert.ok(list.text.includes('Nile Industries'), 'the company is listed');
+    assert.ok(list.text.includes('POL-2026-0001'), 'the policy is listed');
+    const policy = q.get(app.db, 'SELECT * FROM policies LIMIT 1');
+    const detail = await admin.get(`/admin/policies/${policy.id}`);
+    assert.equal(detail.status, 200);
+    assert.ok(detail.text.includes('Immunology'), 'the contract rules are shown');
+  } finally { await app.close(); }
+});
+
+test('policies admin: creating a company and a policy computes the end date from the term', async () => {
+  const app = await boot();
+  try {
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const made = await admin.post('/admin/companies', { name: 'Delta Foods', code: 'DELTA', contact_email: 'hr@delta.example' });
+    assert.equal(made.status, 303);
+    const company = q.get(app.db, "SELECT * FROM companies WHERE code = 'DELTA'");
+    assert.ok(company, 'the company was created');
+
+    const created = await admin.post('/admin/policies', {
+      company_id: String(company.id), policy_no: 'POL-2027-0100', name: 'Delta Standard',
+      start_date: '2027-03-01', term_months: '12', pool: '25000', auto_renew: '1',
+    });
+    assert.equal(created.status, 303);
+    const policy = q.get(app.db, "SELECT * FROM policies WHERE policy_no = 'POL-2027-0100'");
+    assert.ok(policy, 'the policy was created');
+    assert.equal(policy.start_date, '2027-03-01');
+    assert.equal(policy.end_date, '2028-02-29', 'twelve months minus a day, through the leap day');
+    assert.equal(Number(policy.pool_piasters), 2500000);
+    assert.equal(Number(policy.auto_renew), 1);
+  } finally { await app.close(); }
+});
+
+test('policies admin: a contract rule saved from the screen changes the coverage', async () => {
+  const app = await boot();
+  try {
+    const policy = q.get(app.db, 'SELECT * FROM policies LIMIT 1');
+    const lab = q.get(app.db, "SELECT * FROM services WHERE code = 'LAB-CBC'");
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const saved = await admin.post(`/admin/policies/${policy.id}/coverage`, {
+      scope: 'service', service_id: String(lab.id), coverage: 'excluded', note: 'Lab work outside the annual check.',
+    });
+    assert.equal(saved.status, 303);
+    const rule = q.get(app.db, "SELECT * FROM policy_coverages WHERE policy_id = ? AND service_id = ?", policy.id, lab.id);
+    assert.ok(rule, 'the rule was stored');
+    assert.equal(rule.coverage, 'excluded');
+    const { coverageFor } = await import('../src/lib/policies.js');
+    assert.equal(coverageFor(app.db, policy.id, lab).covered, false, 'the service rule wins over the covered category');
+  } finally { await app.close(); }
+});
+
+test('policies admin: a member can be linked to a policy with a gender', async () => {
+  const app = await boot();
+  try {
+    const policy = q.get(app.db, 'SELECT * FROM policies LIMIT 1');
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    q.run(app.db, 'UPDATE users SET policy_id = NULL, gender = NULL WHERE id = ?', member.id);
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const res = await admin.post(`/admin/policies/${policy.id}/members`, { member_id: String(member.id), gender: 'female' });
+    assert.equal(res.status, 303);
+    const after = q.get(app.db, 'SELECT * FROM users WHERE id = ?', member.id);
+    assert.equal(Number(after.policy_id), Number(policy.id));
+    assert.equal(after.gender, 'female');
+  } finally { await app.close(); }
+});
+
+test('policies admin: only staff with the policies module reach the screens', async () => {
+  const app = await boot();
+  try {
+    const member = new Client(app.base);
+    await member.login('member@demo.local');
+    const blocked = await member.get('/admin/policies');
+    assert.equal(blocked.status, 403, 'a member is refused');
+    const claims = new Client(app.base);
+    await claims.login('claims@demo.local');
+    const claimsView = await claims.get('/admin/policies');
+    assert.equal(claimsView.status, 403, 'the claims role has no policies module by default');
+  } finally { await app.close(); }
+});

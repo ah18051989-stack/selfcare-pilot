@@ -12,6 +12,7 @@ export const MODULES = [
   { key: 'documents', label: 'Documents', home: '/documents' },
   { key: 'users', label: 'Users & Permissions', home: '/admin/users' },
   { key: 'reports', label: 'Reports & Dashboard', home: '/admin' },
+  { key: 'policies', label: 'Companies & Policies', home: '/admin/policies' },
   { key: 'pharmacy', label: 'Pharmacies & Dispensing', home: '/dispense' },
 ];
 

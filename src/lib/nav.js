@@ -116,6 +116,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'Dispensing', href: '/dispense', icon: 'pill' },
         { label: 'Drug Catalog', href: '/drugs', icon: 'list' },
         { label: 'Users & Permissions', href: '/admin/users', icon: 'users' },
+        { label: 'Companies & Policies', href: '/admin/policies', icon: 'shield' },
         { label: 'Documents', href: '/documents', icon: 'doc' },
         { label: 'Diagnosis Report', href: '/reports/diagnoses', icon: 'chart' },
         { label: 'ICD-10 Codes', href: '/admin/icd10', icon: 'list', sub: true },

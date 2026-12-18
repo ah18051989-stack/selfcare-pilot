@@ -455,3 +455,12 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
   .brand-logo { height: 26px; max-width: 150px; }
   .login-logo { height: 44px; }
 }
+
+
+/* ===== Collapsible forms and wide fields ===== */
+.form-block { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem; }
+.form-block > summary { cursor: pointer; color: var(--brand); font-weight: 600; font-size: .92rem; }
+.form-block[open] > summary { margin-bottom: .8rem; }
+.form-grid .wide { grid-column: 1 / -1; }
+.form-grid .check { display: flex; align-items: center; gap: .45rem; }
+.form-grid .check span { color: var(--muted); font-size: .88rem; }

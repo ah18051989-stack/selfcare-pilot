@@ -1,0 +1,123 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>Policy <span class="num"><%= policy.policy_no %></span></h1>
+    <p class="muted"><%= policy.company_name %> — <%= policy.name %> · valid <span class="num"><%= policy.start_date %></span> to <span class="num"><%= policy.end_date %></span></p>
+  </div>
+  <a class="btn btn-outline btn-sm" href="/admin/policies">All policies</a>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Policy settings</h2>
+    <form method="post" action="/admin/policies/<%= policy.id %>" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label><span>Status</span>
+        <select name="status">
+          <% ['active', 'suspended', 'expired'].forEach((s) => { %>
+            <option value="<%= s %>" <%= policy.status === s ? 'selected' : '' %>><%= s %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label><span>End date</span><input name="end_date" type="date" value="<%= policy.end_date %>"></label>
+      <label><span>Exception pool (EGP)</span><input name="pool" inputmode="decimal" value="<%= (Number(policy.pool_piasters) / 100).toFixed(2) %>"></label>
+      <label class="check"><input type="checkbox" name="auto_renew" value="1" <%= policy.auto_renew ? 'checked' : '' %>> <span>Renews automatically</span></label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button></div>
+    </form>
+    <p class="muted small">Pool used: <strong class="num"><%= (Number(policy.pool_used_piasters) / 100).toFixed(2) %> EGP</strong> of <strong class="num"><%= (Number(policy.pool_piasters) / 100).toFixed(2) %> EGP</strong></p>
+  </div>
+
+  <div class="card">
+    <h2>Link a member</h2>
+    <form method="post" action="/admin/policies/<%= policy.id %>/members" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label><span>Member</span>
+        <select name="member_id" required>
+          <option value="">— Select —</option>
+          <% free.forEach((m) => { %><option value="<%= m.id %>"><%= m.full_name %> (<%= m.email %>)</option><% }) %>
+        </select>
+      </label>
+      <label><span>Gender</span>
+        <select name="gender">
+          <option value="">— keep —</option>
+          <option value="male">male</option>
+          <option value="female">female</option>
+        </select>
+      </label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Link</button></div>
+    </form>
+    <table>
+      <thead><tr><th>Member</th><th>Gender</th><th></th></tr></thead>
+      <tbody>
+        <% if (!members.length) { %><tr><td colspan="3"><div class="empty">No members on this policy yet.</div></td></tr><% } %>
+        <% members.forEach((m) => { %>
+          <tr>
+            <td><%= m.full_name %><div class="muted small"><%= m.email %></div></td>
+            <td><%= m.gender || '—' %></td>
+            <td>
+              <form method="post" action="/admin/policies/<%= policy.id %>/members/<%= m.id %>/unlink">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button class="btn btn-outline btn-sm" type="submit">Unlink</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Contract</h2>
+  <p class="muted">A rule on a service beats a rule on its category. A service with no rule is not covered.</p>
+  <form method="post" action="/admin/policies/<%= policy.id %>/coverage" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label><span>Scope</span>
+      <select name="scope" data-scope-select>
+        <option value="category">Category</option>
+        <option value="service">Service</option>
+      </select>
+    </label>
+    <label><span>Category</span>
+      <select name="category">
+        <option value="">— Select —</option>
+        <% categories.forEach((c) => { %><option value="<%= c %>"><%= c %></option><% }) %>
+      </select>
+    </label>
+    <label><span>Service (wins over the category)</span>
+      <select name="service_id">
+        <option value="">— none —</option>
+        <% services.forEach((s) => { %><option value="<%= s.id %>"><%= s.code %> — <%= s.name %></option><% }) %>
+      </select>
+    </label>
+    <label><span>Coverage</span>
+      <select name="coverage">
+        <option value="covered">Covered</option>
+        <option value="excluded">Not covered</option>
+      </select>
+    </label>
+    <label class="wide"><span>Note shown to the member</span><input name="note" maxlength="200" placeholder="e.g. Immunology therapy is excluded from this plan."></label>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Save rule</button></div>
+  </form>
+  <table>
+    <thead><tr><th>Scope</th><th>Rule</th><th>Coverage</th><th>Note</th><th></th></tr></thead>
+    <tbody>
+      <% if (!rules.length) { %><tr><td colspan="5"><div class="empty">No contract rules yet — every service is treated as not covered.</div></td></tr><% } %>
+      <% rules.forEach((row) => { %>
+        <tr>
+          <td><%= row.scope === 'service' ? 'Service' : 'Category' %></td>
+          <td><%= row.scope === 'service' ? (row.service_code ? row.service_code + ' — ' + row.service_name : 'service #' + row.service_id) : row.category %></td>
+          <td><span class="badge <%= row.coverage === 'covered' ? 'ok' : 'bad' %>"><%= row.coverage === 'covered' ? 'Covered' : 'Not covered' %></span></td>
+          <td class="muted small"><%= row.note || '—' %></td>
+          <td>
+            <form method="post" action="/admin/policies/<%= policy.id %>/coverage/<%= row.id %>/delete">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn btn-outline btn-sm" type="submit">Remove</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<%- include('../partials/footer') %>
