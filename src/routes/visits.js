@@ -34,7 +34,8 @@ export default function visitRoutes(db) {
   const isAdmin = (user) => user.role === 'admin';
   // الأدمن بيختبر كل الشاشات، فبيعمل الكشف "نيابة عن" مقدم خدمة يختاره
   const actingProvider = (req) => {
-    if (req.user.role === 'provider') {
+    // مقدم خدمة حقيقي، أو أدمن شغّال بنيابة عن مقدم خدمة من مفتاح "الاختبار كمقدم خدمة"
+    if (req.user.provider_id && (req.user.role === 'provider' || req.user.acting_as)) {
       return q.get(db, 'SELECT * FROM providers WHERE id = ?', req.user.provider_id);
     }
     const pid = Number(req.body.provider_id || req.query.provider || 0);
