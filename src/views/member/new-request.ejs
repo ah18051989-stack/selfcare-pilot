@@ -10,7 +10,7 @@
 <% if (preAuths && preAuths.length) { %>
 <div class="flash flash-ok" style="margin-bottom:1rem">
   You have an active pre-approval covering:
-  <% preAuths.forEach((a, i) => { %><%= i ? ' — ' : '' %><strong><%= a.service_names %></strong> (until <%= a.valid_to %>, <%= Math.max(0, a.quantity_limit - a.quantity_used) %> of <%= a.quantity_limit %> remaining)<% }) %>.
+  <% preAuths.forEach((a, i) => { %><%= i ? ' — ' : '' %><strong><%= a.service_names %></strong> (until <%= a.valid_to %>, <%= t('common.n_of_m_remaining', { n: Math.max(0, a.quantity_limit - a.quantity_used), m: a.quantity_limit }) %>)<% }) %>.
   Requests for these services are approved instantly and deducted from the pre-approval.
 </div>
 <% } %>

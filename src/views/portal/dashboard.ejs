@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1><%= provider.name %> <%= t('portal_dashboard.portal') %></h1>
+    <h1><%= t('portal_dashboard.heading', { provider: provider.name }) %></h1>
     <p class="muted">
       <%= providerTypeLabel(provider.type) %>
       <% if (provider.specialty) { %> — <%= provider.specialty %><% } %>
@@ -105,7 +105,7 @@
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>No.</th><th><%= t('role.member') %></th><th><%= t('member_dashboard.services') %></th><th><%= t('member_dashboard.validity') %></th><th><%= t('approvals_detail.remaining') %></th><th></th></tr></thead>
+      <thead><tr><th><%= t('common.no') %></th><th><%= t('role.member') %></th><th><%= t('member_dashboard.services') %></th><th><%= t('member_dashboard.validity') %></th><th><%= t('approvals_detail.remaining') %></th><th></th></tr></thead>
       <tbody>
         <% auths.forEach((a) => { %>
         <tr>
@@ -113,7 +113,7 @@
           <td><%= a.member_name %><% if (a.employee_no) { %> <span class="muted small">(<%= a.employee_no %>)</span><% } %></td>
           <td><%= a.service_names %></td>
           <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
-          <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> of <%= a.quantity_limit %></td>
+          <td class="num"><%= t('common.n_of_m', { n: Math.max(0, a.quantity_limit - a.quantity_used), m: a.quantity_limit }) %></td>
           <td><a class="btn btn-outline btn-sm" href="/preauth"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>
@@ -139,7 +139,7 @@
           <td class="num"><%= formatEGP(row.price) %></td>
           <td class="num"><%= formatEGP(row.service.contract_price_piasters) %></td>
           <td><span class="badge <%= row.source === 'provider' ? 'ok' : row.source === 'parent' ? 'info' : 'warn' %>">
-            <%= row.source === 'provider' ? 'Own price' : row.source === 'parent' ? 'Hospital price' : 'Contract price' %>
+            <%= t('price_source.' + (row.source === 'provider' ? 'own' : row.source === 'parent' ? 'hospital' : 'contract')) %>
           </span></td>
         </tr>
         <% }) %>

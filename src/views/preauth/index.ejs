@@ -31,7 +31,7 @@
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>No.</th><th>Member</th><th>Services</th><th>Type</th><th>Validity</th><th>Quantity</th><th>Financial cap</th><th>Provider</th><th>Status</th><th>Issued by</th><th></th></tr></thead>
+      <thead><tr><th><%= t('common.no') %></th><th><%= t('role.member') %></th><th><%= t('member_dashboard.services') %></th><th><%= t('approvals_detail.type') %></th><th><%= t('member_dashboard.validity') %></th><th><%= t('preauth.quantity') %></th><th><%= t('preauth.financial_cap') %></th><th><%= t('role.provider') %></th><th><%= t('approvals_list.status') %></th><th><%= t('preauth.issued_by') %></th><th></th></tr></thead>
       <tbody>
         <% rows.forEach(({ row, state, services }) => { %>
         <tr>
@@ -40,7 +40,7 @@
           <td><%= services.map((s) => s.name).join(', ') %></td>
           <td><%= PREAUTH_KIND[row.kind] %><% if (row.kind === 'chronic' && row.monthly_count) { %><br><small class="muted"><%= row.monthly_count %> per month</small><% } %></td>
           <td class="num"><%= row.valid_from %><br><small class="muted"><%= row.valid_to %></small></td>
-          <td class="num"><%= row.quantity_used %> of <%= row.quantity_limit %></td>
+          <td class="num"><%= t('common.n_of_m', { n: row.quantity_used, m: row.quantity_limit }) %></td>
           <td class="num"><%= row.amount_cap_piasters === null ? '—' : formatEGP(row.amount_cap_piasters) %></td>
           <td><%= row.provider_name || 'Any provider' %></td>
           <td><span class="badge <%= state === 'active' ? 'ok' : state === 'canceled' ? 'bad' : 'warn' %>"><%= authStateLabel(state) %></span></td>

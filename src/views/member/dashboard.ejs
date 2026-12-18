@@ -29,7 +29,7 @@
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>No.</th><th><%= t('member_dashboard.services') %></th><th><%= t('role.provider') %></th><th><%= t('member_dashboard.validity') %></th><th><%= t('approvals_detail.remaining') %></th><th></th></tr></thead>
+      <thead><tr><th><%= t('common.no') %></th><th><%= t('member_dashboard.services') %></th><th><%= t('role.provider') %></th><th><%= t('member_dashboard.validity') %></th><th><%= t('approvals_detail.remaining') %></th><th></th></tr></thead>
       <tbody>
         <% preAuths.forEach((a) => { %>
         <tr>
@@ -37,7 +37,7 @@
           <td><%= a.service_names %></td>
           <td><%= a.provider_name || 'Any provider' %></td>
           <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
-          <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> of <%= a.quantity_limit %></td>
+          <td class="num"><%= t('common.n_of_m', { n: Math.max(0, a.quantity_limit - a.quantity_used), m: a.quantity_limit }) %></td>
           <td><a class="btn btn-outline btn-sm" href="/preauth/<%= a.id %>"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>

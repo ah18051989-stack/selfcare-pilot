@@ -254,16 +254,21 @@ export function providerNetworkBrief(db, providerId) {
 
   const gapsWithSaving = gaps.filter((g) => g.position.cheaper > 0);
   const reasons = [];
+  const lowest = comparisons.filter((c) => c.position.cheaper === 0).length;
   reasons.push({
     text: comparisons.length
-      ? `${provider.name} has ${comparisons.length} service(s) at its own price — ${comparisons.filter((c) => c.position.cheaper === 0).length} of them at the lowest price in the network.`
+      ? `${provider.name} has ${comparisons.length} service(s) at its own price — ${lowest} of them at the lowest price in the network.`
       : `${provider.name} has no own prices — everything is billed at the contract price.`,
+    key: comparisons.length ? 'advice.own_prices' : 'advice.no_own_prices',
+    params: { provider: provider.name, n: comparisons.length, lowest },
     source: 'Provider price lists',
     tone: 'info',
   });
   if (gaps.length) {
     reasons.push({
       text: `${gaps.length} catalog service(s) have no own price at ${provider.name} (billed ${gaps[0].sourceLabel})${gapsWithSaving.length ? `, and ${gapsWithSaving.length} of them are cheaper at another provider` : ''}.`,
+      key: gapsWithSaving.length ? 'advice.gaps_with_saving' : 'advice.gaps',
+      params: { provider: provider.name, n: gaps.length, source: gaps[0].sourceLabel, saving: gapsWithSaving.length },
       source: 'Provider price lists',
       tone: gapsWithSaving.length ? 'warn' : 'info',
     });
@@ -272,6 +277,8 @@ export function providerNetworkBrief(db, providerId) {
   if (dearer.length) {
     reasons.push({
       text: `${dearer.length} service(s) where ${provider.name} is the highest in the network: ${dearer.slice(0, 3).map((c) => `${c.service.name} (${formatEGP(c.position.row.price)})`).join(', ')}.`,
+      key: 'advice.dearer',
+      params: { provider: provider.name, n: dearer.length, list: dearer.slice(0, 3).map((c) => `${c.service.name} (${formatEGP(c.position.row.price)})`).join(', ') },
       source: 'Provider price lists',
       tone: 'warn',
     });
@@ -286,10 +293,14 @@ export function providerNetworkBrief(db, providerId) {
     advice: {
       tone: dearer.length || gapsWithSaving.length ? 'warn' : 'ok',
       label: 'Price review',
+      labelKey: 'advice.price_review',
       headline: comparisons.length || gaps.length
         ? `${provider.name}: ${comparisons.length} service(s) at its own price, and ${gaps.length} at the contract price — ${dearer.length} priced above the network.`
         : `There is not enough price data for this provider.`,
+      headlineKey: comparisons.length || gaps.length ? 'advice.headline' : 'advice.headline_empty',
+      headlineParams: { provider: provider.name, own: comparisons.length, contract: gaps.length, dearer: dearer.length },
       nextStep: 'Review the flagged services and adjust the price in the price list form below — the assistant only compares.',
+      nextStepKey: 'advice.next_step',
     },
   };
 }

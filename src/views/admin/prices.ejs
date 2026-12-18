@@ -37,16 +37,16 @@
 <div class="card advice-card" style="margin-bottom:1rem">
   <div class="section-title">
     <h2><%= t('admin.network_assistant_price_comparison') %></h2>
-    <span class="badge <%= networkBrief.advice.tone %>"><%= networkBrief.advice.label %></span>
+    <span class="badge <%= networkBrief.advice.tone %>"><%= t(networkBrief.advice.labelKey) %></span>
   </div>
-  <p class="advice-headline"><%= networkBrief.advice.headline %></p>
+  <p class="advice-headline"><%= t(networkBrief.advice.headlineKey, networkBrief.advice.headlineParams) %></p>
   <ol class="advice-steps">
     <% networkBrief.reasons.forEach((r, i) => { %>
     <li class="advice-step tone-<%= r.tone %>">
       <span class="advice-num"><%= i + 1 %></span>
       <span class="advice-body">
-        <span class="advice-text"><%= r.text %></span>
-        <span class="chip advice-source"><%= t('portal_dashboard.source') %>: <%= r.source %></span>
+        <span class="advice-text"><%= t(r.key, r.params) %></span>
+        <span class="chip advice-source"><%= t('portal_dashboard.source') %>: <%= t('price_source.' + (r.source === 'Provider price lists' ? 'provider_plural' : 'contract')) %></span>
       </span>
     </li>
     <% }) %>
@@ -94,7 +94,7 @@
   <% if (networkBrief.gaps.length > 8) { %><p class="hint"><%= t('admin.and_more_services', { n: networkBrief.gaps.length - 8 }) %></p><% } %>
   <% } %>
 
-  <p class="hint advice-next"><%= networkBrief.advice.nextStep %></p>
+  <p class="hint advice-next"><%= t(networkBrief.advice.nextStepKey) %></p>
 </div>
 <% } %>
 

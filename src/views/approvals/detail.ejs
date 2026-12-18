@@ -43,7 +43,7 @@
           <td class="num"><a href="/preauth/<%= a.id %>"><%= a.auth_no %></a></td>
           <td><%= a.kind === 'chronic' ? 'Chronic, recurring' : 'Standard' %></td>
           <td class="num"><%= a.valid_to %></td>
-          <td class="num"><%= a.remaining %> of <%= a.quantity_limit %></td>
+          <td class="num"><%= t('common.n_of_m', { n: a.remaining, m: a.quantity_limit }) %></td>
           <td class="num"><%= a.amountRemaining === null ? 'No cap' : formatEGP(a.amountRemaining) %></td>
           <td><span class="badge <%= a.appliesHere ? 'ok' : 'warn' %>"><%= a.appliesHere ? 'Covers this provider' : 'For another provider' %></span></td>
         </tr>

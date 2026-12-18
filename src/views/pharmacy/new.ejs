@@ -32,7 +32,7 @@
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>No.</th><th><%= t('approvals_detail.type') %></th><th><%= t('member_dashboard.services') %></th><th><%= t('member_dashboard.validity') %></th><th><%= t('approvals_detail.remaining') %></th><th><%= t('pharmacy_new.cap_remaining') %></th></tr></thead>
+      <thead><tr><th><%= t('common.no') %></th><th><%= t('approvals_detail.type') %></th><th><%= t('member_dashboard.services') %></th><th><%= t('member_dashboard.validity') %></th><th><%= t('approvals_detail.remaining') %></th><th><%= t('pharmacy_new.cap_remaining') %></th></tr></thead>
       <tbody>
         <% auths.forEach((a) => { %>
         <tr>
@@ -40,7 +40,7 @@
           <td><%= a.kind === 'chronic' ? 'Approval Chronic Recurring' : 'Pre-approval' %></td>
           <td><%= a.service_names %></td>
           <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
-          <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> of <%= a.quantity_limit %></td>
+          <td class="num"><%= t('common.n_of_m', { n: Math.max(0, a.quantity_limit - a.quantity_used), m: a.quantity_limit }) %></td>
           <td class="num"><%= a.amount_cap_piasters === null ? 'No cap' : formatEGP(Math.max(0, a.amount_cap_piasters - a.amount_used_piasters)) %></td>
         </tr>
         <% }) %>

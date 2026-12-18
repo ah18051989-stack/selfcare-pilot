@@ -22,7 +22,7 @@
   <div class="stat"><div class="label"><%= t('portal_dashboard.open_requests') %></div><div class="value"><%= stats.open_requests || 0 %></div></div>
   <div class="stat"><div class="label"><%= t('admin.approval_rate') %></div><div class="value"><%= approvalRate %>%</div></div>
   <% const avgHours = Number(decisions.avg_hours); const saneAvg = Number.isFinite(avgHours) && avgHours > 0 && avgHours < 8760; %>
-  <div class="stat"><div class="label"><%= t('admin.average_decision_time') %></div><div class="value sm"><%= saneAvg ? avgHours.toFixed(1) + ' h' : '—' %></div></div>
+  <div class="stat"><div class="label"><%= t('admin.average_decision_time') %></div><div class="value sm"><%= saneAvg ? t('admin.hours_value', { n: avgHours.toFixed(1) }) : '—' %></div></div>
   <div class="stat"><div class="label"><%= t('portal_dashboard.open_claims') %></div><div class="value"><%= stats.open_claims || 0 %></div></div>
 </div>
 

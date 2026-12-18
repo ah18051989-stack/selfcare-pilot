@@ -108,6 +108,14 @@ export function createApp({ db, config }) {
     res.locals.currentPath = req.originalUrl || '/';
     res.locals.LOCALE_LABEL = LOCALE_LABEL;
     res.locals.LOCALES = LOCALES;
+    res.locals.pageTitle = (raw) => {
+      const text = String(raw == null ? '' : raw);
+      const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
+      if (!slug) return text;
+      const key = `title.${slug}`;
+      const label = t(key);
+      return label === key ? text : label;
+    };
     res.locals.statusLabel = (status) => {
       const key = `status.${status}`;
       const label = t(key);
