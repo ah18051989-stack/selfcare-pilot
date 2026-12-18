@@ -26,7 +26,8 @@
 
 <div class="grid cols-4">
   <div class="stat"><div class="label"><%= t('member_dashboard.services') %></div><div class="value"><%= services.length %></div></div>
-  <div class="stat"><div class="label"><%= t('ui.estimated_value') %></div><div class="value sm num"><%= formatEGP(totals) %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.encounter_fee') %></div><div class="value sm num"><%= formatEGP(totals) %></div></div>
+  <% if (servicesElsewhere) { %><div class="stat"><div class="label"><%= t('ui.services_billed_where_performed') %></div><div class="value sm num"><%= formatEGP(servicesElsewhere) %></div></div><% } %>
   <div class="stat"><div class="label"><%= t('ui.encounter_code') %></div><div class="value sm num"><%= visit.visit_no %></div></div>
   <div class="stat"><div class="label"><%= t('ui.opened_by') %></div><div class="value sm"><%= visit.created_by_name || '—' %></div></div>
 </div>

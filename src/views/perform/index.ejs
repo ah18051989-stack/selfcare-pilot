@@ -1,0 +1,115 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= t('perform.title') %></h1>
+    <p class="muted"><%= t('perform.a_provider_performs_only_its_own_services_the_member_gi') %></p>
+  </div>
+  <% if (provider) { %><span class="pill"><%= providerTypeLabel %></span><% } %>
+</div>
+
+<% if (!provider) { %>
+  <div class="card">
+    <h3 style="margin:0 0 8px"><%= t('perform.choose_a_provider') %></h3>
+    <p class="muted small" style="margin:0 0 10px"><%= t('perform.as_an_administrator_pick_the_provider_whose_queue_you_want') %></p>
+    <form method="get" action="/admin/act-as/0" class="actions-row" style="gap:8px;align-items:center">
+      <select onchange="window.location='/admin/act-as/'+this.value+'?back=/perform'">
+        <option value="0"><%= t('perform.choose_a_provider') %></option>
+        <% providers.forEach(function (p) { %>
+          <option value="<%= p.id %>"><%= p.name %> — <%= p.type %></option>
+        <% }); %>
+      </select>
+    </form>
+  </div>
+<% } else { %>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h3 style="margin:0 0 8px"><%= t('perform.encounter_code') %></h3>
+    <p class="muted small" style="margin:0 0 10px"><%= t('perform.ask_the_member_for_the_encounter_code_and_enter_it_her') %></p>
+    <form method="post" action="/perform/lookup" class="actions-row" style="gap:8px;align-items:center">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input name="encounter_code" value="<%= search %>" placeholder="<%= t('perform.e_g_vis_2026_0001') %>" required style="flex:1">
+      <button class="btn btn-primary" type="submit"><%= t('perform.show_services') %></button>
+    </form>
+  </div>
+  <div class="card">
+    <div class="stat"><div class="label"><%= t('perform.services_waiting') %></div><div class="value"><%= open %></div></div>
+    <p class="muted small" style="margin:8px 0 0"><%= t('perform.only_services_that_belong_to_your_specialty_appear_here') %></p>
+  </div>
+</div>
+
+<% if (visit) { %>
+<div class="card" style="margin-top:14px">
+  <div class="actions-row" style="justify-content:space-between;align-items:center">
+    <div>
+      <strong><%= t('perform.encounter') %> <%= visit.visit_no %></strong>
+      <span class="muted"> · <%= visit.member_name %> · <%= visit.provider_name %> · <%= visit.visit_date %></span>
+    </div>
+    <a class="btn btn-outline" href="/perform"><%= t('perform.clear') %></a>
+  </div>
+</div>
+<% } %>
+
+<div class="card" style="margin-top:14px">
+  <table class="table">
+    <thead>
+      <tr>
+        <th><%= t('perform.encounter') %></th>
+        <th><%= t('perform.member') %></th>
+        <th><%= t('perform.service') %></th>
+        <th><%= t('perform.approval') %></th>
+        <th><%= t('perform.state') %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% if (!rows.length) { %>
+        <tr><td colspan="6" class="muted"><%= t('perform.no_services_waiting_enter_an_encounter_code_to_start') %></td></tr>
+      <% } %>
+      <% rows.forEach(function (row) { %>
+        <tr>
+          <td>
+            <% if (row.visit_no) { %><strong><%= row.visit_no %></strong><br><span class="muted small"><%= row.visit_date %></span><% } else { %>—<% } %>
+          </td>
+          <td><%= row.member_name %></td>
+          <td><%= row.service_name %><br><span class="muted small"><%= row.service_code %> · <%= row.category %></span></td>
+          <td>
+            <span class="muted small"><%= row.request_no %></span><br>
+            <% if (row.status === 'approved') { %><span class="badge ok"><%= t('perform.approved') %></span>
+            <% } else { %><span class="badge warn"><%= t('perform.waiting_approval') %></span><% } %>
+          </td>
+          <td>
+            <% if (row.state === 'delivered') { %>
+              <span class="badge ok"><%= t('perform.delivered') %></span>
+              <div class="muted small"><%= row.delivered_by_name || '' %> · <%= row.delivered_at %></div>
+            <% } else if (row.state === 'received') { %>
+              <span class="badge warn"><%= t('perform.received') %></span>
+              <div class="muted small"><%= row.received_by_name || '' %> · <%= row.received_at %></div>
+            <% } else if (row.state === 'ready') { %>
+              <span class="badge"><%= t('perform.ready') %></span>
+            <% } else { %>
+              <span class="badge"><%= t('perform.waiting_approval') %></span>
+            <% } %>
+          </td>
+          <td class="actions-row" style="gap:6px">
+            <% if (row.state === 'ready') { %>
+              <form method="post" action="/perform/<%= row.id %>/receive">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button class="btn btn-outline" type="submit"><%= t('perform.receive') %></button>
+              </form>
+            <% } %>
+            <% if (row.state === 'ready' || row.state === 'received') { %>
+              <form method="post" action="/perform/<%= row.id %>/deliver">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button class="btn btn-primary" type="submit"><%= t('perform.deliver') %></button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+</div>
+<% } %>
+
+<%- include('../partials/footer') %>

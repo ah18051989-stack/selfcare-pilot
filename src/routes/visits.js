@@ -10,6 +10,7 @@ import { notifyRole, audit } from '../lib/notify.js';
 import { id, text, HttpError } from '../lib/validate.js';
 import { resolveDiagnosisCode, getIcd10 } from '../db/icd10.js';
 import { resolveCoverage, COVERAGE } from '../lib/coverage.js';
+import { isExamination } from '../lib/perform.js';
 import { nextBatchNo, invoiceNoFor } from '../lib/codes.js';
 import {
   VISIT_STATUS, REQUEST_STATUS, createVisit, addServiceToVisit, visitServices, loadVisit,
@@ -199,12 +200,17 @@ export default function visitRoutes(db) {
     const services = visitServices(db, vid);
     const servicesCatalog = req.user.role === 'provider'
       ? q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name') : [];
-    const totals = services.reduce((sum, s) => sum + Number(s.estimated_amount_piasters || 0), 0);
+    // قيمة الكشف = رسوم الكشف بس. الخدمات التانية (أشعة/تحليل/...) بتتحاسب وتتطالب عند مقدم الخدمة
+    // اللي بينفّذها، فمابتتضافش على حساب الكشف.
+    const isExam = (row) => isExamination(row.category);
+    const totals = services.filter(isExam).reduce((sum, s) => sum + Number(s.estimated_amount_piasters || 0), 0);
+    const servicesElsewhere = services.filter((row) => !isExam(row))
+      .reduce((sum, s) => sum + Number(s.estimated_amount_piasters || 0), 0);
     const diagnosisItem = visit.diagnosis_code ? getIcd10(db, visit.diagnosis_code) : null;
     const diagnosisRows = diagnosesOf(db, visit.id);
     res.render('visits/detail', {
       title: visit.visit_no,
-      visit, services, totals, VISIT_STATUS, REQUEST_STATUS, CLAIM_STATUS, diagnosisItem, diagnosisRows, COVERAGE,
+      visit, services, totals, servicesElsewhere, VISIT_STATUS, REQUEST_STATUS, CLAIM_STATUS, diagnosisItem, diagnosisRows, COVERAGE,
       servicesCatalog,
       canOrder: (req.user.role === 'provider'
         ? providerScopeOf(req.user).includes(Number(visit.provider_id))
@@ -222,10 +228,13 @@ export default function visitRoutes(db) {
     if (!visit) throw new HttpError(404, 'Encounter not found.');
     if (!canSeeVisit(req.user, visit)) throw new HttpError(404, 'Encounter not found.');
     const services = visitServices(db, vid);
-    const totals = services.reduce((sum, s) => sum + Number(s.estimated_amount_piasters || 0), 0);
+    const totals = services.filter((row) => isExamination(row.category))
+      .reduce((sum, s) => sum + Number(s.estimated_amount_piasters || 0), 0);
+    const servicesElsewhere = services.filter((row) => !isExamination(row.category))
+      .reduce((sum, s) => sum + Number(s.estimated_amount_piasters || 0), 0);
     res.render('visits/print', {
       title: visit.visit_no,
-      visit, services, totals, COVERAGE,
+      visit, services, totals, servicesElsewhere, COVERAGE,
       diagnosisItem: visit.diagnosis_code ? getIcd10(db, visit.diagnosis_code) : null,
       diagnosisRows: diagnosesOf(db, visit.id),
       printedAt: nowIso(),

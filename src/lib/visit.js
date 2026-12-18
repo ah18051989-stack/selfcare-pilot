@@ -8,6 +8,7 @@ import { nextVisitNo, nextServiceCode } from './codes.js';
 import { isConsultationService } from './coverage.js';
 import { assertServiceAllowed } from './policies.js';
 import { getIcd10 } from '../db/icd10.js';
+import { performerTypesFor, isExamination } from './perform.js';
 
 export const VISIT_STATUS = { open: 'Open', closed: 'Closed' };
 
@@ -47,10 +48,23 @@ export function createVisit(db, {
 
 // ===== Add a service to the encounter =====
 // Every service gets a service code, is priced from the provider price list, and uses a pre-approval when one exists.
+// الخدمة بتتحاسب وتتطالب عند مقدم الخدمة اللي بينفّذها فعلاً، مش عند الطبيب اللي طلبها.
+// الكشف نفسه بيفضل على الطبيب/العيادة، والأشعة على مركز الأشعة، والتحليل على المعمل... إلخ.
+export function performerProviderId(db, service, encounterProviderId) {
+  if (!service || isExamination(service.category)) return encounterProviderId;
+  const types = performerTypesFor(service.category);
+  if (!types.length) return encounterProviderId;
+  const marks = types.map(() => '?').join(',');
+  const row = q.get(db, `SELECT id FROM providers WHERE active = 1 AND type IN (${marks}) ORDER BY id LIMIT 1`, ...types);
+  return row ? Number(row.id) : encounterProviderId;
+}
+
 export function addServiceToVisit(db, {
   visit, service, providerId, userId, note = null, source = 'visit',
 }) {
-  const price = effectivePrice(db, providerId, service.id, service.contract_price_piasters);
+  // مقدم الخدمة اللي هيستلم الطلب ويطالب بيه
+  const chargeProviderId = performerProviderId(db, service, providerId);
+  const price = effectivePrice(db, chargeProviderId, service.id, service.contract_price_piasters);
   const estimate = computeClaim({
     invoicePiasters: price.price,
     contractPricePiasters: price.price,
@@ -63,7 +77,7 @@ export function addServiceToVisit(db, {
   if (memberRow) assertServiceAllowed(db, { service, member: memberRow });
 
   const preAuth = findApplicable(db, {
-    memberId: visit.member_id, serviceId: service.id, providerId, amountPiasters: price.price,
+    memberId: visit.member_id, serviceId: service.id, providerId: chargeProviderId, amountPiasters: price.price,
   });
   // Every service added on an encounter is approved automatically: the encounter itself is the approval.
   const autoApprove = true;
@@ -94,7 +108,7 @@ export function addServiceToVisit(db, {
      created_by, source, visit_id, service_code, pre_auth_id, coverage, diagnosis_code, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   'TMP-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8),
-  visit.member_id, service.id, providerId, recommendation, chargePrice, chargePrice, freeFollowUp ? 0 : estimate.patientShare,
+  visit.member_id, service.id, chargeProviderId, recommendation, chargePrice, chargePrice, freeFollowUp ? 0 : estimate.patientShare,
   'approved', userId, now, decisionReason,
   userId, source, visit.id, serviceCode, preAuth ? preAuth.id : null, coverageOfRequest, visit.diagnosis_code || null, now, now);
 
@@ -105,7 +119,7 @@ export function addServiceToVisit(db, {
   if (autoApprove) {
     if (preAuth) consumeAuth(db, preAuth, price.price);
     const claim = createClaimForRequest(db, {
-      requestId: ins.lastId, memberId: visit.member_id, providerId, serviceId: service.id,
+      requestId: ins.lastId, memberId: visit.member_id, providerId: chargeProviderId, serviceId: service.id,
       unitPrice: chargePrice, coverage: coverageOfRequest,
     });
     claimNo = claim.claimNo;

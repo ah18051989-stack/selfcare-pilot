@@ -159,6 +159,11 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   decided_at                  TEXT,
   decision_reason             TEXT,
   result_note                 TEXT,
+  -- تنفيذ الخدمة عند مقدم الخدمة المتخصص: استلام، وبعدها تسليم للمشترك
+  received_at                 TEXT,
+  received_by                 INTEGER REFERENCES users(id),
+  delivered_at                TEXT,
+  delivered_by                INTEGER REFERENCES users(id),
   created_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   updated_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );

@@ -28,6 +28,7 @@ import assistantRoutes from './routes/assistant.js';
 import preAuthRoutes from './routes/preauth.js';
 import visitRoutes from './routes/visits.js';
 import pharmacyRoutes from './routes/pharmacy.js';
+import performRoutes from './routes/perform.js';
 import notificationRoutes from './routes/notifications.js';
 import icd10Routes from './routes/icd10.js';
 import pwaRoutes from './routes/pwa.js';
@@ -274,6 +275,7 @@ export function createApp({ db, config }) {
   app.use('/preauth', preAuthRoutes(db, config));
   app.use('/', visitRoutes(db, config));
   app.use('/', pharmacyRoutes(db, config));
+  app.use('/', performRoutes(db, config));
   app.use('/admin', adminRoutes(db, config));
   app.use('/notifications', notificationRoutes(db, config));
   app.use('/', policyRoutes(db, config));
