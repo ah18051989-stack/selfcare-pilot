@@ -1,0 +1,68 @@
+<%- include('../partials/print-head', { doc: {
+  title: t('print.preauth_title'),
+  no: auth.auth_no,
+  subtitle: PREAUTH_KIND[auth.kind] || auth.kind,
+  back: '/preauth/' + auth.id,
+} }) %>
+
+<dl class="print-grid">
+  <div><dt><%= t('print.member') %></dt><dd><%= auth.member_name %><%= auth.employee_no ? ' · ' + auth.employee_no : '' %></dd></div>
+  <div><dt><%= t('print.provider') %></dt><dd><%= auth.provider_name || t('print.any_provider') %></dd></div>
+  <div><dt><%= t('print.valid_from') %></dt><dd><%= formatDate(auth.valid_from) %></dd></div>
+  <div><dt><%= t('print.valid_to') %></dt><dd><%= formatDate(auth.valid_to) %></dd></div>
+  <div><dt><%= t('print.quantity') %></dt><dd><%= auth.quantity_used %> / <%= auth.quantity_limit %></dd></div>
+  <div><dt><%= t('print.cap') %></dt><dd><%= auth.amount_cap_piasters ? formatEGP(auth.amount_used_piasters) + ' / ' + formatEGP(auth.amount_cap_piasters) : t('print.no_cap') %></dd></div>
+  <div><dt><%= t('print.status') %></dt><dd><%= authStateLabel(state) %></dd></div>
+  <div><dt><%= t('print.issued_by') %></dt><dd><%= auth.created_by_name || '—' %></dd></div>
+</dl>
+
+<div class="print-block">
+  <h2><%= t('print.diagnoses') %></h2>
+  <p>
+    <strong><%= auth.diagnosis_code %></strong><%= diagnosisItem ? ' — ' + diagnosisItem.name_en : '' %>
+  </p>
+  <% if (auth.reason) { %><p><%= auth.reason %></p><% } %>
+</div>
+
+<h2><%= t('print.services') %></h2>
+<table class="print-table">
+  <thead>
+    <tr><th><%= t('print.service_code') %></th><th><%= t('print.service') %></th><th><%= t('print.category') %></th></tr>
+  </thead>
+  <tbody>
+    <% services.forEach((s) => { %>
+    <tr>
+      <td class="num"><%= s.code %></td>
+      <td><%= s.name %></td>
+      <td><%= categoryLabel(s.category) %></td>
+    </tr>
+    <% }) %>
+    <% if (!services.length) { %><tr><td colspan="3">—</td></tr><% } %>
+  </tbody>
+</table>
+
+<% if (usage.length) { %>
+<h2><%= t('print.usage') %></h2>
+<table class="print-table">
+  <thead>
+    <tr><th><%= t('print.request_no') %></th><th><%= t('print.service') %></th><th><%= t('print.date') %></th><th><%= t('print.amount') %></th></tr>
+  </thead>
+  <tbody>
+    <% usage.forEach((u) => { %>
+    <tr>
+      <td class="num"><%= u.request_no %></td>
+      <td><%= u.service_name %></td>
+      <td><%= formatDate(u.created_at) %></td>
+      <td class="num"><%= formatEGP(u.estimated_amount_piasters) %></td>
+    </tr>
+    <% }) %>
+  </tbody>
+</table>
+<% } %>
+
+<div class="print-sign">
+  <span><%= t('print.issued_signature') %></span>
+  <span><%= t('print.member_signature') %></span>
+</div>
+
+<%- include('../partials/print-foot', { nowIsoValue: printedAt }) %>

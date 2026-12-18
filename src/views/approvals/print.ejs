@@ -1,0 +1,41 @@
+<%- include('../partials/print-head', { doc: {
+  title: t('print.request_title'),
+  no: request.request_no,
+  subtitle: STATUS_LABEL[request.status] || request.status,
+  back: '/approvals/' + request.id,
+} }) %>
+
+<dl class="print-grid">
+  <div><dt><%= t('print.member') %></dt><dd><%= request.member_name %><%= request.employee_no ? ' · ' + request.employee_no : '' %></dd></div>
+  <div><dt><%= t('print.provider') %></dt><dd><%= request.provider_name %></dd></div>
+  <div><dt><%= t('print.service') %></dt><dd><%= request.service_name %><%= request.service_code ? ' · ' + request.service_code : '' %></dd></div>
+  <div><dt><%= t('print.category') %></dt><dd><%= categoryLabel(request.category) %></dd></div>
+  <div><dt><%= t('print.date') %></dt><dd><%= formatDate(request.created_at) %></dd></div>
+  <div><dt><%= t('print.status') %></dt><dd><%= STATUS_LABEL[request.status] || request.status %></dd></div>
+  <div><dt><%= t('print.amount') %></dt><dd><%= formatEGP(request.estimated_amount_piasters) %></dd></div>
+  <div><dt><%= t('print.patient_share') %></dt><dd><%= formatEGP(estimate.patientShare) %></dd></div>
+</dl>
+
+<div class="print-block">
+  <h2><%= t('print.diagnoses') %></h2>
+  <p>
+    <% if (request.diagnosis_code) { %>
+      <strong><%= request.diagnosis_code %></strong><%= diagnosisItem ? ' — ' + diagnosisItem.name_en : '' %>
+    <% } else { %>—<% } %>
+  </p>
+  <% if (request.medical_recommendation) { %><p><%= request.medical_recommendation %></p><% } %>
+</div>
+
+<% if (request.decision_reason) { %>
+<div class="print-block">
+  <h2><%= t('print.decision') %></h2>
+  <p><%= request.decision_reason %></p>
+</div>
+<% } %>
+
+<div class="print-sign">
+  <span><%= t('print.approvals_signature') %></span>
+  <span><%= t('print.member_signature') %></span>
+</div>
+
+<%- include('../partials/print-foot', { nowIsoValue: printedAt }) %>

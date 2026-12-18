@@ -1,5 +1,6 @@
 <%- include('../partials/header') %>
 <div class="page-head">
+  <a class="btn btn-outline" href="/approvals/<%= request.id %>/print" target="_blank"><%= t('print.print') %></a>
   <div>
     <h1><%= t('approvals_detail.request') %> <span class="num"><%= request.request_no %></span></h1>
     <p class="muted"><%= t('approvals_detail.submitted_by_on') %> <%= request.member_name %><% if (request.employee_no) { %> <%= t('approvals_detail.employee_no') %> <span class="num"><%= request.employee_no %></span><% } %> <%= t('approvals_detail.on') %> <%= formatDateTime(request.created_at) %>

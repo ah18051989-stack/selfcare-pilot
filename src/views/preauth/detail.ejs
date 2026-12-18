@@ -1,5 +1,6 @@
 <%- include('../partials/header') %>
 <div class="page-head">
+  <a class="btn btn-outline" href="/preauth/<%= auth.id %>/print" target="_blank"><%= t('print.print') %></a>
   <div>
     <h1><%= t('member_dispenses.approval') %> <span class="num"><%= auth.auth_no %></span></h1>
     <p class="muted">

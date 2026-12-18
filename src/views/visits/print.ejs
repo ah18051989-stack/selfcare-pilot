@@ -1,0 +1,85 @@
+<%- include('../partials/print-head', { doc: {
+  title: t('print.encounter_title'),
+  no: visit.visit_no,
+  subtitle: formatDate(visit.visit_date),
+  back: '/visits/' + visit.id,
+} }) %>
+
+<dl class="print-grid">
+  <div><dt><%= t('print.member') %></dt><dd><%= visit.member_name %><%= visit.employee_no ? ' · ' + visit.employee_no : '' %></dd></div>
+  <div><dt><%= t('print.provider') %></dt><dd><%= visit.provider_name %></dd></div>
+  <div><dt><%= t('print.doctor') %></dt><dd><%= visit.doctor_name || '—' %></dd></div>
+  <div><dt><%= t('print.specialty') %></dt><dd><%= visit.specialty_name || '—' %></dd></div>
+  <div><dt><%= t('print.date') %></dt><dd><%= formatDate(visit.visit_date) %></dd></div>
+  <div><dt><%= t('print.coverage') %></dt><dd><%= COVERAGE[visit.coverage] || visit.coverage %></dd></div>
+</dl>
+
+<div class="print-block">
+  <h2><%= t('print.diagnoses') %></h2>
+  <% const rows = (typeof diagnosisRows !== 'undefined' && diagnosisRows && diagnosisRows.length) ? diagnosisRows : (visit.diagnosis_code ? [{ code: visit.diagnosis_code, name_en: diagnosisItem ? diagnosisItem.name_en : null, is_primary: 1 }] : []); %>
+  <% if (rows.length) { %>
+    <ul>
+      <% rows.forEach((d) => { %>
+        <li><strong><%= d.code %></strong><%= d.name_en ? ' — ' + d.name_en : '' %><%= d.is_primary ? ' · ' + t('ui.primary') : '' %></li>
+      <% }) %>
+    </ul>
+  <% } else { %>
+    <p>—</p>
+  <% } %>
+  <% if (visit.diagnosis) { %><p><%= visit.diagnosis %></p><% } %>
+</div>
+
+<% if (visit.complaint) { %>
+<div class="print-block">
+  <h2><%= t('ui.complaint') %></h2>
+  <p><%= visit.complaint %></p>
+</div>
+<% } %>
+
+<% if (visit.plan) { %>
+<div class="print-block">
+  <h2><%= t('ui.treatment_plan_medical_orders') %></h2>
+  <p><%= visit.plan %></p>
+</div>
+<% } %>
+
+<h2><%= t('print.services') %></h2>
+<table class="print-table">
+  <thead>
+    <tr>
+      <th><%= t('print.service_code') %></th>
+      <th><%= t('print.service') %></th>
+      <th><%= t('print.category') %></th>
+      <th><%= t('print.amount') %></th>
+      <th><%= t('print.patient_share') %></th>
+    </tr>
+  </thead>
+  <tbody>
+    <% services.forEach((s) => { %>
+    <tr>
+      <td class="num"><%= s.service_code || s.service_code_ref || '—' %></td>
+      <td><%= s.service_name %></td>
+      <td><%= categoryLabel(s.category) %></td>
+      <td class="num"><%= formatEGP(s.estimated_amount_piasters) %></td>
+      <td class="num"><%= formatEGP(s.patient_share_estimate_piasters) %></td>
+    </tr>
+    <% }) %>
+    <% if (!services.length) { %>
+    <tr><td colspan="5">—</td></tr>
+    <% } %>
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="3"><%= t('print.total') %></td>
+      <td class="num"><%= formatEGP(totals) %></td>
+      <td></td>
+    </tr>
+  </tfoot>
+</table>
+
+<div class="print-sign">
+  <span><%= t('print.doctor_signature') %></span>
+  <span><%= t('print.member_signature') %></span>
+</div>
+
+<%- include('../partials/print-foot', { nowIsoValue: printedAt }) %>

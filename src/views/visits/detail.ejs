@@ -54,6 +54,7 @@
       <a class="btn btn-outline" href="/visits"><%= t('ui.all_encounters') %></a>
       <% if (isStaff && can('claims', 'view')) { %><a class="btn btn-outline" href="/claims"><%= t('title.claims') %></a><% } else if (user.role === 'member') { %><a class="btn btn-outline" href="/member/claims"><%= t('title.my_claims') %></a><% } %>
       <% if (visit.status === 'open' && canOrder) { %>
+      <a class="btn btn-outline" href="/visits/<%= visit.id %>/print" target="_blank"><%= t('print.print') %></a>
       <form method="post" action="/visits/<%= visit.id %>/close" style="display:inline">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <button class="btn btn-outline" type="submit"><%= t('ui.close_encounter') %></button>

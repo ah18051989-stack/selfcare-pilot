@@ -216,6 +216,39 @@ export default function preAuthRoutes(db) {
   });
 
   // ===== Cancel =====
+  r.get('/:id/print', (req, res) => {
+    const aid = id(req.params.id, { field: 'approval' });
+    const row = q.get(db, `SELECT pa.*, u.full_name AS member_name, u.employee_no, u.email AS member_email,
+                                  p.name AS provider_name, cb.full_name AS created_by_name
+                           FROM pre_authorizations pa
+                           JOIN users u ON u.id = pa.member_id
+                           LEFT JOIN providers p ON p.id = pa.provider_id
+                           LEFT JOIN users cb ON cb.id = pa.created_by
+                           WHERE pa.id = ?`, aid);
+    if (!row) throw new HttpError(404, 'Pre-approval not found.');
+    if (req.user.role === 'member' && Number(row.member_id) !== Number(req.user.id)) {
+      throw new HttpError(404, 'Pre-approval not found.');
+    }
+    if (req.user.role === 'provider') {
+      const scope = providerScope(db, req.user.provider_id);
+      if (row.provider_id && !scope.includes(Number(row.provider_id))) {
+        throw new HttpError(404, 'Pre-approval not found.');
+      }
+    }
+    res.render('preauth/print', {
+      title: row.auth_no,
+      auth: row,
+      services: servicesOf(db, aid),
+      usage: q.all(db, `SELECT ar.*, s.name AS service_name FROM approval_requests ar
+                        JOIN services s ON s.id = ar.service_id WHERE ar.pre_auth_id = ?
+                        ORDER BY ar.created_at DESC, ar.id DESC`, aid),
+      state: authState(row),
+      PREAUTH_KIND, authStateLabel,
+      diagnosisItem: row.diagnosis_code ? getIcd10(db, row.diagnosis_code) : null,
+      printedAt: nowIso(),
+    });
+  });
+
   r.post('/:id/cancel', requirePerm('preauth', 'edit'), (req, res) => {
     if (!canIssue(req.user)) throw new HttpError(403, 'Cancelling pre-approvals requires the Approvals or administrator permission.');
     const aid = id(req.params.id, { field: 'approval' });

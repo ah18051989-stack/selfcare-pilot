@@ -103,6 +103,25 @@ export default function approvalsRoutes(db) {
     });
   });
 
+  r.get('/:id/print', (req, res) => {
+    const rid = id(req.params.id, { field: 'request' });
+    const row = loadRequest(db, rid);
+    if (!row) throw new HttpError(404, 'Request not found.');
+    const estimate = computeClaim({
+      invoicePiasters: row.estimated_amount_piasters,
+      contractPricePiasters: row.contract_price_piasters,
+      patientShareBps: row.patient_share_bps,
+      patientShareCapPiasters: row.patient_share_cap_piasters,
+      adminFeeBps: row.admin_fee_bps,
+    });
+    res.render('approvals/print', {
+      title: row.request_no,
+      request: row, estimate, STATUS_LABEL,
+      diagnosisItem: row.diagnosis_code ? getIcd10(db, row.diagnosis_code) : null,
+      printedAt: nowIso(),
+    });
+  });
+
   r.post('/:id/decide', requirePerm('requests', 'edit'), (req, res) => {
     const rid = id(req.params.id, { field: 'request' });
     const action = oneOf(req.body.action, Object.keys(DECISION), { field: 'decision' });

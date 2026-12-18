@@ -199,6 +199,23 @@ export default function visitRoutes(db) {
   });
 
   // Add a service to an existing encounter
+  // ===== Print / PDF copy for the patient =====
+  r.get('/visits/:id/print', requirePerm('visits', 'view'), (req, res) => {
+    const vid = id(req.params.id, { field: 'encounter' });
+    const visit = loadVisit(db, vid);
+    if (!visit) throw new HttpError(404, 'Encounter not found.');
+    if (!canSeeVisit(req.user, visit)) throw new HttpError(404, 'Encounter not found.');
+    const services = visitServices(db, vid);
+    const totals = services.reduce((sum, s) => sum + Number(s.estimated_amount_piasters || 0), 0);
+    res.render('visits/print', {
+      title: visit.visit_no,
+      visit, services, totals, COVERAGE,
+      diagnosisItem: visit.diagnosis_code ? getIcd10(db, visit.diagnosis_code) : null,
+      diagnosisRows: diagnosesOf(db, visit.id),
+      printedAt: nowIso(),
+    });
+  });
+
   r.post('/visits/:id/services', requirePerm('visits', 'edit'), (req, res) => {
     if (req.user.role !== 'provider') throw new HttpError(403, 'Adding services is available to provider accounts.');
     const vid = id(req.params.id, { field: 'encounter' });
