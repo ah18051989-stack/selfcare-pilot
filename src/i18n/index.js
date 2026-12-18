@@ -38,3 +38,20 @@ export const t = (locale, key, params) => makeT(locale)(key, params);
 export function localeOf(user) {
   return normalizeLocale(user && user.locale);
 }
+
+// ===== رسائل الـ routes (فلاش وأخطاء) =====
+// المفاتيح مشتقة من النص الإنجليزي نفسه، فلو مفيش ترجمة بيرجع النص الإنجليزي زي ما هو
+export const slugOfText = (text) => String(text || '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
+
+export function makeMsg(locale) {
+  const t = makeT(locale);
+  return function msg(text, params) {
+    const raw = String(text == null ? '' : text);
+    const key = `msg.${slugOfText(raw)}`;
+    let out = t(key);
+    if (out === key) out = raw;
+    if (params) out = out.replace(/\{(\w+)\}/g, (m, name) => (params[name] === undefined ? m : String(params[name])));
+    return out;
+  };
+}

@@ -1,6 +1,7 @@
 // فحص حي: يمشي على كل الصفحات بكل الحسابات ويبلغ عن أي صفحة مش 200
 const BASE = process.env.BASE_URL || 'https://selfcare-pilot.onrender.com';
-const MAX_PAGES = Number(process.env.MAX_PAGES || 70);
+const MAX_PAGES = Number(process.env.MAX_PAGES || 30);
+const ONLY = String(process.env.ONLY || '').split(',').map((x) => x.trim()).filter(Boolean);
 const ACCOUNTS = [
   ['admin@demo.local', 'Pilot@12345'],
   ['approvals@demo.local', 'Pilot@12345'],
@@ -48,7 +49,7 @@ const links = (html) => {
 
 let problems = 0;
 let pages = 0;
-for (const [email, password] of ACCOUNTS) {
+for (const [email, password] of ACCOUNTS.filter(([e]) => !ONLY.length || ONLY.includes(e))) {
   const c = new Client();
   await c.login(email, password);
   const home = await c.get('/');

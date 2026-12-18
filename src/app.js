@@ -6,7 +6,7 @@ import { attachUser, csrfProtection, takeFlash, setSessionSecret, ROLE_LABEL, RO
 import { unreadCount } from './lib/notify.js';
 import { buildNav } from './lib/nav.js';
 import { can, MODULES, LEVEL_LABEL, permsOf, PRESETS } from './lib/perms.js';
-import { makeT, localeOf, dirOf, normalizeLocale, LOCALE_LABEL, LOCALES } from './i18n/index.js';
+import { makeT, makeMsg, localeOf, dirOf, normalizeLocale, LOCALE_LABEL, LOCALES } from './i18n/index.js';
 import { formatEGP, formatPct } from './lib/money.js';
 import { formatDate, formatDateTime } from './lib/dates.js';
 import { PROVIDER_TYPES, PRICE_SOURCE_LABEL } from './lib/pricing.js';
@@ -106,6 +106,7 @@ export function createApp({ db, config }) {
     res.locals.locale = locale;
     res.locals.dir = dirOf(locale);
     res.locals.t = t;
+    res.locals.msg = makeMsg(locale);
     res.locals.currentPath = req.originalUrl || '/';
     res.locals.LOCALE_LABEL = LOCALE_LABEL;
     res.locals.LOCALES = LOCALES;
@@ -190,8 +191,9 @@ export function createApp({ db, config }) {
     const status = Number(err && err.status);
     if (err instanceof HttpError || (status >= 400 && status < 500)) {
       const code = err instanceof HttpError ? err.status : status;
+      const msgOf = typeof res.locals.msg === 'function' ? res.locals.msg : (x) => x;
       return res.status(code).render('error', {
-        title: code === 404 ? 'Not found' : 'Error', code, message: err.message,
+        title: code === 404 ? 'Not found' : 'Error', code, message: msgOf(err.message),
       });
     }
     console.error('[unhandled]', err);

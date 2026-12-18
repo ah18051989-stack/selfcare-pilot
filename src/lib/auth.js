@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { q } from '../db/index.js';
+import { makeMsg, localeOf } from '../i18n/index.js';
 import { nowIso } from './dates.js';
 
 export const ROLES = ['admin', 'approvals', 'claims', 'member', 'provider'];
@@ -181,7 +182,9 @@ export function csrfProtection(req, res, next) {
 }
 
 export function setFlash(db, req, message, type = 'ok') {
-  const value = JSON.stringify({ type, message });
+  // رسائل الفلاش بتتخزن مترجمة بلغة المستخدم الحالية (ولو مفيش ترجمة تفضل إنجليزي)
+  const message2 = typeof message === 'string' ? makeMsg(localeOf(req.user))(message) : message;
+  const value = JSON.stringify({ type, message: message2 });
   q.run(db, 'UPDATE sessions SET flash = ? WHERE token_hash = ?', value, req.sessionRow.tokenHash);
 }
 
