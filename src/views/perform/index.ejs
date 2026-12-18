@@ -79,9 +79,13 @@
             <% } else { %><span class="badge warn"><%= t('perform.waiting_approval') %></span><% } %>
           </td>
           <td>
-            <% if (row.state === 'delivered') { %>
-              <span class="badge ok"><%= t('perform.delivered') %></span>
-              <div class="muted small"><%= row.delivered_by_name || '' %> · <%= row.delivered_at %></div>
+            <% if (row.state === 'confirmed') { %>
+              <span class="badge ok"><%= t('ui.member_confirmed_receipt') %></span>
+              <div class="muted small"><%= String(row.member_confirmed_at || '').slice(0, 16).replace('T', ' ') %></div>
+            <% } else if (row.state === 'awaiting_member_confirmation') { %>
+              <span class="badge warn"><%= t('perform.delivered') %></span>
+              <div class="muted small"><%= row.delivered_by_name || '' %><%= row.delivered_at ? ' · ' + String(row.delivered_at).slice(0, 16).replace('T', ' ') : '' %></div>
+              <div class="muted small"><%= t('ui.waiting_for_member_confirmation') %></div>
             <% } else if (row.state === 'received') { %>
               <span class="badge warn"><%= t('perform.received') %></span>
               <div class="muted small"><%= row.received_by_name || '' %> · <%= row.received_at %></div>

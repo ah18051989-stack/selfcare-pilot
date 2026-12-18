@@ -66,6 +66,10 @@ CREATE TABLE IF NOT EXISTS users (
   full_name     TEXT NOT NULL,
   role          TEXT NOT NULL CHECK (role IN ('admin','approvals','claims','member','provider','policy_owner')),
   employee_no   TEXT,
+  -- نوع المشترك: الموظف الأساسي، أو تابع (زوج/زوجة أو ابن) بيتحسب على الرقم الوظيفي للموظف، أو متقاعد
+  subscriber_type TEXT NOT NULL DEFAULT 'employee'
+    CHECK (subscriber_type IN ('employee','spouse','child','parent','retiree')),
+  principal_employee_no TEXT,
   provider_id   INTEGER REFERENCES providers(id),
   policy_id     INTEGER REFERENCES policies(id),
   gender        TEXT CHECK (gender IN ('male','female')),
@@ -164,6 +168,9 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   received_by                 INTEGER REFERENCES users(id),
   delivered_at                TEXT,
   delivered_by                INTEGER REFERENCES users(id),
+  -- تأكيد المشترك من منصته إنه استلم الخدمة
+  member_confirmed_at         TEXT,
+  member_confirmed_by         INTEGER REFERENCES users(id),
   created_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   updated_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );

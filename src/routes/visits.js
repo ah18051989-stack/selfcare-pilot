@@ -410,7 +410,7 @@ const SEEN_SQL = `CASE WHEN EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.
     OR EXISTS (SELECT 1 FROM visits v WHERE v.member_id = u.id AND v.provider_id = ?)
   THEN 1 ELSE 0 END`;
 
-const MEMBER_FIELDS = `u.id, u.full_name, u.employee_no, u.policy_id,
+const MEMBER_FIELDS = `u.id, u.full_name, u.employee_no, u.policy_id, u.subscriber_type, u.principal_employee_no,
   comp.name AS company_name, pol.policy_no, ${SEEN_SQL} AS seen`;
 
 const MEMBER_FROM = `FROM users u

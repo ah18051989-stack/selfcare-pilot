@@ -4,6 +4,7 @@ import { requireAuth, setFlash } from '../lib/auth.js';
 import { requireRole } from '../lib/auth.js';
 import { id, text, oneOf, HttpError } from '../lib/validate.js';
 import { formatEGP } from '../lib/money.js';
+import { SUBSCRIBER_TYPES, SUBSCRIBER_LABEL_KEY, countByType } from '../lib/subscribers.js';
 import {
   memberPolicy, policyState, POLICY_STATUS, policyExceptions, decideException, renewIfDue,
 } from '../lib/policies.js';
@@ -30,8 +31,9 @@ export default function policyRoutes(db) {
     }
     const company = q.get(db, 'SELECT * FROM companies WHERE id = ?', policy.company_id);
     const members = q.all(db, `
-      SELECT u.id, u.full_name, u.employee_no, u.gender, u.active
-      FROM users u WHERE u.policy_id = ? AND u.role = 'member' ORDER BY u.full_name`, policy.id);
+      SELECT u.id, u.full_name, u.employee_no, u.gender, u.active, u.subscriber_type, u.principal_employee_no
+      FROM users u WHERE u.policy_id = ? AND u.role = 'member'
+      ORDER BY CASE u.subscriber_type WHEN 'employee' THEN 0 WHEN 'retiree' THEN 1 ELSE 2 END, u.full_name`, policy.id);
     const spend = q.get(db, `
       SELECT COUNT(*) AS claims,
              COALESCE(SUM(c.net_payable_piasters), 0) AS net_payable,
@@ -51,6 +53,7 @@ export default function policyRoutes(db) {
     res.render('policy/dashboard', {
       title: 'Policy', policy, company, members, spend, byCategory, exceptions, pending, coverage,
       state: policyState(policy), POLICY_STATUS, formatEGP,
+      typeCounts: countByType(members), SUBSCRIBER_TYPES, SUBSCRIBER_LABEL_KEY,
     });
   });
 

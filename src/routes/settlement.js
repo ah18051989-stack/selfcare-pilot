@@ -100,6 +100,9 @@ export default function settlementRoutes(db) {
     const unbatched = q.all(db, `SELECT c.*, s.name AS service_name, u.full_name AS member_name
       FROM claims c JOIN services s ON s.id = c.service_id JOIN users u ON u.id = c.member_id
       WHERE c.provider_id = ? AND c.batch_id IS NULL AND c.status IN ('received','calculated')
+        AND NOT EXISTS (SELECT 1 FROM approval_requests ar2
+                        WHERE ar2.id = c.approval_request_id
+                          AND ar2.delivered_at IS NOT NULL AND ar2.member_confirmed_at IS NULL)
       ORDER BY c.id LIMIT 200`, batch.provider_id);
     const notices = q.all(db, 'SELECT * FROM settlement_notices WHERE batch_id = ? ORDER BY id DESC', batch.id);
     const deductions = q.all(db, 'SELECT * FROM deduction_notices WHERE batch_id = ? ORDER BY id DESC', batch.id);
@@ -153,7 +156,12 @@ export default function settlementRoutes(db) {
       .map(Number).filter((n) => Number.isInteger(n) && n > 0))];
     if (!ids.length) throw new HttpError(400, 'Select at least one claim.');
     const marks = ids.map(() => '?').join(',');
-    const claims = q.all(db, `SELECT * FROM claims WHERE id IN (${marks}) AND provider_id = ? AND batch_id IS NULL`, ...ids, batch.provider_id);
+    const claims = q.all(db, `SELECT * FROM claims WHERE id IN (${marks}) AND provider_id = ? AND batch_id IS NULL`, ...ids, batch.provider_id)
+      // خدمة متسلّمة ومستنية تأكيد المشترك مايصحّش تتحسب مكتملة قبل التأكيد
+      .filter((claim) => {
+        const ar = q.get(db, 'SELECT delivered_at, member_confirmed_at FROM approval_requests WHERE id = ?', claim.approval_request_id);
+        return !(ar && ar.delivered_at && !ar.member_confirmed_at);
+      });
     const created = tx(db, () => {
       claims.forEach((claim, i) => {
         const position = Number(q.get(db, 'SELECT COUNT(*) AS n FROM claims WHERE batch_id = ?', batch.id)?.n || 0) + 1;

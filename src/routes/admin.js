@@ -5,6 +5,7 @@ import { requireAuth, setFlash, hashPassword, ROLES, ROLE_LABEL, ACT_AS_COOKIE }
 import { requirePerm, MODULES, LEVELS, LEVEL_LABEL, PRESETS, permsOf } from '../lib/perms.js';
 import { audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
+import { SUBSCRIBER_TYPES, needsPrincipal } from '../lib/subscribers.js';
 import { parseAmountToPiasters, parsePercentToBps } from '../lib/money.js';
 import { PROVIDER_TYPES, PARENT_TYPES, priceListFor } from '../lib/pricing.js';
 import { text, id, oneOf, email as emailV, password as passwordV, HttpError, safeBack } from '../lib/validate.js';
@@ -289,10 +290,12 @@ export default function adminRoutes(db) {
       WHERE pc.policy_id = ? ORDER BY pc.scope DESC, pc.category, s.name`, pid);
     const services = q.all(db, 'SELECT id, code, name, category FROM services WHERE active = 1 ORDER BY category, name');
     const categories = [...new Set(services.map((s) => s.category))].sort();
-    const members = q.all(db, `SELECT id, full_name, email, gender, active FROM users WHERE policy_id = ? AND role = 'member' ORDER BY full_name`, pid);
+    const members = q.all(db, `SELECT id, full_name, email, gender, active, employee_no, subscriber_type, principal_employee_no
+      FROM users WHERE policy_id = ? AND role = 'member'
+      ORDER BY CASE subscriber_type WHEN 'employee' THEN 0 WHEN 'retiree' THEN 1 ELSE 2 END, full_name`, pid);
     const free = q.all(db, `SELECT id, full_name, email FROM users WHERE role = 'member' AND (policy_id IS NULL OR policy_id <> ?) ORDER BY full_name`, pid);
     res.render('admin/policy', {
-      title: `Policy ${policy.policy_no}`, policy, rules, services, categories, members, free,
+      title: `Policy ${policy.policy_no}`, policy, rules, services, categories, members, free, SUBSCRIBER_TYPES,
     });
   });
 
@@ -356,8 +359,14 @@ export default function adminRoutes(db) {
     const gender = req.body.gender ? oneOf(req.body.gender, ['male', 'female'], { field: 'gender' }) : null;
     const member = q.get(db, 'SELECT * FROM users WHERE id = ? AND role = ?', memberId, 'member');
     if (!member) throw new HttpError(404, 'Member not found.');
-    q.run(db, 'UPDATE users SET policy_id = ?, gender = COALESCE(?, gender) WHERE id = ?', pid, gender, memberId);
-    audit(db, req.user.id, 'policy.member_linked', 'policy', pid, { memberId, gender });
+    const subscriberType = req.body.subscriber_type
+      ? oneOf(req.body.subscriber_type, SUBSCRIBER_TYPES, { field: 'subscriber type' }) : null;
+    const principal = String(req.body.principal_employee_no || '').trim().slice(0, 40) || null;
+    q.run(db, `UPDATE users SET policy_id = ?, gender = COALESCE(?, gender),
+                 subscriber_type = COALESCE(?, subscriber_type),
+                 principal_employee_no = COALESCE(?, principal_employee_no) WHERE id = ?`,
+    pid, gender, subscriberType, principal, memberId);
+    audit(db, req.user.id, 'policy.member_linked', 'policy', pid, { memberId, gender, subscriberType, principal });
     setFlash(db, req, msgFor(req)('{name} was linked to this policy.', { name: member.full_name }));
     res.redirect(303, `/admin/policies/${pid}`);
   });
@@ -373,12 +382,23 @@ export default function adminRoutes(db) {
     if (q.get(db, 'SELECT id FROM users WHERE email = ?', email)) throw new HttpError(400, 'The email address is already in use.');
     const employeeNo = text(req.body.employee_no, { field: 'employee number', max: 40 }) || null;
     const gender = req.body.gender ? oneOf(req.body.gender, ['male', 'female'], { field: 'gender' }) : null;
+    const subscriberType = req.body.subscriber_type
+      ? oneOf(req.body.subscriber_type, SUBSCRIBER_TYPES, { field: 'subscriber type' }) : 'employee';
+    const principal = String(req.body.principal_employee_no || '').trim().slice(0, 40) || null;
+    if (needsPrincipal(subscriberType) && !principal) {
+      throw new HttpError(400, 'A dependent must carry the principal employee number.');
+    }
+    if (!needsPrincipal(subscriberType) && principal) {
+      throw new HttpError(400, 'Only a dependent carries a principal employee number.');
+    }
     const password = 'Member@2026';
     const hash = await hashPassword(password);
-    const ins = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, policy_id, gender, locale, created_at)
-                           VALUES (?,?,?,'member',?,?,?, 'ar', ?)`,
-      email, hash, fullName, employeeNo, pid, gender, nowIso());
-    audit(db, req.user.id, 'member.created', 'user', ins.lastId, { email, policy_id: pid });
+    const ins = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, policy_id, gender,
+                           subscriber_type, principal_employee_no, locale, created_at)
+                           VALUES (?,?,?,'member',?,?,?,?,?, 'ar', ?)`,
+      email, hash, fullName, employeeNo, pid, gender, subscriberType, principal, nowIso());
+    audit(db, req.user.id, 'member.created', 'user', ins.lastId,
+      { email, policy_id: pid, subscriber_type: subscriberType, principal_employee_no: principal });
     setFlash(db, req, msgFor(req)('{name} was created on this policy. The default password is {password}.', { name: fullName, password }));
     res.redirect(303, `/admin/policies/${pid}`);
   });

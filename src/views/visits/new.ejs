@@ -35,6 +35,7 @@
           <span class="member-pick-label"><%= t('role.member') %></span>
           <input type="search" data-member-search data-url="/visits/members" autocomplete="off"
                  data-provider="<%= provider ? provider.id : '' %>"
+                 data-type-labels='<%- JSON.stringify({ employee: t('subscriber.employee'), spouse: t('subscriber.spouse'), child: t('subscriber.child'), parent: t('subscriber.parent'), retiree: t('subscriber.retiree') }) %>'
                  data-hint="<%= t('ui.search_covers_every_member_in_your_scope_type_at_least_two_characters') %>"
                  data-empty="<%= t('ui.no_member_matches_this_search') %>"
                  placeholder="<%= t('ui.search_by_employee_no_or_name') %>"
@@ -186,6 +187,8 @@
     var hint = pick.querySelector('[data-member-hint]');
     var url = box.getAttribute('data-url');
     var providerId = box.getAttribute('data-provider') || '';
+    var typeLabels = {};
+    try { typeLabels = JSON.parse(box.getAttribute('data-type-labels') || '{}'); } catch (e) { typeLabels = {}; }
     var timer = null;
     var seq = 0;
 
@@ -218,7 +221,8 @@
         name.textContent = m.full_name;
         var company = document.createElement('span');
         company.className = 'member-pick-company';
-        company.textContent = m.company_name || '';
+        var typeLabel = typeLabels[m.subscriber_type] || '';
+        company.textContent = [typeLabel, m.company_name || ''].filter(Boolean).join(' · ');
         item.appendChild(code); item.appendChild(name); item.appendChild(company);
         item.addEventListener('click', function () {
           showChosen(m);

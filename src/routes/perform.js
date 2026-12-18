@@ -66,7 +66,7 @@ export default function performRoutes(db) {
                           ORDER BY CASE WHEN ar.delivered_at IS NULL THEN 0 ELSE 1 END, ar.id DESC
                           LIMIT 200`, ...params);
     return rows.filter((row) => canPerform(provider.type, row.category))
-      .map((row) => ({ ...row, state: fulfilmentState(row) }));
+      .map((row) => ({ ...row, state: fulfilmentState(row, row.category) }));
   };
 
   r.use(requireAuth);
@@ -167,8 +167,8 @@ export default function performRoutes(db) {
     audit(db, req.user.id, 'service.delivered', 'approval_request', row.id, { provider_id: provider.id });
     notify(db, row.member_id, {
       title: `Your service was delivered: ${row.service_name}`,
-      body: `${provider.name} completed and delivered the service from encounter ${row.visit_no || ''}.`,
-      link: '/member',
+      body: `${provider.name} completed and delivered the service from encounter ${row.visit_no || ''}. Confirm you received it.`,
+      link: '/member/services',
     });
     setFlash(db, req, `${row.service_name} delivered to the member.`);
     res.redirect(`/perform?visit=${row.visit_id || ''}`);

@@ -1,0 +1,56 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= t('ui.service_confirmation') %></h1>
+    <p class="muted"><%= t('ui.services_delivered_by_the_provider_you_confirm_that_you_received_them') %></p>
+  </div>
+</div>
+
+<div class="card">
+  <h2><%= t('ui.waiting_for_your_confirmation', { count: awaiting.length }) %></h2>
+  <% if (!awaiting.length) { %>
+    <div class="empty"><%= t('ui.no_delivered_service_waiting_for_confirmation') %></div>
+  <% } else { %>
+  <table>
+    <thead><tr><th><%= t('ui.service') %></th><th><%= t('ui.provider') %></th><th><%= t('ui.encounter') %></th><th><%= t('ui.delivered_at') %></th><th></th></tr></thead>
+    <tbody>
+      <% awaiting.forEach((r) => { %>
+      <tr>
+        <td><%= r.service_name %><div class="muted small num"><%= r.service_code %></div></td>
+        <td><%= r.provider_name %></td>
+        <td class="num"><%= r.visit_no || '—' %></td>
+        <td class="num"><%= String(r.delivered_at || '').slice(0, 16).replace('T', ' ') %></td>
+        <td>
+          <form method="post" action="/member/services/<%= r.id %>/confirm">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button class="btn btn-primary btn-sm" type="submit"><%= t('ui.confirm_i_received_it') %></button>
+          </form>
+        </td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <% } %>
+</div>
+
+<div class="card">
+  <h2><%= t('ui.already_confirmed', { count: confirmed.length }) %></h2>
+  <% if (!confirmed.length) { %>
+    <div class="empty"><%= t('ui_nothing_confirmed_yet') %></div>
+  <% } else { %>
+  <table>
+    <thead><tr><th><%= t('ui.service') %></th><th><%= t('ui.provider') %></th><th><%= t('ui.encounter') %></th><th><%= t('ui.confirmed_at') %></th></tr></thead>
+    <tbody>
+      <% confirmed.forEach((r) => { %>
+      <tr>
+        <td><%= r.service_name %><div class="muted small num"><%= r.service_code %></div></td>
+        <td><%= r.provider_name %></td>
+        <td class="num"><%= r.visit_no || '—' %></td>
+        <td class="num"><%= String(r.member_confirmed_at || '').slice(0, 16).replace('T', ' ') %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

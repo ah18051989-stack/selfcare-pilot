@@ -51,7 +51,16 @@
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <label><span><%= t('policy.member_name') %></span><input name="full_name" maxlength="120" required></label>
       <label><span><%= t('login.email') %></span><input name="email" type="email" dir="ltr" maxlength="120" required></label>
-      <label><span><%= t('policy.employee_no_optional') %></span><input name="employee_no" maxlength="40"></label>
+      <label><span><%= t('policy.employee_no_optional') %></span><input name="employee_no" maxlength="40" dir="ltr"></label>
+      <label><span><%= t('ui.subscriber_type') %></span>
+        <select name="subscriber_type">
+          <% (typeof SUBSCRIBER_TYPES !== 'undefined' ? SUBSCRIBER_TYPES : ['employee','spouse','child','parent','retiree']).forEach((type) => { %>
+            <option value="<%= type %>"><%= t('subscriber.' + type) %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label><span><%= t('ui.principal_employee_no') %></span><input name="principal_employee_no" maxlength="40" dir="ltr"></label>
+
       <label><span><%= t('admin.gender') %></span>
         <select name="gender">
           <option value=""><%= t('admin.keep') %></option>
@@ -64,12 +73,13 @@
     <p class="hint"><%= t('policy.create_member_hint') %></p>
 
     <table>
-      <thead><tr><th><%= t('role.member') %></th><th><%= t('admin.gender') %></th><th></th></tr></thead>
+      <thead><tr><th><%= t('role.member') %></th><th><%= t('ui.subscriber_type') %></th><th><%= t('admin.gender') %></th><th></th></tr></thead>
       <tbody>
         <% if (!members.length) { %><tr><td colspan="3"><div class="empty"><%= t('admin.no_members_on_this_policy_yet') %></div></td></tr><% } %>
         <% members.forEach((m) => { %>
           <tr>
             <td><%= m.full_name %><div class="muted small"><%= m.email %></div></td>
+            <td><%= t('subscriber.' + (m.subscriber_type || 'employee')) %><% if (m.principal_employee_no) { %><div class="muted small"><%= m.principal_employee_no %></div><% } %></td>
             <td><%= m.gender || '—' %></td>
             <td>
               <form method="post" action="/admin/policies/<%= policy.id %>/members/<%= m.id %>/unlink">

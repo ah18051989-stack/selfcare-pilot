@@ -11,6 +11,7 @@ import { effectivePrice, priceMatrix, providerLabel } from '../lib/pricing.js';
 import { docsFor } from './documents.js';
 import { findApplicable, consumeAuth, createClaimForRequest, authState, authStateLabel } from '../lib/preauth.js';
 import { text, id, HttpError } from '../lib/validate.js';
+import { msgFor } from '../i18n/index.js';
 import { nextServiceCode } from '../lib/codes.js';
 
 const STATUS_LABEL = {
@@ -91,6 +92,49 @@ export default function memberRoutes(db) {
   };
 
   // Request list: the same path the form posts to (used to 404 when opened with GET)
+  // ===== Service confirmation from the member's side =====
+  // The provider delivers, and the member confirms receipt from their own portal.
+  r.get('/services', (req, res) => {
+    const rows = q.all(db, `
+      SELECT ar.*, s.name AS service_name, s.code AS service_code, p.name AS provider_name, p.type AS provider_type,
+             v.visit_no
+      FROM approval_requests ar
+      JOIN services s ON s.id = ar.service_id
+      JOIN providers p ON p.id = ar.provider_id
+      LEFT JOIN visits v ON v.id = ar.visit_id
+      WHERE ar.member_id = ? AND (
+        ar.delivered_at IS NOT NULL
+        OR (ar.status = 'approved' AND s.category = 'Outpatient clinics')
+      )
+      ORDER BY (ar.member_confirmed_at IS NOT NULL), ar.delivered_at DESC, ar.id DESC`, req.user.id);
+    res.render('member/services', {
+      title: 'Service confirmation',
+      awaiting: rows.filter((r) => !r.member_confirmed_at),
+      confirmed: rows.filter((r) => r.member_confirmed_at),
+    });
+  });
+
+  r.post('/services/:id/confirm', (req, res) => {
+    const row = q.get(db, `SELECT ar.*, s.name AS service_name, s.category FROM approval_requests ar
+      JOIN services s ON s.id = ar.service_id
+      WHERE ar.id = ? AND ar.member_id = ?`, id(req.params.id, { field: 'service' }), req.user.id);
+    if (!row) throw new HttpError(404, 'Service not found.');
+    const exam = row.category === 'Outpatient clinics';
+    if (!row.delivered_at && !(exam && row.status === 'approved')) {
+      throw new HttpError(400, 'This service has not been delivered yet.');
+    }
+    if (row.member_confirmed_at) {
+      setFlash(db, req, msgFor(req)('You already confirmed this service.'), 'warn');
+      return res.redirect(303, '/member/services');
+    }
+    const stamp = nowIso();
+    q.run(db, 'UPDATE approval_requests SET member_confirmed_at = ?, member_confirmed_by = ?, updated_at = ? WHERE id = ?',
+      stamp, req.user.id, stamp, row.id);
+    audit(db, req.user.id, 'service.member_confirmed', 'approval_request', row.id, { provider_id: row.provider_id });
+    setFlash(db, req, msgFor(req)('You confirmed receiving {service}.', { service: row.service_name }));
+    res.redirect(303, '/member/services');
+  });
+
   r.get('/requests', (req, res) => {
     const stats = q.get(db, `SELECT
         SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,

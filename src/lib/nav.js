@@ -23,6 +23,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'My Encounters', key: 'nav.my_encounters', href: '/visits', icon: 'clipboard' },
         { label: 'My Claims', key: 'nav.my_claims', href: '/member/claims', icon: 'wallet' },
         { label: 'My Dispenses', key: 'nav.my_dispenses', href: '/member/dispenses', icon: 'pill' },
+        { label: 'Service Confirmation', key: 'nav.service_confirmation', href: '/member/services', icon: 'check' },
         { label: 'Drug Catalog', key: 'nav.drug_catalog', href: '/drugs', icon: 'list' },
         { label: 'Documents', key: 'nav.documents', href: '/documents', icon: 'doc' },
         { label: 'Service Catalog', key: 'nav.service_catalog', href: '/catalog', icon: 'list' },

@@ -55,13 +55,24 @@
 </div>
 
 <div class="card">
-  <h2>Members</h2>
+  <h2><%= t('ui.subscribers_by_type') %></h2>
+  <div class="grid cols-4">
+    <% SUBSCRIBER_TYPES.forEach((type) => { %>
+      <div class="stat"><div class="label"><%= t(SUBSCRIBER_LABEL_KEY[type]) %></div><div class="value"><%= typeCounts[type] %></div></div>
+    <% }) %>
+  </div>
+</div>
+
+<div class="card">
+  <h2><%= t('role.member') %></h2>
   <table>
-    <thead><tr><th>Member</th><th>Employee no.</th><th>Gender</th><th>Status</th></tr></thead>
+    <thead><tr><th><%= t('role.member') %></th><th><%= t('ui.subscriber_type') %></th><th><%= t('admin.employee_no') %></th><th><%= t('admin.gender') %></th><th><%= t('admin.status') %></th></tr></thead>
     <tbody>
       <% members.forEach((m) => { %>
-        <tr><td><%= m.full_name %></td><td class="num"><%= m.employee_no || '—' %></td>
-          <td><%= m.gender || '—' %></td><td><%= m.active ? 'Active' : 'Inactive' %></td></tr>
+        <tr><td><%= m.full_name %></td>
+          <td><%= t(SUBSCRIBER_LABEL_KEY[m.subscriber_type] || SUBSCRIBER_LABEL_KEY.employee) %></td>
+          <td class="num"><%= m.employee_no || '—' %><% if (m.principal_employee_no) { %><div class="muted small"><%= t('ui.principal_employee_no') %>: <%= m.principal_employee_no %></div><% } %></td>
+          <td><%= m.gender || '—' %></td><td><%= m.active ? t('admin.active') : t('admin.inactive') %></td></tr>
       <% }) %>
     </tbody>
   </table>
