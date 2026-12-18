@@ -52,7 +52,7 @@
     for (var i = 0; i < tables.length; i += 1) {
       var table = tables[i];
       var columns = table.tHead && table.tHead.rows[0] ? table.tHead.rows[0].cells.length : 0;
-      if (columns < 5) { table.classList.remove('table-cards'); continue; }
+      if (columns < 3) { table.classList.remove('table-cards'); continue; }
       apply(table);
       table.classList.toggle('table-cards', wide);
       var wrap = table.closest('.table-wrap');
