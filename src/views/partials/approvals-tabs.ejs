@@ -6,10 +6,10 @@
 <% if (can('requests', 'view') || can('preauth', 'view')) { %>
 <div class="tabs module-tabs">
   <% if (can('requests', 'view')) { %>
-  <a href="<%= tabLinks.requests || '/approvals' %>" class="<%= activeTab === 'requests' ? 'active' : '' %>">Approval requests</a>
+  <a href="<%= tabLinks.requests || '/approvals' %>" class="<%= activeTab === 'requests' ? 'active' : '' %>"><%= t('approvals_list.approval_requests') %></a>
   <% } %>
   <% if (can('preauth', 'view')) { %>
-  <a href="<%= tabLinks.preauth || '/preauth' %>" class="<%= activeTab === 'preauth' ? 'active' : '' %>">Pre-Approvals</a>
+  <a href="<%= tabLinks.preauth || '/preauth' %>" class="<%= activeTab === 'preauth' ? 'active' : '' %>"><%= t('nav.pre_approvals') %></a>
   <% } %>
 </div>
 <% } %>
