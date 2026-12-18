@@ -77,6 +77,27 @@ if (!owner) {
   console.log('policy owner exists:', owner.email);
 }
 
+
+// The two demo services the policy story needs: an excluded category and a women-only service.
+const demoServices = [
+  ['IMMUNO-01', 'Immunology therapy session', 'Immunology', 250000, 1500, 40000, 500, 'Specialist immunology therapy session', 'Session', 1, 6, 'any'],
+  ['OBGYN-US', 'OB/GYN ultrasound', 'Outpatient clinics', 60000, 2000, 12000, 500, 'Pelvic ultrasound at the OB/GYN clinic', 'Scan', 0, 6, 'female'],
+];
+for (const [code, name, category, price, shareBps, cap, adminBps, description, unit, pre, limit, gender] of demoServices) {
+  const existing = q.get(db, 'SELECT * FROM services WHERE code = ?', code);
+  if (!existing) {
+    q.run(db, `INSERT INTO services
+      (code, name, category, description, unit, requires_preapproval, annual_limit_count,
+       contract_price_piasters, patient_share_bps, patient_share_cap_piasters, admin_fee_bps, gender_restriction, active)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)`,
+    code, name, category, description, unit, pre, limit, price, shareBps, cap, adminBps, gender);
+    console.log('service created:', code);
+  } else if (existing.gender_restriction !== gender) {
+    q.run(db, 'UPDATE services SET gender_restriction = ? WHERE id = ?', gender, existing.id);
+    console.log('service updated:', code, 'gender', gender);
+  }
+}
+
 // Women-only demo service
 const obgyn = q.get(db, "SELECT * FROM services WHERE code = 'OBGYN-US'");
 if (obgyn) {

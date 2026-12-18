@@ -50,6 +50,9 @@ export function openDb(dbPath, opts = {}) {
   return db;
 }
 
+// Bump this when the migration adds DDL the schema hash cannot see (constraint rebuilds etc.)
+const SCHEMA_REVISION = 2;
+
 const tableSql = (db, name) => {
   const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
   return row && row.sql ? String(row.sql) : '';
@@ -152,7 +155,7 @@ export function migrate(db) {
   const schema = fs.readFileSync(path.join(here, 'schema.sql'), 'utf8');
   if (db.driver === 'pg') {
     // بصمة المخطط: لو القاعدة متطابقة مبنعملش أي DDL تاني (بيوفر وقت الإقلاع والاختبارات)
-    const hash = createHash('sha1').update(schema).update(JSON.stringify(COLUMN_UPGRADES)).digest('hex');
+    const hash = createHash('sha1').update(schema).update(JSON.stringify(COLUMN_UPGRADES)).update(String(SCHEMA_REVISION)).digest('hex');
     db.exec('CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT);');
     const applied = (db.query('SELECT value FROM schema_meta WHERE key = $1', ['schema']).rows[0] || {}).value;
     if (applied === hash && !db.forceRebuild) {
