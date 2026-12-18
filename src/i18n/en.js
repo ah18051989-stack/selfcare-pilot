@@ -211,4 +211,5 @@ export default {
   "claims_detail.amount": "Amount",
   "claims_detail.method": "Method",
   "claims_detail.reference": "Reference",
+  "claims_detail.employee_no_label": "employee no.",
 };

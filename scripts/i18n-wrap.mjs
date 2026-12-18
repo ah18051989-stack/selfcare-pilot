@@ -47,11 +47,13 @@ for (const p of pieces) {
 }
 out += src.slice(i);
 
-if (!dry && added.length) {
-  const trimmed = enSrc.trimEnd();
-  const cut = trimmed.lastIndexOf('}');
-  const body = added.map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join('\n');
-  fs.writeFileSync(enPath, trimmed.slice(0, cut) + body + '\n' + trimmed.slice(cut) + '\n');
+if (!dry) {
+  if (added.length) {
+    const trimmed = enSrc.trimEnd();
+    const cut = trimmed.lastIndexOf('}');
+    const body = added.map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join('\n');
+    fs.writeFileSync(enPath, trimmed.slice(0, cut) + body + '\n' + trimmed.slice(cut) + '\n');
+  }
   fs.writeFileSync(file, out);
 }
 console.log(JSON.stringify({ file, wrapped: pieces.length, added: added.length, addedKeys: added.map(([k]) => k) }, null, 1));

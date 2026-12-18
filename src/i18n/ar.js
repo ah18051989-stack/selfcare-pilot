@@ -211,4 +211,5 @@ export default {
   "claims_detail.amount": "المبلغ",
   "claims_detail.method": "الطريقة",
   "claims_detail.reference": "المرجع",
+  "claims_detail.employee_no_label": "رقم الموظف",
 };

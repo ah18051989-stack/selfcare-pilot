@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Request <span class="num"><%= request.request_no %></span></h1>
+    <h1><%= t('approvals_detail.request') %> <span class="num"><%= request.request_no %></span></h1>
     <p class="muted">Submitted by <%= request.member_name %><% if (request.employee_no) { %> — employee no. <span class="num"><%= request.employee_no %></span><% } %> on <%= formatDateTime(request.created_at) %>
       <% if (request.source === 'provider') { %>
         — <span class="badge info">recorded via <%= request.provider_name %><%= request.created_by_name ? ' (' + request.created_by_name + ')' : '' %></span>
@@ -14,12 +14,12 @@
 <% if (brief && (request.status === 'pending' || request.status === 'documents_requested')) { %>
 <div class="card advice-card">
   <div class="section-title">
-    <h2>Assistant suggestion — Hakim</h2>
+    <h2><%= t('approvals_detail.assistant_suggestion_hakim') %></h2>
     <span class="badge <%= brief.advice.tone %>"><%= brief.advice.label %></span>
   </div>
   <p class="advice-headline"><%= brief.advice.headline %></p>
 
-  <h3 class="advice-subtitle">What this suggestion is based on</h3>
+  <h3 class="advice-subtitle"><%= t('approvals_detail.what_this_suggestion_is_based_on') %></h3>
   <ol class="advice-steps">
     <% brief.reasons.forEach((r, i) => { %>
     <li class="advice-step tone-<%= r.tone %>">
@@ -33,10 +33,10 @@
   </ol>
 
   <% if (brief.auths.length) { %>
-  <h3 class="advice-subtitle">Active pre-approvals on this service</h3>
+  <h3 class="advice-subtitle"><%= t('approvals_detail.active_pre_approvals_on_this_service') %></h3>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Approval no.</th><th>Type</th><th>Valid until</th><th>Remaining</th><th>Remaining financial cap</th><th>Status</th></tr></thead>
+      <thead><tr><th><%= t('approvals_detail.approval_no') %></th><th><%= t('approvals_detail.type') %></th><th><%= t('approvals_detail.valid_until') %></th><th><%= t('approvals_detail.remaining') %></th><th><%= t('approvals_detail.remaining_financial_cap') %></th><th><%= t('approvals_list.status') %></th></tr></thead>
       <tbody>
         <% brief.auths.forEach((a) => { %>
         <tr>
@@ -59,83 +59,83 @@
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Request details</h2>
+    <h2><%= t('approvals_detail.request_details') %></h2>
     <dl class="kv">
-      <dt>Service code</dt><dd class="num"><a href="/s/<%= request.svc_code %>"><%= request.svc_code %></a></dd>
-      <dt>Encounter no.</dt><dd class="num"><% if (request.visit_no) { %><a href="/v/<%= request.visit_no %>"><%= request.visit_no %></a><% } else { %>—<% } %></dd>
-      <dt>Service</dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
-      <dt>Provider</dt><dd><%= request.provider_name %></dd>
-      <dt>Diagnosis code</dt><dd><%= request.diagnosis_code || "—" %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></dd>
-      <dt>Estimated amount</dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
-      <dt>Provider price</dt>
+      <dt><%= t('approvals_detail.service_code') %></dt><dd class="num"><a href="/s/<%= request.svc_code %>"><%= request.svc_code %></a></dd>
+      <dt><%= t('approvals_detail.encounter_no') %></dt><dd class="num"><% if (request.visit_no) { %><a href="/v/<%= request.visit_no %>"><%= request.visit_no %></a><% } else { %>—<% } %></dd>
+      <dt><%= t('approvals_list.service') %></dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
+      <dt><%= t('role.provider') %></dt><dd><%= request.provider_name %></dd>
+      <dt><%= t('approvals_detail.diagnosis_code') %></dt><dd><%= request.diagnosis_code || "—" %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></dd>
+      <dt><%= t('approvals_list.estimated_amount') %></dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
+      <dt><%= t('approvals_detail.provider_price') %></dt>
       <dd class="num"><%= formatEGP(request.contract_price_piasters) %>
         <span class="badge <%= priceSource === 'provider' ? 'ok' : priceSource === 'parent' ? 'info' : 'warn' %>" style="margin-inline-start:.4rem">
           <%= PRICE_SOURCE_LABEL[priceSource] %>
         </span>
       </dd>
-      <dt>Service share rate</dt><dd><%= formatPct(request.patient_share_bps) %></dd>
-      <dt>Share cap for this document</dt><dd><%= request.patient_share_cap_piasters === null ? 'No cap' : formatEGP(request.patient_share_cap_piasters) %></dd>
+      <dt><%= t('approvals_detail.service_share_rate') %></dt><dd><%= formatPct(request.patient_share_bps) %></dd>
+      <dt><%= t('approvals_detail.share_cap_for_this_document') %></dt><dd><%= request.patient_share_cap_piasters === null ? 'No cap' : formatEGP(request.patient_share_cap_piasters) %></dd>
     </dl>
-    <h3 style="margin-top:1rem">Medical recommendation</h3>
+    <h3 style="margin-top:1rem"><%= t('approvals_detail.medical_recommendation') %></h3>
     <p><%= request.medical_recommendation %></p>
   </div>
 
   <div class="card">
-    <h2>Estimated share calculation</h2>
+    <h2><%= t('approvals_detail.estimated_share_calculation') %></h2>
     <table class="breakdown">
       <tbody>
-        <tr><td>Estimated amount</td><td class="num"><%= formatEGP(request.estimated_amount_piasters) %></td></tr>
-        <tr><td>Amount calculated on the provider price list</td><td class="num"><%= formatEGP(estimate.billable) %></td></tr>
-        <tr><td>Contract discount (above the price)</td><td class="num"><%= formatEGP(estimate.discount) %></td></tr>
+        <tr><td><%= t('approvals_list.estimated_amount') %></td><td class="num"><%= formatEGP(request.estimated_amount_piasters) %></td></tr>
+        <tr><td><%= t('approvals_detail.amount_calculated_on_the_provider_price_') %></td><td class="num"><%= formatEGP(estimate.billable) %></td></tr>
+        <tr><td><%= t('approvals_detail.contract_discount_above_the_price') %></td><td class="num"><%= formatEGP(estimate.discount) %></td></tr>
         <tr><td>Admin fee (<%= formatPct(request.admin_fee_bps) %>)</td><td class="num"><%= formatEGP(estimate.adminFee) %></td></tr>
         <tr>
           <td>Patient share (<%= formatPct(request.patient_share_bps) %><% if (request.patient_share_cap_piasters !== null) { %> — capped at <%= formatEGP(request.patient_share_cap_piasters) %><% } %>)</td>
           <td class="num"><%= formatEGP(estimate.patientShare) %><%= estimate.capped ? ' (at the cap)' : '' %></td>
         </tr>
-        <tr class="total"><td>Estimated net payable</td><td class="num"><%= formatEGP(estimate.netPayable) %></td></tr>
+        <tr class="total"><td><%= t('approvals_detail.estimated_net_payable') %></td><td class="num"><%= formatEGP(estimate.netPayable) %></td></tr>
       </tbody>
     </table>
-    <p class="hint">The final figure is set in Claims once the actual invoice arrives.</p>
+    <p class="hint"><%= t('approvals_detail.the_final_figure_is_set_in_claims_once_t') %></p>
   </div>
 </div>
 
 <% if (request.status === 'pending' || request.status === 'documents_requested') { %>
 <div class="card">
-  <h2>Decision</h2>
+  <h2><%= t('approvals_detail.decision') %></h2>
   <form method="post" action="/approvals/<%= request.id %>/decide" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
       <label>
-        <span>Decision</span>
+        <span><%= t('approvals_detail.decision') %></span>
         <select name="action" required>
-          <option value="approve">Approve</option>
-          <option value="request_documents">Request documents</option>
-          <option value="reject">Reject</option>
+          <option value="approve"><%= t('approvals_detail.approve') %></option>
+          <option value="request_documents"><%= t('approvals_detail.request_documents') %></option>
+          <option value="reject"><%= t('approvals_detail.reject') %></option>
         </select>
       </label>
     </div>
     <label>
-      <span>Reason / notes</span>
+      <span><%= t('approvals_detail.reason_notes') %></span>
       <textarea name="reason" maxlength="1000" placeholder="Required when rejecting or requesting documents, optional with an approval."></textarea>
     </label>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit">Execute decision</button>
-      <a class="btn btn-outline" href="/approvals">Back to list</a>
+      <button class="btn btn-primary" type="submit"><%= t('approvals_detail.execute_decision') %></button>
+      <a class="btn btn-outline" href="/approvals"><%= t('approvals_detail.back_to_list') %></a>
     </div>
     <p class="hint">Approval creates a claim automatically in Claims, and the member is notified of the decision.</p>
   </form>
 </div>
 <% } else { %>
 <div class="card">
-  <h2>Recorded decision</h2>
+  <h2><%= t('approvals_detail.recorded_decision') %></h2>
   <dl class="kv">
-    <dt>Decision</dt><dd><span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span></dd>
+    <dt><%= t('approvals_detail.decision') %></dt><dd><span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span></dd>
     <dt>By</dt><dd><%= request.decided_by_name || '—' %></dd>
-    <dt>Date</dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
-    <% if (request.decision_reason) { %><dt>Notes</dt><dd><%= request.decision_reason %></dd><% } %>
-    <% if (request.claim_no) { %><dt>Claim</dt><dd class="num"><%= request.claim_no %> — <%= request.claim_status %></dd><% } %>
+    <dt><%= t('approvals_list.date') %></dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
+    <% if (request.decision_reason) { %><dt><%= t('approvals_detail.notes') %></dt><dd><%= request.decision_reason %></dd><% } %>
+    <% if (request.claim_no) { %><dt><%= t('approvals_detail.claim') %></dt><dd class="num"><%= request.claim_no %> — <%= request.claim_status %></dd><% } %>
   </dl>
-  <div class="form-actions"><a class="btn btn-outline" href="/approvals">Back to list</a></div>
+  <div class="form-actions"><a class="btn btn-outline" href="/approvals"><%= t('approvals_detail.back_to_list') %></a></div>
 </div>
 <% } %>
 <%- include('../partials/documents', { docs, entityType: docEntity.type, entityId: docEntity.id, back: docEntity.back, canUpload, canRequest, canReview }) %>

@@ -1,12 +1,12 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Approval requests</h1>
+    <h1><%= t('approvals_list.approval_requests') %></h1>
     <p class="muted">Review the medical recommendation and the share calculation before approving, rejecting or requesting documents.</p>
   </div>
   <% if (can('preauth', 'create')) { %>
   <div class="actions-row">
-    <a class="btn btn-primary" href="/preauth#issue-form">+ Issue pre-approval</a>
+    <a class="btn btn-primary" href="/preauth#issue-form"><%= t('approvals_list.issue_pre_approval') %></a>
   </div>
   <% } %>
 </div>
@@ -14,26 +14,26 @@
 <%- include('../partials/approvals-tabs') %>
 
 <div class="grid cols-3">
-  <div class="stat"><div class="label">Open (needs a decision)</div><div class="value"><%= counts.open_count || 0 %></div></div>
-  <div class="stat"><div class="label">Approved</div><div class="value"><%= counts.approved || 0 %></div></div>
-  <div class="stat"><div class="label">Rejected</div><div class="value"><%= counts.rejected || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('approvals_list.open_needs_a_decision') %></div><div class="value"><%= counts.open_count || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('approvals_list.approved') %></div><div class="value"><%= counts.approved || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('approvals_list.rejected') %></div><div class="value"><%= counts.rejected || 0 %></div></div>
 </div>
 
 <div class="tabs">
-  <a href="/approvals?tab=pending" class="<%= tab === 'pending' ? 'active' : '' %>">Needs decision</a>
-  <a href="/approvals?tab=decided" class="<%= tab === 'decided' ? 'active' : '' %>">Decided</a>
-  <a href="/approvals?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">All</a>
+  <a href="/approvals?tab=pending" class="<%= tab === 'pending' ? 'active' : '' %>"><%= t('approvals_list.needs_decision') %></a>
+  <a href="/approvals?tab=decided" class="<%= tab === 'decided' ? 'active' : '' %>"><%= t('approvals_list.decided') %></a>
+  <a href="/approvals?tab=all" class="<%= tab === 'all' ? 'active' : '' %>"><%= t('approvals_list.all') %></a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">No requests in this section.</div>
+    <div class="empty"><%= t('approvals_list.no_requests_in_this_section') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>Request no.</th><th>Member</th><th>Service</th><th>Provider</th>
-        <th>Estimated amount</th><th>List price</th><th>Estimated patient share</th><th>Status</th><th>Date</th><th></th></tr>
+        <tr><th><%= t('approvals_list.request_no') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th><th><%= t('role.provider') %></th>
+        <th><%= t('approvals_list.estimated_amount') %></th><th><%= t('approvals_list.list_price') %></th><th><%= t('approvals_list.estimated_patient_share') %></th><th><%= t('approvals_list.status') %></th><th><%= t('approvals_list.date') %></th><th></th></tr>
       </thead>
       <tbody>
         <% rows.forEach((r) => { %>

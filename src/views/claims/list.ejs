@@ -1,36 +1,36 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Claims</h1>
+    <h1><%= t('nav_group.claims') %></h1>
     <p class="muted">Claims arriving from Approvals: pricing, contract discount, admin fee, patient share, then payment.</p>
   </div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Awaiting pricing</div><div class="value"><%= totals.received || 0 %></div></div>
-  <div class="stat"><div class="label">Calculated</div><div class="value"><%= totals.calculated || 0 %></div></div>
-  <div class="stat"><div class="label">Partially paid</div><div class="value"><%= totals.partial || 0 %></div></div>
-  <div class="stat"><div class="label">Remaining to pay</div><div class="value sm num"><%= formatEGP(totals.outstanding || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_list.awaiting_pricing') %></div><div class="value"><%= totals.received || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_list.calculated') %></div><div class="value"><%= totals.calculated || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_list.partially_paid') %></div><div class="value"><%= totals.partial || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_list.remaining_to_pay') %></div><div class="value sm num"><%= formatEGP(totals.outstanding || 0) %></div></div>
 </div>
 
 <div class="tabs">
-  <a href="/claims?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">All</a>
-  <a href="/claims?tab=received" class="<%= tab === 'received' ? 'active' : '' %>">Awaiting pricing</a>
-  <a href="/claims?tab=calculated" class="<%= tab === 'calculated' ? 'active' : '' %>">Calculated</a>
-  <a href="/claims?tab=partially_paid" class="<%= tab === 'partially_paid' ? 'active' : '' %>">Partially paid</a>
-  <a href="/claims?tab=paid" class="<%= tab === 'paid' ? 'active' : '' %>">Paid</a>
-  <a href="/claims?tab=rejected" class="<%= tab === 'rejected' ? 'active' : '' %>">Rejected</a>
+  <a href="/claims?tab=all" class="<%= tab === 'all' ? 'active' : '' %>"><%= t('approvals_list.all') %></a>
+  <a href="/claims?tab=received" class="<%= tab === 'received' ? 'active' : '' %>"><%= t('claims_list.awaiting_pricing') %></a>
+  <a href="/claims?tab=calculated" class="<%= tab === 'calculated' ? 'active' : '' %>"><%= t('claims_list.calculated') %></a>
+  <a href="/claims?tab=partially_paid" class="<%= tab === 'partially_paid' ? 'active' : '' %>"><%= t('claims_list.partially_paid') %></a>
+  <a href="/claims?tab=paid" class="<%= tab === 'paid' ? 'active' : '' %>"><%= t('claims_list.paid') %></a>
+  <a href="/claims?tab=rejected" class="<%= tab === 'rejected' ? 'active' : '' %>"><%= t('approvals_list.rejected') %></a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">No claims in this section.</div>
+    <div class="empty"><%= t('claims_list.no_claims_in_this_section') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>Claim</th><th>Service code</th><th>Encounter no.</th><th>Invoice no.</th><th>Member</th><th>Service</th>
-        <th>Invoice amount</th><th>Net payable</th><th>Paid</th><th>Status</th><th></th></tr>
+        <tr><th><%= t('approvals_detail.claim') %></th><th><%= t('approvals_detail.service_code') %></th><th><%= t('approvals_detail.encounter_no') %></th><th><%= t('claims_list.invoice_no') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th>
+        <th><%= t('claims_list.invoice_amount') %></th><th><%= t('claims_list.net_payable') %></th><th><%= t('claims_list.paid') %></th><th><%= t('approvals_list.status') %></th><th></th></tr>
       </thead>
       <tbody>
         <% rows.forEach((c) => { %>
