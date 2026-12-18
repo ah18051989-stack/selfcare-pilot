@@ -54,6 +54,31 @@ const TONE = {
   received: 'info', calculated: 'info', partially_paid: 'warn', paid: 'ok',
 };
 
+
+// صفحة الخطأ بترندر لوحدها؛ لو حتى هي فشلت، بنرجّع HTML بسيط — أي طلب وحش مايوقّعش المنصة
+function sendErrorPage(res, code, payload) {
+  const plain = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${code}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>body{font-family:system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#f3f5f9;color:#1b2a41}
+    .box{background:#fff;border-radius:14px;padding:2rem 2.4rem;box-shadow:0 8px 30px rgba(16,32,64,.12);text-align:center;max-width:32rem}
+    h1{margin:.2rem 0 .6rem;font-size:1.4rem}p{color:#54637a}</style></head>
+    <body><div class="box"><div style="font-size:2rem;font-weight:700;color:#1A4FC4">${code}</div>
+    <h1>${payload.title || 'Error'}</h1><p>${payload.message || ''}</p></div></body></html>`;
+  try {
+    res.status(code).render('error', payload, (renderErr, html) => {
+      if (renderErr) {
+        console.error('[error page failed]', renderErr);
+        res.status(code).type('html').send(plain);
+        return;
+      }
+      res.send(html);
+    });
+  } catch (renderErr) {
+    console.error('[error page failed]', renderErr);
+    res.status(code).type('html').send(plain);
+  }
+}
+
 export function createApp({ db, config }) {
   // A rejected promise from an async handler must reach the error page, not kill the process.
   patchExpressAsync();
@@ -65,6 +90,34 @@ export function createApp({ db, config }) {
   app.set('trust proxy', 1);
 
   app.locals.assetVersion = String(process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || '').slice(0, 8) || 'dev';
+  // صفحة أي خطأ لازم ترندر حتى لو الطلب وقع قبل ما الـlocals تتظبط (body parser، static، إلخ)
+  app.use((req, res, next) => {
+    const rawLang = String(req.headers.cookie || '').split(';').map((c) => c.trim())
+      .find((c) => c.startsWith(LOCALE_COOKIE + '='));
+    const cookieLang = rawLang ? decodeURIComponent(rawLang.slice(LOCALE_COOKIE.length + 1)) : '';
+    const fallbackLocale = normalizeLocale(cookieLang || DEFAULT_GUEST_LOCALE);
+    res.locals.locale = fallbackLocale;
+    res.locals.dir = dirOf(fallbackLocale);
+    res.locals.t = makeT(fallbackLocale);
+    res.locals.msg = makeMsg(fallbackLocale);
+    res.locals.user = null;
+    res.locals.csrf = '';
+    res.locals.unread = 0;
+    res.locals.currentPath = req.originalUrl || '/';
+    res.locals.ROLE_HOME = ROLE_HOME;
+    res.locals.roleLabel = (role) => ROLE_LABEL[role] || role;
+    res.locals.LOCALE_LABEL = LOCALE_LABEL;
+    res.locals.LOCALES = LOCALES;
+    res.locals.formatEGP = formatEGP;
+    res.locals.formatPct = formatPct;
+    res.locals.pageTitle = (raw) => {
+      const text = String(raw == null ? '' : raw);
+      const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
+      const translated = makeT(fallbackLocale)(`page.${slug}`);
+      return translated === `page.${slug}` ? text : translated;
+    };
+    next();
+  });
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
   app.use('/static', express.static(path.join(here, '..', 'public'), { maxAge: '1h' }));
   app.use('/', pwaRoutes());
@@ -206,7 +259,7 @@ export function createApp({ db, config }) {
     if (err instanceof HttpError || (status >= 400 && status < 500)) {
       const code = err instanceof HttpError ? err.status : status;
       const msgOf = typeof res.locals.msg === 'function' ? res.locals.msg : (x) => x;
-      return res.status(code).render('error', {
+      return sendErrorPage(res, code, {
         title: code === 404 ? 'Not found' : 'Error',
         code,
         message: msgOf(err.message, err.params && err.params.field !== undefined
@@ -218,14 +271,13 @@ export function createApp({ db, config }) {
     // A sleeping database (free-tier Postgres pauses when idle) is not a crash: tell the person
     // what is happening and let the page retry itself instead of showing a white 500.
     if (isDatabaseWaking(err)) {
-      res.status(503);
-      return res.render('error', {
+      return sendErrorPage(res, 503, {
         title: 'Starting up', code: 503,
         message: 'The service is waking up its database. This page retries itself in a few seconds.',
         retrySeconds: 6,
       });
     }
-    res.status(500).render('error', { title: 'Server error', code: 500, message: 'Something went wrong. Try again or check the server log..' });
+    return sendErrorPage(res, 500, { title: 'Server error', code: 500, message: 'Something went wrong. Try again in a moment.' });
   });
 
   return app;
