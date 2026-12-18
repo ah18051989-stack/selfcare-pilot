@@ -25,6 +25,7 @@ import visitRoutes from './routes/visits.js';
 import pharmacyRoutes from './routes/pharmacy.js';
 import notificationRoutes from './routes/notifications.js';
 import icd10Routes from './routes/icd10.js';
+import pwaRoutes from './routes/pwa.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -45,6 +46,7 @@ export function createApp({ db, config }) {
 
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
   app.use('/static', express.static(path.join(here, '..', 'public'), { maxAge: '1h' }));
+  app.use('/', pwaRoutes());
 
   app.get('/healthz', (req, res) => res.json({
     ok: true,

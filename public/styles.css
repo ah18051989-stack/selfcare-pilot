@@ -412,3 +412,31 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 .advice-text { line-height: 1.75; }
 .advice-source { align-self: flex-start; font-size: .76rem; }
 .advice-next { margin-top: 1rem; }
+
+/* ===== PWA install banner ===== */
+.pwa-install {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 2rem));
+  display: flex;
+  gap: .9rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: .8rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(11, 85, 99, .18);
+  z-index: 60;
+}
+.pwa-install[hidden] { display: none; }
+.pwa-install-text { display: flex; flex-direction: column; gap: .15rem; font-size: .86rem; }
+.pwa-install-text strong { color: var(--brand); }
+.pwa-install-text span { color: var(--muted); }
+.pwa-install-actions { display: flex; gap: .4rem; flex: 0 0 auto; }
+@media (max-width: 520px) {
+  .pwa-install { flex-direction: column; align-items: stretch; text-align: left; }
+  .pwa-install-actions { justify-content: flex-end; }
+}

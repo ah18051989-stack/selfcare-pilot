@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> | SelfCare Platform</title>
+  <meta name="theme-color" content="#0b5563">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="card login-card">
+      <div class="login-head">
+        <span class="brand-mark big">+</span>
+        <div>
+          <h1>SelfCare Platform</h1>
+          <p class="muted">You are offline</p>
+        </div>
+      </div>
+      <p>The app could not reach the server. Check your connection and try again — pages you opened before will still load from the device.</p>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="button" onclick="location.reload()">Try again</button>
+      </div>
+      <p class="muted small">Nothing is saved while you are offline. Any form you submitted needs to be sent again once you are back online.</p>
+    </div>
+  </div>
+</body>
+</html>

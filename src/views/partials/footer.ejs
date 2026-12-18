@@ -5,6 +5,71 @@
 <footer class="footer">
   <span>SelfCare Platform — Pilot (pilot) with demo data, not production-ready.</span>
 </footer>
+
+<div class="pwa-install" id="pwa-install" hidden>
+  <div class="pwa-install-text">
+    <strong>Install SelfCare</strong>
+    <span id="pwa-install-hint">Add the app to your home screen and open it full screen.</span>
+  </div>
+  <div class="pwa-install-actions">
+    <button class="btn btn-primary btn-sm" type="button" id="pwa-install-btn">Install app</button>
+    <button class="btn btn-ghost btn-sm" type="button" id="pwa-install-dismiss" aria-label="Dismiss">Not now</button>
+  </div>
+</div>
+<script>
+(function () {
+  var banner = document.getElementById('pwa-install');
+  var btn = document.getElementById('pwa-install-btn');
+  var dismiss = document.getElementById('pwa-install-dismiss');
+  var hint = document.getElementById('pwa-install-hint');
+  if (!banner) return;
+  var deferred = null;
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  var dismissed = false;
+  try { dismissed = localStorage.getItem('pwa-install-dismissed') === '1'; } catch (e) { dismissed = false; }
+
+  function showBanner() {
+    if (standalone || dismissed) return;
+    banner.hidden = false;
+  }
+
+  window.addEventListener('beforeinstallprompt', function (event) {
+    event.preventDefault();
+    deferred = event;
+    showBanner();
+  });
+
+  // iOS has no install prompt: explain the manual route instead.
+  var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  if (isIos && !standalone && !dismissed) {
+    if (hint) hint.textContent = 'On iPhone or iPad: tap Share, then "Add to Home Screen".';
+    if (btn) btn.hidden = true;
+    showBanner();
+  }
+
+  if (btn) {
+    btn.addEventListener('click', async function () {
+      if (!deferred) return;
+      deferred.prompt();
+      try { await deferred.userChoice; } catch (e) { /* the browser decides */ }
+      deferred = null;
+      banner.hidden = true;
+    });
+  }
+  if (dismiss) {
+    dismiss.addEventListener('click', function () {
+      banner.hidden = true;
+      try { localStorage.setItem('pwa-install-dismissed', '1'); } catch (e) { /* private mode */ }
+    });
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js').catch(function () { /* offline support is optional */ });
+    });
+  }
+})();
+</script>
 <script src="/static/app.js"></script>
 </body>
 </html>

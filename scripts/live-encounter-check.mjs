@@ -67,8 +67,8 @@ const hospital = new Client();
 await hospital.login('hospital@demo.local', PROVIDER_PASSWORD);
 const hForm = await hospital.get('/visits/new');
 out.hospitalFormStatus = hForm.status;
-const specIds = [...hForm.text.matchAll(/name="specialty_id"[\s\S]*?<\/select>/g)].map((m) => m[0])
-  .flatMap((block) => [...block.matchAll(/<option value="(\d+)">([^<]+)<\/option>/g)].map((m) => [m[1], m[2].trim()]));
+const specBlock = (hForm.text.match(/name="specialty_id"[\s\S]*?<\/select>/) || [''])[0];
+const specIds = [...specBlock.matchAll(/<option value="(\d+)"[^>]*>\s*([^<]+)/g)].map((m) => [m[1], m[2].trim()]);
 out.specialtyOptions = specIds.length;
 const cardio = (specIds.find(([, name]) => name === 'Cardiology') || [])[0];
 const paid = await hospital.post('/visits', {
