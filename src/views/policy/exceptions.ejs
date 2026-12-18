@@ -1,0 +1,46 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>Policy exceptions</h1>
+    <p class="muted"><%= policy.policy_no %> — approved exceptions are paid out of the policy pool and apply to one request only.</p>
+  </div>
+  <a class="btn btn-outline btn-sm" href="/policy">Back to the policy</a>
+</div>
+
+<div class="tabs">
+  <a class="tab <%= !status ? 'active' : '' %>" href="/policy/exceptions">All</a>
+  <a class="tab <%= status === 'pending' ? 'active' : '' %>" href="/policy/exceptions?status=pending">Pending</a>
+  <a class="tab <%= status === 'approved' ? 'active' : '' %>>" href="/policy/exceptions?status=approved">Approved</a>
+  <a class="tab <%= status === 'rejected' ? 'active' : '' %>" href="/policy/exceptions?status=rejected">Rejected</a>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>Member</th><th>Service</th><th class="num">Amount</th><th>Request</th><th>Status</th><th>Decision</th></tr></thead>
+    <tbody>
+      <% if (!rows.length) { %><tr><td colspan="6"><div class="empty">Nothing here yet.</div></td></tr><% } %>
+      <% rows.forEach((row) => { %>
+        <tr>
+          <td><%= row.member_name %></td>
+          <td><%= row.service_name %> <span class="muted small num"><%= row.service_code %></span></td>
+          <td class="num"><%= (Number(row.amount_piasters) / 100).toFixed(2) %> EGP</td>
+          <td class="num"><%= row.request_id ? ('#' + row.request_id) : '—' %></td>
+          <td><span class="badge <%= row.status === 'approved' ? 'ok' : row.status === 'rejected' ? 'bad' : 'warn' %>"><%= row.status %></span></td>
+          <td>
+            <% if (row.status === 'pending') { %>
+              <form method="post" action="/policy/exceptions/<%= row.id %>/decide" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input name="reason" maxlength="400" placeholder="Reason (required to reject)">
+                <button class="btn btn-primary btn-sm" type="submit" name="action" value="approve">Approve</button>
+                <button class="btn btn-outline btn-sm" type="submit" name="action" value="reject">Reject</button>
+              </form>
+            <% } else { %>
+              <span class="muted small"><%= row.reason || '—' %></span>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<%- include('../partials/footer') %>

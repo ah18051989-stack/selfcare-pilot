@@ -69,6 +69,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['doctor.ortho@demo.local', 'Dr. Ahmed Samir', 'provider', null, pid.drOrtho, providerHash],
       ['doctor.internal@demo.local', 'Dr. Mona Fathy', 'provider', null, pid.drInternal, providerHash],
       ['pharmacy@demo.local', 'Mohamed Saber', 'provider', null, pid.pharmacy, providerHash],
+      ['policy@demo.local', 'Nadia Kamal', 'policy_owner', null, null, hash],
     ];
     const uid = {};
     for (const [mail, name, role, emp, providerId, hashValue] of users) {
@@ -77,6 +78,28 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       uid[role] = uid[role] || r.lastId;
       uid[mail] = r.lastId;
     }
+
+    // ===== Company, policy and contract =====
+    const companyIns = q.run(db, `INSERT INTO companies (name, code, contact_email, phone, created_at)
+                                  VALUES (?,?,?,?,?)`,
+    'Nile Industries', 'NILE', 'hr@nile-industries.example', '+20 100 000 0000', daysAgo(200, 9));
+    const policyIns = q.run(db, `INSERT INTO policies
+      (company_id, policy_no, name, start_date, end_date, term_months, auto_renew, status, pool_piasters, pool_used_piasters, notes, created_by, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?, 'active', ?, 0, ?, ?, ?, ?)`,
+    companyIns.lastId, 'POL-2026-0001', 'Nile Industries — Gold plan',
+    daysAgo(60, 9).slice(0, 10), daysAgo(-305, 9).slice(0, 10), 12, 1, 5000000,
+    'Demo contract. The real contract comes from the client.', uid.admin, daysAgo(60, 9), daysAgo(60, 9));
+    const policyId = policyIns.lastId;
+    const coveredCategories = ['Outpatient clinics', 'Labs', 'Imaging', 'Surgery', 'Drugs', 'Physiotherapy'];
+    for (const category of coveredCategories) {
+      q.run(db, `INSERT INTO policy_coverages (policy_id, scope, category, coverage, note)
+                 VALUES (?, 'category', ?, 'covered', NULL)`, policyId, category);
+    }
+    q.run(db, `INSERT INTO policy_coverages (policy_id, scope, category, coverage, note)
+               VALUES (?, 'category', 'Immunology', 'excluded', 'Immunology therapy is excluded from this plan.')`, policyId);
+    // The member belongs to this policy; the demo account is male so the women-only rule is visible.
+    q.run(db, "UPDATE users SET policy_id = ?, gender = 'male' WHERE id = ?", policyId, uid.member);
+    q.run(db, "UPDATE users SET policy_id = ? WHERE id = ?", policyId, uid['policy@demo.local']);
 
     // ===== Services =====
     // [code, name, category, contract_price, share%, cap, admin%]
@@ -88,6 +111,8 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['SURG-APP', 'Appendectomy', 'Surgery', 1800000, 1000, 150000, 300, 'Laparoscopic appendectomy', 'Procedure', 1, 1],
       ['DRUG-30', 'Monthly chronic prescription', 'Drugs', 90000, 1500, 15000, 200, 'One month of chronic disease medication', 'Prescription', 0, 12],
       ['PHYSIO-06', 'Physiotherapy — 6 sessions', 'Physiotherapy', 120000, 2500, 20000, 500, 'Six-session physiotherapy programme', 'Programme', 1, 2],
+      ['OBGYN-US', 'OB/GYN ultrasound', 'Outpatient clinics', 60000, 2000, 12000, 500, 'Pelvic ultrasound at the OB/GYN clinic', 'Scan', 0, 6],
+      ['IMMUNO-01', 'Immunology therapy session', 'Immunology', 250000, 1500, 40000, 500, 'Specialist immunology therapy session', 'Session', 1, 6],
     ];
     const sid = {};
     const serviceByCode = {};
@@ -100,6 +125,8 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       sid[code] = r.lastId;
       serviceByCode[code] = { id: r.lastId, contract_price_piasters: price, patient_share_bps: shareBps, patient_share_cap_piasters: cap, admin_fee_bps: adminBps, name };
     }
+    // Women-only services (the demo has one so the rule is visible end to end)
+    q.run(db, "UPDATE services SET gender_restriction = 'female' WHERE code = 'OBGYN-US'");
 
     // ===== Provider price lists =====
     // [providerKey, serviceCode, price]
@@ -110,10 +137,14 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['hospital', 'SURG-APP', 1850000],
       ['hospital', 'DRUG-30', 95000],
       ['hospital', 'PHYSIO-06', 125000],
+      ['hospital', 'OBGYN-US', 62000],
+      ['hospital', 'IMMUNO-01', 260000],
       ['clinic', 'CONSULT-01', 40000],
       ['clinic', 'DRUG-30', 92000],
       ['clinic', 'PHYSIO-06', 130000],
       ['clinic', 'LAB-CBC', 15500],
+      ['clinic', 'OBGYN-US', 58000],
+      ['clinic', 'IMMUNO-01', 250000],
       ['lab', 'LAB-CBC', 14000],
       ['lab', 'DRUG-30', 88000],
       ['scan', 'RAD-MRI', 340000],

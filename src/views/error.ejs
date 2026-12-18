@@ -3,6 +3,10 @@
   <div class="big-code"><%= code %></div>
   <h1><%= title %></h1>
   <p class="muted"><%= message %></p>
-  <p><a class="btn btn-primary" href="<%= user ? ROLE_HOME[user.role] : '/login' %>">Back</a></p>
+  <% if (typeof retrySeconds !== 'undefined' && retrySeconds) { %>
+    <p class="muted small">Retrying automatically in <span id="retry-in"><%= retrySeconds %></span>s…</p>
+    <script>setTimeout(function () { location.reload(); }, <%= Number(retrySeconds) * 1000 %>);</script>
+  <% } %>
+  <p><a class="btn btn-primary" href="<%= user ? (ROLE_HOME[user.role] || '/') : '/login' %>">Back</a></p>
 </div>
 <%- include('partials/footer') %>

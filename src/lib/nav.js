@@ -95,6 +95,15 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'Documents', href: '/documents', icon: 'doc' },
       ],
     });
+  } else if (user.role === 'policy_owner') {
+    groups.push({
+      title: 'My policy',
+      items: [
+        { label: 'Policy Overview', href: '/policy', icon: 'home', exact: true },
+        { label: 'Exceptions', href: '/policy/exceptions', icon: 'shield' },
+        { label: 'Notifications', href: '/notifications', icon: 'bell' },
+      ],
+    });
   } else if (user.role === 'admin') {
     const open = countOf(db, "SELECT COUNT(*) AS c FROM approval_requests WHERE status IN ('pending','documents_requested')");
     groups.push({

@@ -86,14 +86,14 @@ const newRequest = (client, { serviceId, providerId, amount, rec = 'توصية �
     estimated_amount: String(amount),
   });
 
-test('البذور: 8 مستخدمين، 7 مقدمي خدمة، 6 خدمات، 16 طلب، 10 مطالبات', async () => {
+test('البذور: 9 مستخدمين، 7 مقدمي خدمة، 8 خدمات، 16 طلب، 10 مطالبات', async () => {
   const app = await boot();
   try {
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 8);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 9);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers').c, 7);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers WHERE type = ?', 'doctor').c, 2);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users WHERE role = ?', 'provider').c, 4);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services').c, 6);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services').c, 8);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 16);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 10);
     assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM price_list_items').c >= 10);

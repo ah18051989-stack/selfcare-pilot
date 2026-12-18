@@ -6,6 +6,7 @@ import { findApplicable, consumeAuth, createClaimForRequest } from './preauth.js
 import { notify, notifyRole, audit } from './notify.js';
 import { nextVisitNo, nextServiceCode } from './codes.js';
 import { isConsultationService } from './coverage.js';
+import { assertServiceAllowed } from './policies.js';
 
 export const VISIT_STATUS = { open: 'Open', closed: 'Closed' };
 
@@ -48,6 +49,10 @@ export function addServiceToVisit(db, {
     patientShareCapPiasters: service.patient_share_cap_piasters,
     adminFeeBps: service.admin_fee_bps,
   });
+  // Policy gates: a valid policy, a covered service, and the right member for the service
+  const memberRow = q.get(db, 'SELECT * FROM users WHERE id = ?', visit.member_id);
+  if (memberRow) assertServiceAllowed(db, { service, member: memberRow });
+
   const preAuth = findApplicable(db, {
     memberId: visit.member_id, serviceId: service.id, providerId, amountPiasters: price.price,
   });

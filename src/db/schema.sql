@@ -2,14 +2,73 @@
 -- كل المبالغ محفوظة بالقرش (عدد صحيح) لتجنّب أخطاء الكسور العشرية.
 -- كل النسب محفوظة بنقاط الأساس (basis points): 1% = 100، 5% = 500.
 
+
+-- ===== Companies and their health policies =====
+CREATE TABLE IF NOT EXISTS companies (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  name          TEXT NOT NULL,
+  code          TEXT UNIQUE,
+  contact_email TEXT,
+  phone         TEXT,
+  active        INTEGER NOT NULL DEFAULT 1,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+-- A policy belongs to a company, runs for a term (12 months by default) and extends on its end date.
+CREATE TABLE IF NOT EXISTS policies (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  company_id        INTEGER NOT NULL REFERENCES companies(id),
+  policy_no         TEXT NOT NULL UNIQUE,
+  name              TEXT NOT NULL,
+  start_date        TEXT NOT NULL,
+  end_date          TEXT NOT NULL,
+  term_months       INTEGER NOT NULL DEFAULT 12,
+  auto_renew        INTEGER NOT NULL DEFAULT 1,
+  status            TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','expired','suspended')),
+  pool_piasters     INTEGER NOT NULL DEFAULT 0,
+  pool_used_piasters INTEGER NOT NULL DEFAULT 0,
+  notes             TEXT,
+  created_by        INTEGER REFERENCES users(id),
+  created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+-- The contract: what the policy covers and what it excludes, by category or by service.
+CREATE TABLE IF NOT EXISTS policy_coverages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  policy_id  INTEGER NOT NULL REFERENCES policies(id),
+  scope      TEXT NOT NULL CHECK (scope IN ('service','category')),
+  service_id INTEGER REFERENCES services(id),
+  category   TEXT,
+  coverage   TEXT NOT NULL CHECK (coverage IN ('covered','excluded')),
+  note       TEXT
+);
+
+-- Exceptions: a non-covered service approved by the policy owner, paid out of the policy pool.
+CREATE TABLE IF NOT EXISTS policy_exceptions (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  policy_id       INTEGER NOT NULL REFERENCES policies(id),
+  member_id       INTEGER NOT NULL REFERENCES users(id),
+  service_id      INTEGER NOT NULL REFERENCES services(id),
+  request_id      INTEGER REFERENCES approval_requests(id),
+  amount_piasters INTEGER NOT NULL DEFAULT 0,
+  status          TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  decided_by      INTEGER REFERENCES users(id),
+  decided_at      TEXT,
+  reason          TEXT,
+  created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   email         TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   full_name     TEXT NOT NULL,
-  role          TEXT NOT NULL CHECK (role IN ('admin','approvals','claims','member','provider')),
+  role          TEXT NOT NULL CHECK (role IN ('admin','approvals','claims','member','provider','policy_owner')),
   employee_no   TEXT,
   provider_id   INTEGER REFERENCES providers(id),
+  policy_id     INTEGER REFERENCES policies(id),
+  gender        TEXT CHECK (gender IN ('male','female')),
   permissions   TEXT,
   active        INTEGER NOT NULL DEFAULT 1,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
@@ -55,6 +114,7 @@ CREATE TABLE IF NOT EXISTS services (
   description               TEXT,
   unit                      TEXT,
   requires_preapproval      INTEGER NOT NULL DEFAULT 1,
+  gender_restriction        TEXT NOT NULL DEFAULT 'any' CHECK (gender_restriction IN ('any','female')),
   annual_limit_count        INTEGER,
   contract_price_piasters   INTEGER NOT NULL CHECK (contract_price_piasters > 0),
   patient_share_bps         INTEGER NOT NULL DEFAULT 0 CHECK (patient_share_bps BETWEEN 0 AND 10000),
@@ -86,6 +146,7 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   medical_recommendation      TEXT NOT NULL,
   diagnosis_code              TEXT,
   coverage                    TEXT NOT NULL DEFAULT 'chargeable',
+  policy_exception_id         INTEGER REFERENCES policy_exceptions(id),
   estimated_amount_piasters   INTEGER NOT NULL CHECK (estimated_amount_piasters >= 0),
   unit_price_piasters         INTEGER,
   created_by                  INTEGER REFERENCES users(id),
@@ -279,6 +340,10 @@ CREATE TABLE IF NOT EXISTS icd10_codes (
 );
 
 CREATE INDEX IF NOT EXISTS idx_icd10_name ON icd10_codes(name_en);
+CREATE INDEX IF NOT EXISTS idx_policies_company ON policies(company_id, status);
+CREATE INDEX IF NOT EXISTS idx_coverages_policy ON policy_coverages(policy_id);
+CREATE INDEX IF NOT EXISTS idx_exceptions_policy ON policy_exceptions(policy_id, status);
+CREATE INDEX IF NOT EXISTS idx_users_policy ON users(policy_id);
 CREATE INDEX IF NOT EXISTS idx_payments_batch ON payments(batch_id);
 CREATE INDEX IF NOT EXISTS idx_batches_provider ON payment_batches(provider_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_assistant_threads ON assistant_threads(owner_user_id, updated_at DESC);

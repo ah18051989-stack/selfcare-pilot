@@ -1,0 +1,69 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>Policy <span class="num"><%= policy.policy_no %></span></h1>
+    <p class="muted"><%= company ? company.name : '—' %> — <%= policy.name %> · valid <span class="num"><%= policy.start_date %></span> to <span class="num"><%= policy.end_date %></span></p>
+  </div>
+  <span class="badge <%= state === 'active' ? 'ok' : 'bad' %>"><%= POLICY_STATUS[policy.status] || policy.status %></span>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label">Members</div><div class="value"><%= members.length %></div></div>
+  <div class="stat"><div class="label">Claims</div><div class="value"><%= spend.claims %></div></div>
+  <div class="stat"><div class="label">Net payable</div><div class="value sm num"><%= formatEGP(spend.net_payable) %></div></div>
+  <div class="stat"><div class="label">Patient share</div><div class="value sm num"><%= formatEGP(spend.patient_share) %></div></div>
+</div>
+
+<div class="card">
+  <h2>Exception pool</h2>
+  <p class="muted">Approved exceptions are paid out of the pool and are tied to a single request.</p>
+  <p><strong class="num"><%= formatEGP(policy.pool_used_piasters) %></strong> used of <strong class="num"><%= formatEGP(policy.pool_piasters) %></strong>
+    — remaining <strong class="num"><%= formatEGP(Number(policy.pool_piasters) - Number(policy.pool_used_piasters)) %></strong></p>
+  <p><a class="btn btn-primary btn-sm" href="/policy/exceptions">Exceptions waiting (<%= pending.length %>)</a></p>
+</div>
+
+<div class="card">
+  <h2>Consumption by category</h2>
+  <table>
+    <thead><tr><th>Category</th><th class="num">Claims</th><th class="num">Patient share</th><th class="num">Net payable</th></tr></thead>
+    <tbody>
+      <% if (!byCategory.length) { %><tr><td colspan="4"><div class="empty">No claims yet.</div></td></tr><% } %>
+      <% byCategory.forEach((row) => { %>
+        <tr><td><%= row.category || '—' %></td><td class="num"><%= row.claims %></td>
+          <td class="num"><%= formatEGP(row.patient_share) %></td><td class="num"><%= formatEGP(row.net_payable) %></td></tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>Contract</h2>
+  <table>
+    <thead><tr><th>Scope</th><th>Rule</th><th>Coverage</th><th>Note</th></tr></thead>
+    <tbody>
+      <% if (!coverage.length) { %><tr><td colspan="4"><div class="empty">The contract has no rules yet.</div></td></tr><% } %>
+      <% coverage.forEach((row) => { %>
+        <tr>
+          <td><%= row.scope === 'service' ? 'Service' : 'Category' %></td>
+          <td><%= row.scope === 'service' ? ('service #' + row.service_id) : (row.category || '—') %></td>
+          <td><span class="badge <%= row.coverage === 'covered' ? 'ok' : 'bad' %>"><%= row.coverage === 'covered' ? 'Covered' : 'Not covered' %></span></td>
+          <td class="muted small"><%= row.note || '—' %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>Members</h2>
+  <table>
+    <thead><tr><th>Member</th><th>Employee no.</th><th>Gender</th><th>Status</th></tr></thead>
+    <tbody>
+      <% members.forEach((m) => { %>
+        <tr><td><%= m.full_name %></td><td class="num"><%= m.employee_no || '—' %></td>
+          <td><%= m.gender || '—' %></td><td><%= m.active ? 'Active' : 'Inactive' %></td></tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<%- include('../partials/footer') %>

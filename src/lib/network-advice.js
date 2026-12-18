@@ -8,11 +8,13 @@ import { effectivePrice, PRICE_SOURCE_LABEL, PROVIDER_TYPES } from './pricing.js
 // The code prefix that should match the category
 const CODE_CATEGORY = {
   CONSULT: 'Outpatient clinics',
+  OBGYN: 'Outpatient clinics',
   LAB: 'Labs',
   RAD: 'Imaging',
   SURG: 'Surgery',
   DRUG: 'Drugs',
   PHYSIO: 'Physiotherapy',
+  IMMUNO: 'Immunology',
 };
 
 const AR_DIACRITICS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g;

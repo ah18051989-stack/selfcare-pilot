@@ -3,9 +3,10 @@ import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireRole, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
+import { assertServiceAllowed, createExceptionRequest, notifyPolicyOwner } from '../lib/policies.js';
 import { notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
-import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
+import { parseAmountToPiasters, computeClaim, formatEGP } from '../lib/money.js';
 import { effectivePrice, priceMatrix, providerLabel } from '../lib/pricing.js';
 import { docsFor } from './documents.js';
 import { findApplicable, consumeAuth, createClaimForRequest, authState, authStateLabel } from '../lib/preauth.js';
@@ -144,6 +145,15 @@ export default function memberRoutes(db) {
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ? AND active = 1', providerId);
     if (!provider) return render('Provider is not available.');
 
+    // Policy gates: a valid policy and the right member for the service. A service outside the
+    // contract does not stop here — the request waits for a one-off exception from the policy owner.
+    let policyCheck;
+    try {
+      policyCheck = assertServiceAllowed(db, { service, member: req.user });
+    } catch (err) {
+      return render(err.message);
+    }
+
     // Effective price: the provider price list (or its parent hospital), otherwise the contract price
     const priceInfo = effectivePrice(db, providerId, serviceId, service.contract_price_piasters);
     const estimate = computeClaim({
@@ -171,13 +181,30 @@ export default function memberRoutes(db) {
       estimated, priceInfo.price, estimate.patientShare,
       preAuth ? 'approved' : 'pending',
       preAuth ? now : null,
-      preAuth ? `Active pre-approval no. ${preAuth.auth_no}.` : null,
+      preAuth ? `Active pre-approval no. ${preAuth.auth_no}.`
+        : policyCheck.needsException ? `Not covered by policy ${policyCheck.policy.policy_no} — waiting for a policy exception.` : null,
       preAuth ? preAuth.id : null,
       req.user.id, now, now);
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
       q.run(db, 'UPDATE approval_requests SET request_no = ?, service_code = ? WHERE id = ?', no, nextServiceCode(db), ins.lastId);
       audit(db, req.user.id, 'request.created', 'approval_request', ins.lastId,
         { request_no: no, estimated, unitPrice: priceInfo.price, preAuth: preAuth ? preAuth.auth_no : null });
+
+      let exceptionId = null;
+      if (policyCheck.needsException) {
+        const ex = createExceptionRequest(db, {
+          policyId: policyCheck.policy.id, memberId: req.user.id, serviceId,
+          requestId: ins.lastId, amountPiasters: estimated,
+          reason: `Exception requested for request ${no} (${service.name}).`,
+        });
+        exceptionId = ex.id;
+        q.run(db, 'UPDATE approval_requests SET policy_exception_id = ? WHERE id = ?', exceptionId, ins.lastId);
+        notifyPolicyOwner(db, policyCheck.policy.id, {
+          title: 'Exception request waiting for you',
+          body: `${req.user.full_name} needs ${service.name} (${formatEGP(estimated)}), which is not covered by ${policyCheck.policy.policy_no}.`,
+          link: '/policy/exceptions',
+        });
+      }
 
       let claimNo = null;
       if (preAuth) {

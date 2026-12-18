@@ -8,10 +8,10 @@ import { openPgSync } from './pg-sync.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // كل الجداول بترتيب الحذف (الأبناء قبل الآباء)
-export const ALL_TABLES = ['icd10_codes', 'assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
+export const ALL_TABLES = ['policy_exceptions', 'policy_coverages', 'icd10_codes', 'assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
   'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents',
   'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events',
-  'price_list_items', 'services', 'users', 'providers', 'specialties'];
+  'price_list_items', 'services', 'users', 'providers', 'specialties', 'policies', 'companies'];
 
 let DatabaseSync;
 try {
@@ -110,6 +110,7 @@ const COLUMN_UPGRADES = [
   ['visits', 'specialty_id', 'INTEGER'],
   ['visits', 'coverage', "TEXT NOT NULL DEFAULT 'chargeable'"],
   ['visits', 'follow_up_of_visit_id', 'INTEGER'],
+  ['approval_requests', 'policy_exception_id', 'INTEGER'],
   ['approval_requests', 'coverage', "TEXT NOT NULL DEFAULT 'chargeable'"],
   ['claims', 'coverage', "TEXT NOT NULL DEFAULT 'chargeable'"],
   ['providers', 'phone', 'TEXT'],
@@ -128,6 +129,9 @@ const COLUMN_UPGRADES = [
   ['dispense_items', 'times_per_day', 'INTEGER'],
   ['dispense_items', 'days', 'INTEGER'],
   ['dispense_items', 'total_units', 'INTEGER'],
+  ['users', 'policy_id', 'INTEGER'],
+  ['users', 'gender', 'TEXT'],
+  ['services', 'gender_restriction', "TEXT NOT NULL DEFAULT 'any'"],
   ['users', 'permissions', 'TEXT'],
   ['claims', 'batch_id', 'INTEGER'],
   ['claims', 'batch_position', 'INTEGER'],
@@ -186,7 +190,7 @@ export function migrate(db) {
   }
   // 1) الجداول بس الأول: الفهارس بتشاور على أعمدة جديدة، ومينفعش تتعمل قبل الترقية
   db.exec(schema.replace(/^CREATE INDEX[^;]*;/gm, ''));
-  upgradeTable(db, schema, 'users', "'provider'");
+  upgradeTable(db, schema, 'users', "'policy_owner'");
   upgradeTable(db, schema, 'providers', "'doctor'", { stripSelfFk: true });
   upgradeTable(db, schema, 'approval_requests', 'estimated_amount_piasters >= 0');
   for (const [table, column, definition] of COLUMN_UPGRADES) addColumn(db, table, column, definition);

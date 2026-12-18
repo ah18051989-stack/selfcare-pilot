@@ -6,7 +6,22 @@ import { seed } from './db/seed.js';
 
 const config = loadConfig();
 const db = openDb(config.dbPath, { databaseUrl: config.databaseUrl });
-migrate(db);
+
+// A sleeping free-tier database should not crash the boot: retry for a while, then fail loudly.
+async function migrateWithRetry(attempts = 12, waitMs = 5000) {
+  for (let i = 1; i <= attempts; i += 1) {
+    try {
+      migrate(db);
+      return;
+    } catch (err) {
+      const last = i === attempts;
+      console.error(`[db] migration attempt ${i}/${attempts} failed: ${err.message}${last ? '' : ' — retrying'}`);
+      if (last) throw err;
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
+}
+await migrateWithRetry();
 
 if (config.seedOnStart && isEmpty(db)) {
   await seed(db, { password: config.seedPassword, providerPassword: config.seedProviderPassword });

@@ -26,6 +26,19 @@ import pharmacyRoutes from './routes/pharmacy.js';
 import notificationRoutes from './routes/notifications.js';
 import icd10Routes from './routes/icd10.js';
 import pwaRoutes from './routes/pwa.js';
+import policyRoutes from './routes/policy.js';
+
+// Database errors that mean "not ready yet" rather than "broken".
+function isDatabaseWaking(err) {
+  const code = String(err && (err.code || '') );
+  const message = String((err && err.message) || '').toLowerCase();
+  return ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', '57P03', '08006', '08001', '08003', '53300'].includes(code)
+    || message.includes('connection terminated')
+    || message.includes('timeout exceeded when trying to connect')
+    || message.includes('the database system is starting up')
+    || message.includes('too many clients')
+    || message.includes('اتصال بقاعدة البيانات اتقفل');
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -107,6 +120,7 @@ export function createApp({ db, config }) {
   app.use('/', pharmacyRoutes(db, config));
   app.use('/admin', adminRoutes(db, config));
   app.use('/notifications', notificationRoutes(db, config));
+  app.use('/', policyRoutes(db, config));
   app.use('/', icd10Routes(db, config));
 
   app.use((req, res) => {
@@ -119,6 +133,16 @@ export function createApp({ db, config }) {
       return res.status(err.status).render('error', { title: 'Error', code: err.status, message: err.message });
     }
     console.error('[unhandled]', err);
+    // A sleeping database (free-tier Postgres pauses when idle) is not a crash: tell the person
+    // what is happening and let the page retry itself instead of showing a white 500.
+    if (isDatabaseWaking(err)) {
+      res.status(503);
+      return res.render('error', {
+        title: 'Starting up', code: 503,
+        message: 'The service is waking up its database. This page retries itself in a few seconds.',
+        retrySeconds: 6,
+      });
+    }
     res.status(500).render('error', { title: 'Server error', code: 500, message: 'Something went wrong. Try again or check the server log..' });
   });
 

@@ -3,6 +3,7 @@ import { q, tx } from '../db/index.js';
 import { requireProvider, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
 import { resolveDiagnosisCode } from '../db/icd10.js';
+import { assertServiceAllowed } from '../lib/policies.js';
 import { providerScope, priceListFor, effectivePrice, PROVIDER_TYPES, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { id, text, HttpError } from '../lib/validate.js';
 import { parseAmountToPiasters, computeClaim, formatEGP } from '../lib/money.js';
@@ -181,6 +182,14 @@ export default function portalRoutes(db) {
 
     const service = q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', serviceId);
     if (!service) return render('Service is not available.');
+    // Policy gates for the member this request is raised for
+    const memberRow = q.get(db, 'SELECT * FROM users WHERE id = ?', memberId);
+    if (!memberRow) return render('Member not found.');
+    try {
+      assertServiceAllowed(db, { service, member: memberRow });
+    } catch (err) {
+      return render(err.message);
+    }
 
     const priceInfo = effectivePrice(db, provider.id, serviceId, service.contract_price_piasters);
     const estimate = computeClaim({
