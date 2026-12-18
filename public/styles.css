@@ -609,3 +609,7 @@ h1 { overflow-wrap: anywhere; }
 }
 /* A column never collapses to zero width. */
 .table-wrap th { min-width: 4.5rem; }
+
+/* The action column holds a small button: keep it inside its cell instead of clipping. */
+.table-wrap th:last-child, .table-wrap td:last-child { min-width: 5.2rem; }
+.table-wrap td:last-child .btn { padding-inline: .5rem; }
