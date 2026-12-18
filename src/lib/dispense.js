@@ -56,12 +56,15 @@ export function dispenseDrugs(db, {
     const err = new Error('Select at least one drug.');
     err.status = 400; throw err;
   }
+  // تحمّل الأدوية المسجل على المشترك (مثلاً 10%) بيتضاف لنصيب المريض على كل سطر
+  const memberRow = q.get(db, 'SELECT drug_loading_bps FROM users WHERE id = ?', member.id);
+  const loadingBps = Number(memberRow && memberRow.drug_loading_bps || 0);
   const pharmacy = q.get(db, 'SELECT * FROM providers WHERE id = ?', pharmacyId);
   if (!pharmacy) { const e = new Error('Pharmacy not found.'); e.status = 404; throw e; }
 
   const items = lines.map(({ drug, dosePerIntake, timesPerDay, days }) => {
     const pack = computePack(drug, { dosePerIntake, timesPerDay, days });
-    const { share, unitNet } = lineShare(drug, pack.packs);
+    const { share, unitNet } = lineShare(drug, pack.packs, loadingBps);
     const contract = Number(drug.contract_price_piasters) * pack.packs;
     const publicPrice = Number(drug.public_price_piasters) * pack.packs;
     return {

@@ -18,6 +18,9 @@ const CLAIM_STATUS = {
   rejected: 'Rejected',
 };
 
+// تحمّل الأدوية المسجل على المشترك (مثلاً 10%)
+const loadingOf = (req) => Number(req.user && req.user.drug_loading_bps ? req.user.drug_loading_bps : 0);
+
 export default function pharmacyRoutes(db) {
   const r = express.Router();
   r.use(requireAuth);
@@ -33,7 +36,7 @@ export default function pharmacyRoutes(db) {
   r.get('/drugs', requirePerm('catalog', 'view'), (req, res) => {
     const term = String(req.query.q || '').trim();
     const rows = searchDrugs(db, term).map((d) => {
-      const { unitShare } = lineShare(d, 1);
+      const { unitShare } = lineShare(d, 1, loadingOf(req));
       return { ...d, unitShare, packLabel: packLabel(d) };
     });
     res.render('pharmacy/drugs', {
@@ -80,7 +83,7 @@ export default function pharmacyRoutes(db) {
     const term = String(req.query.q || '').trim();
     const member = code ? findMember(db, code) : null;
     const auths = member ? activeAuths(db, member.id) : [];
-    const drugs = searchDrugs(db, term).map((d) => ({ ...d, unitShare: lineShare(d, 1).unitShare, packLabel: packLabel(d), pack: computePack(d, { dosePerIntake: 1, timesPerDay: 1, days: 1 }) }));
+    const drugs = searchDrugs(db, term).map((d) => ({ ...d, unitShare: lineShare(d, 1, member ? Number(member.drug_loading_bps || 0) : 0).unitShare, packLabel: packLabel(d), pack: computePack(d, { dosePerIntake: 1, timesPerDay: 1, days: 1 }) }));
     const recent = member
       ? q.all(db, `SELECT d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name AS pharmacy_name,
                           GROUP_CONCAT(dr.trade_name, ', ' ORDER BY dr.trade_name) AS drugs
