@@ -9,6 +9,7 @@
       </div>
     </div>
     <% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
+    <% if (typeof signedOut !== 'undefined' && signedOut) { %><div class="flash flash-ok">You have been signed out.</div><% } %>
     <form method="post" action="/login" class="stack">
       <input type="hidden" name="next" value="<%= next %>">
       <label>

@@ -27,6 +27,7 @@ export default function authRoutes(db, config) {
       title: 'Sign in',
       error: null,
       email: '',
+      signedOut: String(req.query.signedout || '') === '1',
       next: String(req.query.next || ''),
     });
   });
@@ -71,7 +72,7 @@ export default function authRoutes(db, config) {
     if (raw) destroySession(db, decodeURIComponent(raw.slice(COOKIE_NAME.length + 1)));
     if (req.user) audit(db, req.user.id, 'logout', 'user', req.user.id, null);
     res.setHeader('Set-Cookie', clearCookie(config.cookieSecure));
-    res.redirect(302, '/login');
+    res.redirect(302, '/login?signedout=1');
   });
 
   return r;

@@ -7,6 +7,39 @@ import { loadConfig } from '../src/config.js';
 
 const PASSWORD = 'Pilot@12345';
 
+
+class Client {
+  constructor(base) { this.base = base; this.cookies = new Map(); this.csrf = ''; }
+  async raw(path, { method = 'GET', form } = {}) {
+    const headers = {};
+    if (this.cookies.size) headers.cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+    let body;
+    if (form) { body = new URLSearchParams(form).toString(); headers['content-type'] = 'application/x-www-form-urlencoded'; }
+    const res = await fetch(this.base + path, { method, headers, body, redirect: 'manual' });
+    const list = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+    for (const c of list) {
+      const pair = c.split(';')[0]; const i = pair.indexOf('=');
+      const k = pair.slice(0, i); const v = pair.slice(i + 1);
+      if (v) this.cookies.set(k, v); else this.cookies.delete(k);
+    }
+    const text = await res.text();
+    const m = text.match(/name="_csrf" value="([^"]+)"/);
+    if (m) this.csrf = m[1];
+    return { status: res.status, location: res.headers.get('location'), text };
+  }
+  get(path) { return this.raw(path); }
+  async post(path, form = {}) {
+    if (!this.csrf) await this.get('/login');
+    return this.raw(path, { method: 'POST', form: { _csrf: this.csrf, ...form } });
+  }
+  async login(email, password = PASSWORD) {
+    await this.get('/login');
+    const res = await this.post('/login', { email, password });
+    if (res.status === 302 && res.location) await this.get(res.location);
+    return res;
+  }
+}
+
 async function boot() {
   const db = openDb(':memory:');
   migrate(db);
@@ -133,5 +166,23 @@ test('mobile: every page ships the table wrapper script and the hardening rules'
     assert.ok(css.includes('overflow-x: hidden'), 'the page cannot scroll sideways');
     assert.ok(css.includes('.table-wrap { overflow-x: auto'), 'the table scroller is styled');
     assert.ok(/@media \(max-width: 720px\)[\s\S]*font-size: 16px/.test(css), 'fields are 16px on a phone');
+  } finally { await app.close(); }
+});
+
+test('sign out: a clear button in the sidebar, an account menu, and a message on the login page', async () => {
+  const app = await boot();
+  try {
+    const client = new Client(app.base);
+    await client.login('admin@demo.local');
+    const page = await client.get('/admin');
+    assert.ok(page.text.includes('class="side-signout"'), 'the sidebar carries a sign out button');
+    assert.ok(page.text.includes('data-user-menu'), 'the account menu trigger is in the topbar');
+    assert.ok(page.text.includes('id="user-menu"'), 'the account menu exists');
+    assert.ok(/action="\/logout"/.test(page.text), 'sign out posts to /logout');
+    const out = await client.post('/logout');
+    assert.equal(out.status, 302);
+    assert.equal(out.location, '/login?signedout=1');
+    const login = await client.get('/login?signedout=1');
+    assert.ok(login.text.includes('You have been signed out.'), 'the login page confirms the sign out');
   } finally { await app.close(); }
 });

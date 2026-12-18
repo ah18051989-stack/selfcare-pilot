@@ -69,3 +69,22 @@ document.addEventListener('DOMContentLoaded', function () {
     wrap.appendChild(t);
   }
 });
+
+
+// ===== Account menu (name, role, sign out) =====
+document.addEventListener('click', function (e) {
+  var trigger = e.target.closest('[data-user-menu]');
+  var menu = document.getElementById('user-menu');
+  if (!menu) return;
+  if (trigger) {
+    var open = menu.hidden;
+    menu.hidden = !open;
+    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    return;
+  }
+  if (!menu.hidden && !e.target.closest('#user-menu')) {
+    menu.hidden = true;
+    var t = document.querySelector('[data-user-menu]');
+    if (t) t.setAttribute('aria-expanded', 'false');
+  }
+});

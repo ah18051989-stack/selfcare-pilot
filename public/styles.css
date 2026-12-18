@@ -506,3 +506,19 @@ h1 { overflow-wrap: anywhere; }
   .table-wrap th { white-space: nowrap; }
   .table-wrap td { min-width: 96px; }
 }
+
+/* ===== Sign out: sidebar button and the account menu ===== */
+.side-signout { margin: 0 0 .6rem; }
+.side-signout .btn { width: 100%; justify-content: center; gap: .4rem; }
+.btn-block { width: 100%; justify-content: center; display: inline-flex; align-items: center; gap: .4rem; }
+.user-chip { position: relative; }
+.user-chip .avatar { cursor: pointer; border: none; font: inherit; }
+.user-menu {
+  position: absolute; top: calc(100% + .4rem); inset-inline-end: 0; z-index: 80;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(26, 39, 51, .16); padding: .7rem; min-width: 220px;
+}
+.user-menu[hidden] { display: none; }
+.user-menu-head { display: flex; flex-direction: column; gap: .1rem; padding: 0 .2rem .6rem; border-bottom: 1px solid var(--line); margin-bottom: .6rem; }
+.user-menu-head strong { font-size: .92rem; }
+.user-menu-head small { color: var(--muted); font-size: .76rem; }

@@ -139,7 +139,8 @@ test('ICD-10: an unknown code is rejected with a clear message', async () => {
       complaint: 'Headache', diagnosis: 'Headache', diagnosis_code: 'ZZ99.9', plan: 'Observation',
     });
     assert.equal(res.status, 400);
-    assert.ok(res.text.includes('is not a valid ICD-10 code'), 'the message names the problem');
+    assert.ok(res.text.includes('is not in the ICD-10 list'), 'the message names the problem');
+    assert.ok(res.text.includes('Closest codes') || res.text.includes('ZZ99'), 'the message helps pick a valid code');
     assert.equal(Number(q.get(app.db, 'SELECT COUNT(*) AS n FROM visits').n), before, 'nothing was created');
   } finally { await app.close(); }
 });

@@ -92,7 +92,11 @@ export function resolveDiagnosisCode(db, raw, { field = 'diagnosis code' } = {})
   if (!clean) return null;
   const hit = getIcd10(db, clean);
   if (!hit) {
-    const err = new Error(`${field} ${clean} is not a valid ICD-10 code.`);
+    // Suggest the closest codes from the same family so the person can pick a valid one.
+    const near = q.all(db, `SELECT code, name_en FROM icd10_codes WHERE code LIKE ? ORDER BY length(code), code LIMIT 3`,
+      `${clean.slice(0, 3)}%`).map((r) => `${r.code} — ${r.name_en}`);
+    const hint = near.length ? ` Closest codes: ${near.join('; ')}.` : '';
+    const err = new Error(`${field} ${clean} is not in the ICD-10 list.${hint}`);
     err.status = 400;
     throw err;
   }

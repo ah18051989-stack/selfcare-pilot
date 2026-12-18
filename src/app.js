@@ -129,8 +129,13 @@ export function createApp({ db, config }) {
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
-    if (err instanceof HttpError) {
-      return res.status(err.status).render('error', { title: 'Error', code: err.status, message: err.message });
+    // Any error that carries a 4xx status is a validation/authorisation problem: show it, do not crash.
+    const status = Number(err && err.status);
+    if (err instanceof HttpError || (status >= 400 && status < 500)) {
+      const code = err instanceof HttpError ? err.status : status;
+      return res.status(code).render('error', {
+        title: code === 404 ? 'Not found' : 'Error', code, message: err.message,
+      });
     }
     console.error('[unhandled]', err);
     // A sleeping database (free-tier Postgres pauses when idle) is not a crash: tell the person

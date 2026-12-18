@@ -34,15 +34,23 @@
       <% if (unread > 0) { %><span class="topbar-bell-count"><%= unread %></span><% } %>
     </a>
     <div class="user-chip">
-      <span class="avatar"><%= user.full_name.trim().charAt(0) %></span>
+      <button class="avatar" type="button" data-user-menu aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
+        <%= user.full_name.trim().charAt(0) %>
+      </button>
       <span class="user-meta">
         <strong><%= user.full_name %></strong>
         <small><%= ROLE_LABEL[user.role] %></small>
       </span>
-      <form method="post" action="/logout" class="inline-form">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn btn-ghost btn-sm" type="submit">Sign out</button>
-      </form>
+      <div class="user-menu" id="user-menu" hidden>
+        <div class="user-menu-head">
+          <strong><%= user.full_name %></strong>
+          <small><%= ROLE_LABEL[user.role] %></small>
+        </div>
+        <form method="post" action="/logout">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn btn-outline btn-block" type="submit">Sign out</button>
+        </form>
+      </div>
     </div>
   </div>
 </header>

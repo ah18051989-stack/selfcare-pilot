@@ -38,6 +38,15 @@
     <% }) %>
   </nav>
   <div class="side-foot">
+    <form method="post" action="/logout" class="side-signout">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn btn-outline btn-block" type="submit">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 4.5H6.5v15H15"/><path d="M11 12h9"/><path d="M17 8.5 20.5 12 17 15.5"/>
+        </svg>
+        Sign out
+      </button>
+    </form>
     <span class="side-note">Pilot — Demo data</span>
     <span class="side-version">v<%= appVersion %></span>
   </div>
