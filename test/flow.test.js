@@ -86,10 +86,12 @@ const newRequest = (client, { serviceId, providerId, amount, rec = 'توصية �
     estimated_amount: String(amount),
   });
 
-test('البذور: 9 مستخدمين، 7 مقدمي خدمة، 8 خدمات، 16 طلب، 10 مطالبات', async () => {
+test('البذور: 10 مستخدمين (منهم الحساب الرئيسي)، 7 مقدمي خدمة، 8 خدمات، 16 طلب، 10 مطالبات', async () => {
   const app = await boot();
   try {
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 9);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 10);
+    assert.ok(q.get(app.db, "SELECT COUNT(*) AS c FROM users WHERE email = 'ahmed@demo.local' AND role = 'admin'").c === 1,
+      'the primary admin account must exist');
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers').c, 7);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers WHERE type = ?', 'doctor').c, 2);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users WHERE role = ?', 'provider').c, 4);
