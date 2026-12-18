@@ -33,7 +33,20 @@
     }
   }
 
+  function wrapBareTables() {
+    var all = document.querySelectorAll('table');
+    for (var i = 0; i < all.length; i += 1) {
+      var t = all[i];
+      if (t.closest('.table-wrap')) continue;
+      var wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      t.parentNode.insertBefore(wrap, t);
+      wrap.appendChild(t);
+    }
+  }
+
   function refresh() {
+    wrapBareTables();
     var wide = window.innerWidth <= CARD_MAX;
     var tables = document.querySelectorAll('.table-wrap table, table.table');
     for (var i = 0; i < tables.length; i += 1) {
