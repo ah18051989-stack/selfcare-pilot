@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { q } from './index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dataPath = path.join(here, 'data', 'icd10.json');
+const dataPath = path.join(here, 'datasets', 'icd10.json');
 
 // WHO core ICD-10 (not ICD-10-CM). The dataset is bundled with the app: no external API at runtime.
 export function icd10Data() {
