@@ -1185,4 +1185,5 @@ export default {
   "msg.the_selected_value_for_field_is_not_allowed": "The selected value for \"{field}\" is not allowed.",
   "msg.too_many_failed_attempts_try_again_in_minutes_minute_s": "Too many failed attempts. Try again in {minutes} minute(s).",
   "msg.the_email_address_or_password_is_not_correct": "The email address or password is not correct.",
+  "msg.your_account_is_suspended_contact_the_platform_administrator": "Your account is suspended. Contact the platform administrator.",
 };

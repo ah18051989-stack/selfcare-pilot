@@ -1,4 +1,4 @@
-import { msgFor } from '../i18n/index.js';
+import { msgFor, normalizeLocale, LOCALE_COOKIE, LOCALES } from '../i18n/index.js';
 import express from 'express';
 import { q } from '../db/index.js';
 import {
@@ -7,6 +7,11 @@ import {
 } from '../lib/auth.js';
 import { audit } from '../lib/notify.js';
 import { homeFor } from '../lib/perms.js';
+
+const oneOfCode = (value) => {
+  const code = String(value || '').toLowerCase();
+  return LOCALES.includes(code) ? code : 'ar';
+};
 
 const safeNext = (next, user) => {
   const n = String(next || '');
@@ -20,6 +25,15 @@ export default function authRoutes(db, config) {
   r.get('/', (req, res) => {
     if (!req.user) return res.redirect(302, '/login');
     res.redirect(302, homeFor(req.user, ROLE_HOME[req.user.role] || '/login'));
+  });
+
+  // Language for the signed-out pages: the choice is kept in a cookie for a year.
+  r.get('/lang/:code', (req, res) => {
+    const code = normalizeLocale(oneOfCode(req.params.code));
+    const back = String(req.query.next || '');
+    const target = back.startsWith('/') && !back.startsWith('//') ? back : '/login';
+    res.setHeader('Set-Cookie', `${LOCALE_COOKIE}=${code}; Path=/; Max-Age=31536000; SameSite=Lax`);
+    res.redirect(302, target);
   });
 
   r.get('/login', (req, res) => {
@@ -49,7 +63,18 @@ export default function authRoutes(db, config) {
     }
 
     const user = q.get(db, 'SELECT * FROM users WHERE email = ?', email);
-    const ok = user && user.active === 1 && password && (await verifyPassword(password, user.password_hash));
+    const passwordOk = Boolean(user && password && (await verifyPassword(password, user.password_hash)));
+    // Right password on a stopped account: say so, instead of pretending the password was wrong.
+    if (user && passwordOk && user.active !== 1) {
+      recordLoginFail(key);
+      audit(db, user.id, 'login.blocked', 'user', user.id, { email, reason: 'inactive' });
+      return res.status(403).render('login', {
+        title: 'Sign in',
+        error: msgFor(req)('Your account is suspended. Contact the platform administrator.'),
+        email, next,
+      });
+    }
+    const ok = Boolean(user && user.active === 1 && passwordOk);
     if (!ok) {
       recordLoginFail(key);
       audit(db, user ? user.id : null, 'login.failed', 'user', user ? user.id : null, { email });

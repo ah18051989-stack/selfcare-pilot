@@ -109,14 +109,14 @@ test('PWA: the offline page renders without signing in', async () => {
 test('PWA: every page carries the manifest, the theme colour and the install banner', async () => {
   const app = await boot();
   try {
-    const login = await fetch(`${app.base}/login`);
+    const login = await fetch(`${app.base}/login`, { headers: { cookie: 'lang=en' } });
     const loginHtml = await login.text();
     assert.ok(loginHtml.includes('rel="manifest" href="/manifest.webmanifest"'));
     assert.ok(loginHtml.includes('name="theme-color" content="#1A4FC4"'));
     assert.ok(loginHtml.includes('rel="apple-touch-icon"'));
     assert.ok(loginHtml.includes('name="apple-mobile-web-app-capable"'));
 
-    const home = await fetch(`${app.base}/`);
+    const home = await fetch(`${app.base}/`, { headers: { cookie: 'lang=en' } });
     const homeHtml = await home.text();
     assert.ok(homeHtml.includes('id="pwa-install"'), 'the install banner is in the layout');
     assert.ok(homeHtml.includes('elaraby-logo'), 'the brand logo is on the page');
@@ -128,7 +128,7 @@ test('PWA: every page carries the manifest, the theme colour and the install ban
 test('login: the Arabic pilot note sits under the logo, marked as Arabic, and the English disclaimer stays', async () => {
   const app = await boot();
   try {
-    const res = await fetch(`${app.base}/login`);
+    const res = await fetch(`${app.base}/login`, { headers: { cookie: 'lang=en' } });
     const html = await res.text();
     const note = html.match(/<p class="pilot-note-ar"[^>]*>([^<]+)<\/p>/);
     assert.ok(note, 'the Arabic note is on the login page');
@@ -145,7 +145,7 @@ test('login: the Arabic pilot note sits under the logo, marked as Arabic, and th
 test('install banner: shows on every visit, hides for the visit only, and guides when the browser prompt is gone', async () => {
   const app = await boot();
   try {
-    const res = await fetch(`${app.base}/login`);
+    const res = await fetch(`${app.base}/login`, { headers: { cookie: 'lang=en' } });
     const html = await res.text();
     assert.ok(!html.includes('localStorage'), 'the dismissal is not stored forever');
     assert.ok(html.includes('sessionStorage'), 'the dismissal lasts for the visit only');
@@ -173,6 +173,7 @@ test('sign out: a clear button in the sidebar, an account menu, and a message on
   const app = await boot();
   try {
     const client = new Client(app.base);
+    client.cookies.set('lang', 'en');
     await client.login('admin@demo.local');
     const page = await client.get('/admin');
     assert.ok(page.text.includes('class="side-signout"'), 'the sidebar carries a sign out button');
