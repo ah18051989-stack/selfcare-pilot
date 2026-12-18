@@ -87,18 +87,29 @@ export default function visitRoutes(db) {
     });
   });
 
+  // ===== Member search (server-side, inside the provider scope) =====
+  // البحث بالرقم الوظيفي أو الاسم، على السيرفر وبحد أقصى 20 نتيجة، عشان يشتغل مع عشرات الآلاف من الأعضاء.
+  r.get('/visits/members', requirePerm('visits', 'view'), (req, res) => {
+    if (!canOpenEncounter(req.user)) throw new HttpError(403, 'Opening encounters is available to provider accounts.');
+    const provider = actingProvider(req);
+    const term = String(req.query.q || '').trim().slice(0, 60);
+    const rows = provider ? searchMembers(db, provider, term) : [];
+    res.json({ term, count: rows.length, members: rows });
+  });
+
   // ===== New encounter =====
   r.get('/visits/new', requirePerm('visits', 'view'), (req, res) => {
     if (!canOpenEncounter(req.user)) throw new HttpError(403, 'Opening encounters is available to provider accounts.');
     const provider = actingProvider(req);
     const providers = isAdmin(req.user)
       ? q.all(db, "SELECT * FROM providers WHERE active = 1 ORDER BY type, name") : [];
-    const members = provider ? membersFor(db, provider) : [];
+    // مفيش قائمة أعضاء محمّلة: البحث بيتم على السيرفر (GET /visits/members) عشان يشتغل مع عشرات الآلاف
+    const members = [];
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
     const specialties = q.all(db, 'SELECT * FROM specialties WHERE active = 1 ORDER BY name');
     res.render('visits/new', {
       title: 'New encounter',
-      provider, providers, members, services, form: {}, error: null, today: todayIso(),
+      provider, providers, members, services, form: {}, error: null, today: todayIso(), presetMember: null,
       specialties, fixedSpecialtyId: provider && provider.type === 'doctor' ? provider.specialty_id : null, COVERAGE,
       needsProvider: !provider,
     });
@@ -108,13 +119,14 @@ export default function visitRoutes(db) {
     if (!canOpenEncounter(req.user)) throw new HttpError(403, 'Opening encounters is available to provider accounts.');
     const provider = actingProvider(req);
     if (!provider) throw new HttpError(400, 'Choose the provider this encounter belongs to.');
-    const members = membersFor(db, provider);
+    const members = [];
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
     const specialties = q.all(db, 'SELECT * FROM specialties WHERE active = 1 ORDER BY name');
     const fixedSpecialtyId = provider.type === 'doctor' ? provider.specialty_id : null;
     const render = (error) => res.status(400).render('visits/new', {
       title: 'New encounter', provider, members, services, form: req.body, error, today: todayIso(),
       specialties, fixedSpecialtyId, COVERAGE, needsProvider: false, providers: [],
+      presetMember: provider && req.body.member_id ? memberInScope(db, provider, req.body.member_id) : null,
     });
 
     let memberId; let visitDate; let complaint; let diagnosis; let plan; let diagnosisCode; let diagnosisCodes; let specialtyId;
@@ -144,11 +156,9 @@ export default function visitRoutes(db) {
     } catch (err) {
       return render(msgFor(req)(err.message, err.params));
     }
-    const member = members.find((m) => Number(m.id) === Number(memberId));
+    const member = memberInScope(db, provider, memberId);
     if (!member) {
-      return render(provider.type === 'doctor'
-        ? 'This member is not one of yours. A doctor opens encounters for members with a request or appointment with them.'
-        : 'Member not found.');
+      return render('Member not found.');
     }
 
     const raw = req.body.service_ids;
@@ -387,18 +397,53 @@ export default function visitRoutes(db) {
   return r;
 }
 
-// Members available to the provider (the same rules as the provider portal)
-function membersFor(db, provider) {
-  if (provider.type === 'doctor') {
-    return q.all(db, `SELECT DISTINCT u.id, u.full_name, u.employee_no
-      FROM users u
-      WHERE u.role = 'member' AND u.active = 1 AND (
-        EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.member_id = u.id AND ar.provider_id = ?)
-        OR EXISTS (SELECT 1 FROM claims c WHERE c.member_id = u.id AND c.provider_id = ?)
-        OR EXISTS (SELECT 1 FROM appointments a WHERE a.member_id = u.id AND a.provider_id = ?)
-        OR EXISTS (SELECT 1 FROM visits v WHERE v.member_id = u.id AND v.provider_id = ?)
-      ) ORDER BY u.full_name`, provider.id, provider.id, provider.id, provider.id);
-  }
-  return q.all(db, `SELECT id, full_name, employee_no FROM users
-                    WHERE role = 'member' AND active = 1 ORDER BY full_name`);
+// ===== نطاق الأعضاء والبحث =====
+// نطاق الطبيب = كل الأعضاء النشطين المشمولين، لأن مفيش شبكة تعاقد بين مقدم الخدمة والشركة.
+// الرقم الوظيفي هو اللي بيتشارك بين العقود، فالبحث بيه بيوصل لنفس الشخص مهما كانت شركته.
+const MEMBER_SEARCH_LIMIT = 20;
+
+const SEEN_SQL = `CASE WHEN EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.member_id = u.id AND ar.provider_id = ?)
+    OR EXISTS (SELECT 1 FROM claims cl WHERE cl.member_id = u.id AND cl.provider_id = ?)
+    OR EXISTS (SELECT 1 FROM appointments ap WHERE ap.member_id = u.id AND ap.provider_id = ?)
+    OR EXISTS (SELECT 1 FROM visits v WHERE v.member_id = u.id AND v.provider_id = ?)
+  THEN 1 ELSE 0 END`;
+
+const MEMBER_FIELDS = `u.id, u.full_name, u.employee_no, u.policy_id,
+  comp.name AS company_name, pol.policy_no, ${SEEN_SQL} AS seen`;
+
+const MEMBER_FROM = `FROM users u
+  JOIN policies pol ON pol.id = u.policy_id AND pol.status = 'active'
+  LEFT JOIN companies comp ON comp.id = pol.company_id`;
+
+// نطاق البحث = عضو نشط ومشمول بوثيقة سارية. حساب مالوش وثيقة مش عضو في أي عقد.
+const MEMBER_SCOPE = `u.role = 'member' AND u.active = 1`;
+
+// بحث واحد بس: الرقم الوظيفي أو الاسم. النتيجة الأقرب للرقم بتيجي الأول، وبعدها اللي عالجتهم قبل كده.
+function searchMembers(db, provider, term) {
+  const clean = String(term || '').trim();
+  if (clean.length < 2) return [];
+  const like = `%${clean.toLowerCase()}%`;
+  const prefix = `${clean.toLowerCase()}%`;
+  return q.all(db, `SELECT ${MEMBER_FIELDS} ${MEMBER_FROM}
+    WHERE ${MEMBER_SCOPE}
+      AND (LOWER(COALESCE(u.employee_no, '')) LIKE ? OR LOWER(u.full_name) LIKE ?)
+    ORDER BY CASE
+        WHEN LOWER(COALESCE(u.employee_no, '')) = ? THEN 0
+        WHEN LOWER(COALESCE(u.employee_no, '')) LIKE ? THEN 1
+        WHEN LOWER(u.full_name) LIKE ? THEN 2
+        ELSE 3 END,
+      seen DESC, u.full_name
+    LIMIT ${MEMBER_SEARCH_LIMIT}`,
+  provider.id, provider.id, provider.id, provider.id, like, like,
+  clean.toLowerCase(), prefix, prefix);
 }
+
+// عضو واحد جوه النطاق (للتحقق وقت الحفظ، من غير تحميل القائمة كلها)
+function memberInScope(db, provider, memberId) {
+  return q.get(db, `SELECT ${MEMBER_FIELDS} ${MEMBER_FROM}
+    WHERE u.id = ? AND ${MEMBER_SCOPE}`,
+  provider.id, provider.id, provider.id, provider.id, memberId);
+}
+
+
+

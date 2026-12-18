@@ -104,13 +104,13 @@ export default function performRoutes(db) {
     const code = text(req.body.encounter_code, { field: 'encounter code', max: 40 });
     const visit = findVisit(code);
     if (!visit) {
-      setFlash(db, req, 'bad', `No encounter found with code ${code}.`);
+      setFlash(db, req, `No encounter found with code ${code}.`, 'bad');
       return res.redirect('/perform');
     }
     const rows = serviceRows(provider, categories, visit.id);
     if (!rows.length) {
       const label = labelOfType(provider.type);
-      setFlash(db, req, 'warn', `Encounter ${visit.visit_no} has no ${label} services for this provider.`);
+      setFlash(db, req, `Encounter ${visit.visit_no} has no ${label} services for this provider.`, 'warn');
       return res.redirect('/perform');
     }
     res.redirect(`/perform?visit=${visit.id}`);
@@ -134,7 +134,7 @@ export default function performRoutes(db) {
     const { provider } = requirePerformer(req);
     const row = loadRequest(req.params.id, provider);
     if (row.delivered_at) {
-      setFlash(db, req, 'warn', 'This service was already delivered.');
+      setFlash(db, req, 'This service was already delivered.', 'warn');
       return res.redirect(`/perform?visit=${row.visit_id || ''}`);
     }
     if (!row.received_at) {
@@ -147,7 +147,7 @@ export default function performRoutes(db) {
         link: '/member',
       });
     }
-    setFlash(db, req, 'ok', `${row.service_name} marked as received.`);
+    setFlash(db, req, `${row.service_name} marked as received.`);
     res.redirect(`/perform?visit=${row.visit_id || ''}`);
   });
 
@@ -156,7 +156,7 @@ export default function performRoutes(db) {
     const { provider } = requirePerformer(req);
     const row = loadRequest(req.params.id, provider);
     if (row.delivered_at) {
-      setFlash(db, req, 'warn', 'This service was already delivered.');
+      setFlash(db, req, 'This service was already delivered.', 'warn');
       return res.redirect(`/perform?visit=${row.visit_id || ''}`);
     }
     const stamp = nowIso();
@@ -170,7 +170,7 @@ export default function performRoutes(db) {
       body: `${provider.name} completed and delivered the service from encounter ${row.visit_no || ''}.`,
       link: '/member',
     });
-    setFlash(db, req, 'ok', `${row.service_name} delivered to the member.`);
+    setFlash(db, req, `${row.service_name} delivered to the member.`);
     res.redirect(`/perform?visit=${row.visit_id || ''}`);
   });
 

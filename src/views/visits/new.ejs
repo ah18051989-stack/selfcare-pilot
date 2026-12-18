@@ -31,17 +31,19 @@
       <p class="hint"><%= t('ui.provider') %>: <strong><%= provider.name %></strong> · <a href="/visits/new"><%= t('ui.change') %></a></p>
       <% } %>
       <div class="form-grid">
-        <label><span><%= t('role.member') %></span>
-          <select name="member_id" required>
-            <option value=""><%= t('member_new-request.select') %></option>
-            <% members.forEach((m) => { %>
-            <option value="<%= m.id %>" <%= String(form.member_id || '') === String(m.id) ? 'selected' : '' %>>
-              <%= m.full_name %><%= m.employee_no ? ' — ' + m.employee_no : '' %>
-            </option>
-            <% }) %>
-          </select>
-          <% if (provider.type === 'doctor') { %><small class="hint"><%= t('ui.only_your_own_members_appear_those_with_') %></small><% } %>
-        </label>
+        <div class="member-pick" data-member-pick>
+          <span class="member-pick-label"><%= t('role.member') %></span>
+          <input type="search" data-member-search data-url="/visits/members" autocomplete="off"
+                 data-hint="<%= t('ui.search_covers_every_member_in_your_scope_type_at_least_two_characters') %>"
+                 data-empty="<%= t('ui.no_member_matches_this_search') %>"
+                 placeholder="<%= t('ui.search_by_employee_no_or_name') %>"
+                 aria-label="<%= t('ui.search_by_employee_no_or_name') %>">
+          <input type="hidden" name="member_id" value="<%= form.member_id || '' %>" data-member-id>
+          <% const preset = typeof presetMember !== 'undefined' ? presetMember : null; %>
+          <div class="member-pick-chosen" data-member-chosen <%= preset ? '' : 'hidden' %>><%= preset ? ((preset.employee_no ? preset.employee_no + ' · ' : '') + preset.full_name + (preset.company_name ? ' · ' + preset.company_name : '')) : '' %></div>
+          <div class="member-pick-results" data-member-results role="listbox"></div>
+          <small class="hint" data-member-hint><%= t('ui.search_covers_every_member_in_your_scope_type_at_least_two_characters') %></small>
+        </div>
         <label><span><%= t('ui.encounter_date') %></span>
           <input type="date" name="visit_date" dir="ltr" required value="<%= form.visit_date || today %>">
         </label>
@@ -172,4 +174,92 @@
     });
   })();
 </script>
+<script>
+  (function () {
+    var pick = document.querySelector('[data-member-pick]');
+    if (!pick) return;
+    var box = pick.querySelector('[data-member-search]');
+    var idField = pick.querySelector('[data-member-id]');
+    var list = pick.querySelector('[data-member-results]');
+    var chosen = pick.querySelector('[data-member-chosen]');
+    var hint = pick.querySelector('[data-member-hint]');
+    var url = box.getAttribute('data-url');
+    var timer = null;
+    var seq = 0;
+
+    function clearList() { list.innerHTML = ''; }
+
+    function showChosen(m) {
+      idField.value = m ? String(m.id) : '';
+      if (!m) { chosen.hidden = true; chosen.textContent = ''; return; }
+      chosen.hidden = false;
+      chosen.textContent = (m.employee_no ? m.employee_no + ' · ' : '') + m.full_name + (m.company_name ? ' · ' + m.company_name : '');
+    }
+
+    function render(rows, term) {
+      clearList();
+      if (!rows.length) {
+        hint.textContent = box.getAttribute('data-empty');
+        return;
+      }
+      hint.textContent = box.getAttribute('data-hint');
+      rows.forEach(function (m) {
+        var item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'member-pick-item';
+        item.setAttribute('role', 'option');
+        var code = document.createElement('span');
+        code.className = 'member-pick-code';
+        code.textContent = m.employee_no || '—';
+        var name = document.createElement('span');
+        name.className = 'member-pick-name';
+        name.textContent = m.full_name;
+        var company = document.createElement('span');
+        company.className = 'member-pick-company';
+        company.textContent = m.company_name || '';
+        item.appendChild(code); item.appendChild(name); item.appendChild(company);
+        item.addEventListener('click', function () {
+          showChosen(m);
+          clearList();
+          box.value = '';
+          hint.textContent = box.getAttribute('data-hint');
+        });
+        list.appendChild(item);
+      });
+    }
+
+    function search() {
+      var term = box.value.trim();
+      if (term.length < 2) { clearList(); hint.textContent = box.getAttribute('data-hint'); return; }
+      var mine = ++seq;
+      fetch(url + '?q=' + encodeURIComponent(term), { headers: { accept: 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : { members: [] }; })
+        .then(function (data) { if (mine === seq) render(data.members || [], term); })
+        .catch(function () { if (mine === seq) { clearList(); hint.textContent = box.getAttribute('data-empty'); } });
+    }
+
+    box.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(search, 220);
+    });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); search(); }
+      if (e.key === 'Escape') { clearList(); box.value = ''; }
+    });
+
+  })();
+</script>
+<style>
+  .member-pick { display: grid; gap: 6px; }
+  .member-pick-label { font-weight: 600; }
+  .member-pick-results { display: grid; gap: 4px; }
+  .member-pick-results:empty { display: none; }
+  .member-pick-item { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center;
+    text-align: start; padding: 10px 12px; border: 1px solid #d7dce3; border-radius: 10px; background: #fff; cursor: pointer; }
+  .member-pick-item:hover, .member-pick-item:focus { border-color: #1f5fbf; background: #f4f8ff; }
+  .member-pick-code { font-variant-numeric: tabular-nums; font-weight: 700; color: #1f5fbf; }
+  .member-pick-name { font-weight: 600; }
+  .member-pick-company { color: #5b6472; font-size: 0.85em; }
+  .member-pick-chosen { padding: 8px 12px; border-radius: 10px; background: #eaf2ff; font-weight: 600; }
+</style>
 <%- include('../partials/footer') %>

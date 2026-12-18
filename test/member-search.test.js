@@ -1,0 +1,110 @@
+// البحث عن العضو في فورم الكشف الجديد: بحث على السيرفر بالرقم الوظيفي أو الاسم،
+// بيغطي كل الأعضاء المشمولين بوثيقة سارية (مش قائمة محمّلة)، وكل نتيجة بتظهر بالكود والاسم والشركة.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openDb, migrate, q } from '../src/db/index.js';
+import { seed } from '../src/db/seed.js';
+import { createApp } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+
+const PASSWORD = 'Pilot@12345';
+const PROVIDER_PASSWORD = 'Provider@2026';
+
+async function boot() {
+  const db = openDb(':memory:');
+  migrate(db);
+  await seed(db, { password: PASSWORD, providerPassword: PROVIDER_PASSWORD });
+  const app = createApp({ db, config: { ...loadConfig({}), sessionSecret: 'test-secret-0123456789abcdef' } });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  return { db, base: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => server.close(r)) };
+}
+
+class Client {
+  constructor(base) { this.base = base; this.cookies = new Map(); this.csrf = ''; }
+  async raw(path, { method = 'GET', form } = {}) {
+    const headers = {};
+    if (this.cookies.size) headers.cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+    let body;
+    if (form) { body = new URLSearchParams(form).toString(); headers['content-type'] = 'application/x-www-form-urlencoded'; }
+    const res = await fetch(this.base + path, { method, headers, body, redirect: 'manual' });
+    for (const c of (res.headers.getSetCookie?.() || [])) {
+      const pair = c.split(';')[0]; const i = pair.indexOf('=');
+      if (i > 0) this.cookies.set(pair.slice(0, i), pair.slice(i + 1));
+    }
+    const text = await res.text();
+    const m = text.match(/name="_csrf" value="([^"]+)"/);
+    if (m) this.csrf = m[1];
+    return { status: res.status, location: res.headers.get('location'), text };
+  }
+  get(path) { return this.raw(path); }
+  post(path, form = {}) { return this.raw(path, { method: 'POST', form: { _csrf: this.csrf, ...form } }); }
+  async login(email, password = PASSWORD) {
+    await this.get('/login');
+    const res = await this.post('/login', { email, password });
+    if (res.location) await this.get(res.location);
+    return res;
+  }
+  json(path) { return this.raw(path).then((r) => JSON.parse(r.text)); }
+}
+
+test('the doctor finds a member by employee number or name, server-side, with company', async () => {
+  const app = await boot();
+  try {
+    // 3 أعضاء إضافيين على نفس الوثيقة + واحد على وثيقة تانية + واحد مالوش وثيقة
+    const policy = q.get(app.db, 'SELECT * FROM policies ORDER BY id LIMIT 1');
+    const hash = q.get(app.db, "SELECT password_hash FROM users WHERE email = 'member@demo.local'").password_hash;
+    const extra = [
+      ['nile.one@demo.local', 'Kareem Adel', 'NILE-2011', policy.id],
+      ['nile.two@demo.local', 'Salma Hussein', 'NILE-2012', policy.id],
+      ['nile.three@demo.local', 'Tarek Nabil', 'NILE-2013', policy.id],
+    ];
+    for (const [mail, name, emp, pol] of extra) {
+      q.run(app.db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, policy_id)
+                     VALUES (?,?,?, 'member', ?, ?)`, mail, hash, name, emp, pol);
+    }
+    q.run(app.db, `INSERT INTO users (email, password_hash, full_name, role, employee_no)
+                   VALUES (?,?,?, 'member', ?)`, 'uninsured@demo.local', hash, 'Bassem No Policy', 'FREE-1');
+
+    const doc = new Client(app.base);
+    await doc.login('doctor.ortho@demo.local', PROVIDER_PASSWORD);
+
+    // البحث بالرقم الوظيفي
+    const byCode = await doc.json('/visits/members?q=NILE-2012');
+    assert.equal(byCode.members.length, 1, 'one match by employee number');
+    assert.equal(byCode.members[0].full_name, 'Salma Hussein');
+    assert.equal(byCode.members[0].employee_no, 'NILE-2012');
+    assert.equal(byCode.members[0].company_name, 'Nile Industries', 'the company comes back with the result');
+
+    // البحث بجزء من الرقم
+    const byCodePart = await doc.json('/visits/members?q=2013');
+    assert.equal(byCodePart.members.length, 1);
+    assert.equal(byCodePart.members[0].employee_no, 'NILE-2013');
+
+    // البحث بالاسم (عربي أو إنجليزي)
+    const byName = await doc.json('/visits/members?q=' + encodeURIComponent('kareem'));
+    assert.equal(byName.members.length, 1);
+    assert.equal(byName.members[0].full_name, 'Kareem Adel');
+
+    // البحث بيغطي كل المشمولين، مش اللي عندهم تعامل سابق مع الطبيب بس
+    const all = await doc.json('/visits/members?q=NILE-');
+    assert.equal(all.members.length, 3, 'every insured member in scope comes back, not only previous patients');
+
+    // العضو اللي مالوش وثيقة مش في النطاق
+    const uninsured = await doc.json('/visits/members?q=FREE-1');
+    assert.equal(uninsured.members.length, 0, 'a member without a policy is not in scope');
+
+    // حرف واحد مش كفاية
+    const tooShort = await doc.json('/visits/members?q=N');
+    assert.equal(tooShort.members.length, 0);
+
+    // الفورم نفسه مبقى فيه قائمة محمّلة — بحث بس
+    const form = await doc.get('/visits/new');
+    assert.equal(form.status, 200);
+    assert.ok(form.text.includes('data-member-search'), 'the picker is a search box');
+    assert.ok(form.text.includes('/visits/members'), 'the box searches the server');
+    assert.ok(!form.text.includes('NILE-2011'), 'the full member list is not preloaded into the page');
+  } finally {
+    await app.close();
+  }
+});
