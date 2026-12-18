@@ -10,7 +10,7 @@
 <div class="grid cols-4">
   <div class="stat"><div class="label">Total</div><div class="value sm num"><%= formatEGP(batch.total_piasters) %></div></div>
   <div class="stat"><div class="label">Count Claims</div><div class="value"><%= batch.claims_count %></div></div>
-  <div class="stat"><div class="label">Method</div><div class="value sm"><%= METHODS[batch.method] || batch.method %></div></div>
+  <div class="stat"><div class="label">Method</div><div class="value sm"><%= methodLabel(batch.method) || batch.method %></div></div>
   <div class="stat"><div class="label">Reference</div><div class="value sm num"><%= batch.reference || '—' %></div></div>
 </div>
 

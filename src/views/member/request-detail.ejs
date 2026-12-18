@@ -4,7 +4,7 @@
     <h1>Request <span class="num"><%= request.request_no %></span></h1>
     <p class="muted">Submitted on <%= formatDateTime(request.created_at) %></p>
   </div>
-  <span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span>
+  <span class="badge <%= tone(request.status) %>"><%= statusLabel(request.status) %></span>
 </div>
 
 <div class="grid cols-2">
@@ -30,7 +30,7 @@
     <% if (request.decided_at) { %>
       <h3 style="margin-top:1rem">Approvals decision</h3>
       <dl class="kv">
-        <dt>Decision</dt><dd><span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span></dd>
+        <dt>Decision</dt><dd><span class="badge <%= tone(request.status) %>"><%= statusLabel(request.status) %></span></dd>
         <dt>By</dt><dd><%= request.decided_by_name || '—' %></dd>
         <dt>Date</dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
         <% if (request.decision_reason) { %><dt>Notes</dt><dd><%= request.decision_reason %></dd><% } %>
@@ -67,7 +67,7 @@
     </li>
     <% if (request.decided_at) { %>
     <li>
-      <strong><%= STATUS_LABEL[request.status] %></strong>
+      <strong><%= statusLabel(request.status) %></strong>
       <div class="when num"><%= formatDateTime(request.decided_at) %></div>
     </li>
     <% } else { %>

@@ -108,6 +108,16 @@ export function createApp({ db, config }) {
     res.locals.currentPath = req.originalUrl || '/';
     res.locals.LOCALE_LABEL = LOCALE_LABEL;
     res.locals.LOCALES = LOCALES;
+    res.locals.statusLabel = (status) => {
+      const key = `status.${status}`;
+      const label = t(key);
+      return label === key ? status : label;
+    };
+    res.locals.methodLabel = (method) => {
+      const key = `method.${method}`;
+      const label = t(key);
+      return label === key ? method : label;
+    };
     res.locals.roleLabel = (role) => {
       const key = `role.${role}`;
       const label = t(key);

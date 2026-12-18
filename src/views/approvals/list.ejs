@@ -45,9 +45,9 @@
           <td class="num"><%= formatEGP(r.estimated_amount_piasters) %></td>
           <td class="num"><%= formatEGP(r.unit_price) %></td>
           <td class="num"><%= formatEGP(r.patient_share_estimate_piasters) %></td>
-          <td><span class="badge <%= tone(r.status) %>"><%= STATUS_LABEL[r.status] %></span></td>
+          <td><span class="badge <%= tone(r.status) %>"><%= statusLabel(r.status) %></span></td>
           <td class="num"><%= formatDate(r.created_at) %></td>
-          <td><a class="btn <%= r.status === 'pending' || r.status === 'documents_requested' ? 'btn-primary' : 'btn-outline' %> btn-sm" href="/approvals/<%= r.id %>"><%= r.status === 'pending' || r.status === 'documents_requested' ? 'Review' : 'View' %></a></td>
+          <td><a class="btn <%= r.status === 'pending' || r.status === 'documents_requested' ? 'btn-primary' : 'btn-outline' %> btn-sm" href="/approvals/<%= r.id %>"><%= r.status === 'pending' || r.status === 'documents_requested' ? t('common.review') : t('common.view') %></a></td>
         </tr>
         <% }) %>
       </tbody>

@@ -8,7 +8,7 @@
       <% } %>
     </p>
   </div>
-  <span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span>
+  <span class="badge <%= tone(request.status) %>"><%= statusLabel(request.status) %></span>
 </div>
 
 <% if (brief && (request.status === 'pending' || request.status === 'documents_requested')) { %>
@@ -129,7 +129,7 @@
 <div class="card">
   <h2><%= t('approvals_detail.recorded_decision') %></h2>
   <dl class="kv">
-    <dt><%= t('approvals_detail.decision') %></dt><dd><span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span></dd>
+    <dt><%= t('approvals_detail.decision') %></dt><dd><span class="badge <%= tone(request.status) %>"><%= statusLabel(request.status) %></span></dd>
     <dt>By</dt><dd><%= request.decided_by_name || '—' %></dd>
     <dt><%= t('approvals_list.date') %></dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
     <% if (request.decision_reason) { %><dt><%= t('approvals_detail.notes') %></dt><dd><%= request.decision_reason %></dd><% } %>

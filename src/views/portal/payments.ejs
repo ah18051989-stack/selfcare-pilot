@@ -29,7 +29,7 @@
           <td class="num"><%= formatDate(b.created_at) %></td>
           <td class="num"><%= b.claims_count %></td>
           <td class="num"><%= formatEGP(b.total_piasters) %></td>
-          <td><%= METHODS[b.method] || b.method %></td>
+          <td><%= methodLabel(b.method) || b.method %></td>
           <td class="num"><%= b.reference || '—' %></td>
         </tr>
         <% }) %>
@@ -54,7 +54,7 @@
           <td class="num"><%= p.claim_no %></td>
           <td><%= p.service_name %></td>
           <td class="num"><%= formatEGP(p.amount_piasters) %></td>
-          <td><%= METHODS[p.method] || p.method %></td>
+          <td><%= methodLabel(p.method) || p.method %></td>
           <td class="num"><%= p.batch_no || 'Single payment' %></td>
         </tr>
         <% }) %>

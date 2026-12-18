@@ -61,7 +61,7 @@
             <td class="num"><a href="/portal/requests/<%= r.id %>"><%= r.request_no %></a></td>
             <td><%= r.member_name %></td>
             <td><%= r.service_name %></td>
-            <td><span class="badge <%= tone(r.status) %>"><%= STATUS_LABEL[r.status] %></span></td>
+            <td><span class="badge <%= tone(r.status) %>"><%= statusLabel(r.status) %></span></td>
           </tr>
           <% }) %>
         </tbody>

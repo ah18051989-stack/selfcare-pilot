@@ -44,7 +44,7 @@
           <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
           <td class="num"><%= c.net_payable_piasters ? formatEGP(c.net_payable_piasters) : '—' %></td>
           <td class="num"><%= formatEGP(c.paid_piasters) %></td>
-          <td><span class="badge <%= tone(c.status) %>"><%= STATUS_LABEL[c.status] %></span></td>
+          <td><span class="badge <%= tone(c.status) %>"><%= statusLabel(c.status) %></span></td>
           <td><a class="btn <%= c.status === 'received' ? 'btn-primary' : 'btn-outline' %> btn-sm" href="/claims/<%= c.id %>"><%= c.status === 'received' ? 'Price' : 'View' %></a></td>
         </tr>
         <% }) %>

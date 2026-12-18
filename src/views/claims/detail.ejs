@@ -4,7 +4,7 @@
     <h1><%= t('approvals_detail.claim') %> <span class="num"><%= claim.claim_no %></span></h1>
     <p class="muted"><%= t('claims_detail.from_request') %> <span class="num"><%= claim.request_no %></span> — <%= claim.member_name %><% if (claim.employee_no) { %> (<%= t('claims_detail.employee_no_label') %> <span class="num"><%= claim.employee_no %></span>)<% } %></p>
   </div>
-  <span class="badge <%= tone(claim.status) %>"><%= STATUS_LABEL[claim.status] %></span>
+  <span class="badge <%= tone(claim.status) %>"><%= statusLabel(claim.status) %></span>
 </div>
 
 <% if (brief) { %>
@@ -184,7 +184,7 @@
         <tr>
           <td class="num"><%= formatDateTime(p.created_at) %></td>
           <td class="num"><%= formatEGP(p.amount_piasters) %></td>
-          <td><%= METHODS[p.method] || p.method %></td>
+          <td><%= methodLabel(p.method) || p.method %></td>
           <td class="num"><%= p.reference || '—' %></td>
           <td><%= p.by_name %></td>
         </tr>

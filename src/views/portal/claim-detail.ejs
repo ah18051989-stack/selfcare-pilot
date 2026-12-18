@@ -56,7 +56,7 @@
         <tr>
           <td class="num"><%= formatDateTime(p.created_at) %></td>
           <td class="num"><%= formatEGP(p.amount_piasters) %></td>
-          <td><%= METHODS[p.method] || p.method %></td>
+          <td><%= methodLabel(p.method) || p.method %></td>
           <td class="num"><%= p.reference || '—' %></td>
         </tr>
         <% }) %>
