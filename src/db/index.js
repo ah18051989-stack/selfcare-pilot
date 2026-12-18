@@ -36,6 +36,10 @@ export function openDb(dbPath, opts = {}) {
   if (driver === 'pg') {
     const url = opts.databaseUrl ?? process.env.DATABASE_URL ?? '';
     if (!url) throw new Error('DATABASE_URL مش مضبوط');
+    // حماية: ':memory:' مع Postgres معناها "امسح الجداول" — ممنوع منعاً باتاً على قاعدة حقيقية
+    if (dbPath === ':memory:' && !opts.reset) {
+      throw new Error("ممنوع فتح قاعدة Postgres بمسار ':memory:' — ده بيمسح الجداول. استخدم مسار اسمي زي 'live'.");
+    }
     const handle = openPgSync(url);
     // في الاختبارات بنطلب قاعدة فاضية زي :memory: بالظبط
     handle.resetOnMigrate = dbPath === ':memory:' || Boolean(opts.reset);
@@ -172,6 +176,8 @@ const COLUMN_UPGRADES = [
   ['providers', 'admin_fee_bps', 'INTEGER NOT NULL DEFAULT 0'],
   ['providers', 'tax_bps', 'INTEGER NOT NULL DEFAULT 0'],
   ['providers', 'contract_discount_bps', 'INTEGER NOT NULL DEFAULT 0'],
+  // تحمّل إضافي على الأدوية لكل مشترك (نسبة من سعر الخدمة)
+  ['users', 'drug_loading_bps', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
 export function migrate(db) {
