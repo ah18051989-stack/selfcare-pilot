@@ -42,7 +42,7 @@
           <td class="num"><%= t('common.n_of_m', { n: row.quantity_used, m: row.quantity_limit }) %></td>
           <td class="num"><%= row.amount_cap_piasters === null ? '—' : formatEGP(row.amount_cap_piasters) %></td>
           <td><%= row.provider_name || 'Any provider' %></td>
-          <td><span class="badge <%= state === 'active' ? 'ok' : state === 'canceled' ? 'bad' : 'warn' %>"><%= authStateLabel(state) %></span></td>
+          <td><span class="badge <%= state === 'active' ? 'ok' : state === 'canceled' ? 'bad' : 'warn' %>"><%= authStateText(state) %></span></td>
           <td><%= row.created_by_name || '—' %><br><small class="muted num"><%= formatDate(row.created_at) %></small></td>
           <td><a class="btn btn-outline btn-sm" href="/preauth/<%= row.id %>"><%= t('member_dashboard.details') %></a></td>
         </tr>

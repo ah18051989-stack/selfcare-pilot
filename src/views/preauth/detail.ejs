@@ -7,7 +7,7 @@
       — <%= auth.provider_name || 'Any provider' %>
     </p>
   </div>
-  <span class="badge <%= state === 'active' ? 'ok' : state === 'canceled' ? 'bad' : 'warn' %>"><%= authStateLabel(state) %></span>
+  <span class="badge <%= state === 'active' ? 'ok' : state === 'canceled' ? 'bad' : 'warn' %>"><%= authStateText(state) %></span>
 </div>
 
 <div class="grid cols-4">

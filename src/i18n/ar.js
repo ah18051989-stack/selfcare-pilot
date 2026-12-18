@@ -879,4 +879,10 @@ export default {
   "ui.how_it_works": "إزاي بيشتغل",
   "ui.the_encounter_gets_a_single_code_such_as": "الزيارة بتاخد كود واحد زي",
   "ui.every_service_added_to_the_encounter_get": "كل خدمة بتتضاف للزيارة بتاخد كود خدمة زي",
+  "auth_state.active": "سارية",
+  "auth_state.expired": "منتهية",
+  "auth_state.exhausted": "مستهلكة",
+  "auth_state.canceled": "ملغاة",
+  "auth_state.not_started": "لم تبدأ بعد",
+  "auth_state.missing": "غير موجودة",
 };

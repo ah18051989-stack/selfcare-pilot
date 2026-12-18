@@ -879,4 +879,10 @@ export default {
   "ui.the_app_could_not_reach_the_server_check": "The app could not reach the server. Check your connection and try again — pages you opened before will still load from the device.",
   "ui.try_again": "Try again",
   "ui.nothing_is_saved_while_you_are_offline_a": "Nothing is saved while you are offline. Any form you submitted needs to be sent again once you are back online.",
+  "auth_state.active": "Active",
+  "auth_state.expired": "Expired",
+  "auth_state.exhausted": "Exhausted",
+  "auth_state.canceled": "Cancelled",
+  "auth_state.not_started": "Not started yet",
+  "auth_state.missing": "Not found",
 };
