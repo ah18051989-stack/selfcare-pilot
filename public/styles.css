@@ -501,4 +501,8 @@ h1 { overflow-wrap: anywhere; }
   input, select, textarea { font-size: 16px; }
   .card { padding: .9rem; }
   .table-wrap { margin-inline: -.9rem; padding-inline: .9rem; }
+  /* the table keeps readable columns and scrolls inside its card instead of squeezing */
+  .table-wrap table { min-width: max-content; }
+  .table-wrap th { white-space: nowrap; }
+  .table-wrap td { min-width: 96px; }
 }
