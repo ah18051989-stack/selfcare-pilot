@@ -79,14 +79,15 @@ test('PWA: every page carries the manifest, the theme colour and the install ban
     const login = await fetch(`${app.base}/login`);
     const loginHtml = await login.text();
     assert.ok(loginHtml.includes('rel="manifest" href="/manifest.webmanifest"'));
-    assert.ok(loginHtml.includes('name="theme-color" content="#004B93"'));
+    assert.ok(loginHtml.includes('name="theme-color" content="#1A4FC4"'));
     assert.ok(loginHtml.includes('rel="apple-touch-icon"'));
     assert.ok(loginHtml.includes('name="apple-mobile-web-app-capable"'));
 
     const home = await fetch(`${app.base}/`);
     const homeHtml = await home.text();
     assert.ok(homeHtml.includes('id="pwa-install"'), 'the install banner is in the layout');
-    assert.ok(homeHtml.includes('Elaraby Healthcare'), 'the brand name is on the page');
+    assert.ok(homeHtml.includes('elaraby-logo'), 'the brand logo is on the page');
+    assert.ok(homeHtml.includes('Pilot version'), 'the pilot disclaimer is on the page');
     assert.ok(homeHtml.includes("navigator.serviceWorker.register('/sw.js')"), 'the worker is registered');
   } finally { await app.close(); }
 });

@@ -1,8 +1,8 @@
 :root {
   /* Brand: Pepsi blue, white surfaces, calm neutrals */
-  --brand: #004B93;
-  --brand-2: #003A73;
-  --brand-soft: #E8F0F9;
+  --brand: #1A4FC4;
+  --brand-2: #12379A;
+  --brand-soft: #EEF2FC;
   --focus: #7FB0E8;
   --ink: #1A2733;
   --muted: #5B6B7C;
@@ -16,8 +16,8 @@
   --warn-bg: #FDF3E3;
   --bad: #B3261E;
   --bad-bg: #FBEAE9;
-  --info: #004B93;
-  --info-bg: #E8F0F9;
+  --info: #1A4FC4;
+  --info-bg: #EEF2FC;
   --radius: 10px;
   --shadow: 0 1px 2px rgba(26, 39, 51, .04), 0 4px 14px rgba(26, 39, 51, .04);
 }
@@ -444,4 +444,13 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 @media (max-width: 520px) {
   .pwa-install { flex-direction: column; align-items: stretch; text-align: left; }
   .pwa-install-actions { justify-content: flex-end; }
+}
+
+
+/* ===== Brand logo ===== */
+.brand-logo { height: 30px; width: auto; max-width: 190px; object-fit: contain; display: block; }
+.login-logo { height: 54px; width: auto; max-width: 240px; object-fit: contain; display: block; margin-bottom: .35rem; }
+@media (max-width: 520px) {
+  .brand-logo { height: 26px; max-width: 150px; }
+  .login-logo { height: 44px; }
 }

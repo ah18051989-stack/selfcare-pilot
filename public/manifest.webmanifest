@@ -9,7 +9,7 @@
   "display_override": ["standalone", "minimal-ui", "browser"],
   "orientation": "portrait-primary",
   "background_color": "#FFFFFF",
-  "theme_color": "#004B93",
+  "theme_color": "#1A4FC4",
   "lang": "en",
   "dir": "ltr",
   "categories": ["health", "medical", "productivity"],
