@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { attachUser, csrfProtection, takeFlash, setSessionSecret, ROLE_LABEL, ROLE_HOME } from './lib/auth.js';
+import { q } from './db/index.js';
 import { unreadCount } from './lib/notify.js';
 import { buildNav } from './lib/nav.js';
 import { can, MODULES, LEVEL_LABEL, permsOf, PRESETS } from './lib/perms.js';
@@ -138,6 +139,25 @@ export function createApp({ db, config }) {
       db: db.driver === 'pg' ? 'postgres' : 'sqlite',
     });
   });
+  // جهوزية حقيقية: /healthz بيقول إن العملية شغالة، لكن /readyz بيتأكد إن الداتابيز بترد.
+  // صفحة "صحّي المنصة" بتسأل /readyz عشان ماتحوّلش المستخدم قبل ما التطبيق يقدر يخدم.
+  app.get('/readyz', (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      q.get(db, 'SELECT 1 AS ok');
+      res.json({ ok: true, db: 'ready', version: pkg.version, time: new Date().toISOString() });
+    } catch (err) {
+      res.status(503).json({ ok: false, db: 'waking', retrySeconds: 6, time: new Date().toISOString() });
+    }
+  });
+  app.options('/readyz', (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.status(204).end();
+  });
+
   app.options('/healthz', (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');

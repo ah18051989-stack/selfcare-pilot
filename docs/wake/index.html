@@ -85,6 +85,8 @@
       var APP = 'https://selfcare-pilot.onrender.com';
       // رابط Cloudflare Worker اللي بيشغّل الديبلوي. فاضي = الزرار مخفي والصفحة بتعمل زي الأول.
       var WAKE_ENDPOINT = 'https://selfcare-wake.ah-18051989.workers.dev';
+      // /readyz بيتأكد إن الداتابيز بترد كمان، مش بس إن العملية شغالة
+      var READY_PATH = '/readyz';
       var STEP_MS = 3000;
       var MAX_MS = 120000;
       var started = Date.now();
@@ -129,10 +131,11 @@
         paint();
         var ctrl = new AbortController();
         var timer = setTimeout(function () { ctrl.abort(); }, 8000);
-        fetch(APP + '/healthz?cb=' + Date.now(), { cache: 'no-store', signal: ctrl.signal })
+        fetch(APP + READY_PATH + '?cb=' + Date.now(), { cache: 'no-store', signal: ctrl.signal })
           .then(function (res) {
             clearTimeout(timer);
             if (res.ok) { succeed(); return; }
+            if (res.status === 404 && READY_PATH !== '/healthz') { READY_PATH = '/healthz'; next(); return; }
             next();
           })
           .catch(function () { clearTimeout(timer); next(); });

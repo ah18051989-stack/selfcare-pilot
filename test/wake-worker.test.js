@@ -61,7 +61,7 @@ test('wake worker: triggers one deploy and returns its id', async () => {
     const body = await res.json();
     assert.equal(body.ok, true);
     assert.equal(body.deploy_id, 'dep-new');
-    assert.equal(body.health, `${ENV.APP_URL}/healthz`);
+    assert.equal(body.ready, `${ENV.APP_URL}/readyz`);
     const post = calls.find((c) => c.method === 'POST' && c.url.endsWith('/deploys'));
     assert.ok(post, 'the worker calls the Render deploy endpoint');
     assert.match(String(post.headers.Authorization), /^Bearer test-key$/);

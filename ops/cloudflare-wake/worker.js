@@ -79,7 +79,7 @@ export default {
       ok: true,
       deploy_id: body.id || null,
       status: body.status || null,
-      health: `${env.APP_URL || 'https://selfcare-pilot.onrender.com'}/healthz`,
+      ready: `${env.APP_URL || 'https://selfcare-pilot.onrender.com'}/readyz`,
     }, 200, cors);
   },
 };
