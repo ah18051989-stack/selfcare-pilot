@@ -122,15 +122,27 @@ export function createApp({ db, config }) {
   app.use('/static', express.static(path.join(here, '..', 'public'), { maxAge: '1h' }));
   app.use('/', pwaRoutes());
 
-  app.get('/healthz', (req, res) => res.json({
+  // صفحة "صحّي المنصة" بتستضاف برّه المنصة، فمحتاجة تقرأ حالة /healthz من دومين تاني.
+  // CORS على /healthz بس — باقي المنصة زي ما هي.
+  app.get('/healthz', (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
     ok: true,
     app: 'selfcare-pilot',
     version: pkg.version,
     modules: ['auth', 'member', 'approvals', 'claims', 'network', 'pricing', 'portal', 'catalog', 'documents', 'payments', 'preauth', 'visits', 'pharmacy', 'assistant', 'admin'],
     time: new Date().toISOString(),
     startedAt: new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString(),
-    db: db.driver === 'pg' ? 'postgres' : 'sqlite',
-  }));
+      db: db.driver === 'pg' ? 'postgres' : 'sqlite',
+    });
+  });
+  app.options('/healthz', (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.status(204).end();
+  });
 
   app.use(attachUser(db, config));
   app.use((req, res, next) => {
