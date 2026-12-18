@@ -505,10 +505,10 @@ h1 { overflow-wrap: anywhere; }
   input, select, textarea { font-size: 16px; }
   .card { padding: .9rem; }
   .table-wrap { margin-inline: -.9rem; padding-inline: .9rem; }
-  /* the table keeps readable columns and scrolls inside its card instead of squeezing */
-  .table-wrap table { min-width: max-content; }
-  .table-wrap th { white-space: nowrap; }
-  .table-wrap td { min-width: 96px; }
+  /* every table fits the screen: narrow tables stay tables, wide ones become cards (tables.js) */
+  .table-wrap table { min-width: 0; width: 100%; }
+  .table-wrap th, .table-wrap td { min-width: 0; }
+  .table-wrap td { padding: .4rem .35rem; }
 }
 
 /* ===== Sign out: sidebar button and the account menu ===== */
