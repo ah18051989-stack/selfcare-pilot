@@ -3,17 +3,17 @@
 </div>
 <% } %>
 <footer class="footer">
-  <span>Elaraby Healthcare — demo data only. Pilot version — for evaluation only. Not for commercial or promotional use.</span>
+  <span><%= t('app.name') %> — <%= t('app.disclaimer') %></span>
 </footer>
 
 <div class="pwa-install" id="pwa-install" hidden>
   <div class="pwa-install-text">
-    <strong>Install Elaraby</strong>
-    <span id="pwa-install-hint">Add the app to your home screen and open it full screen.</span>
+    <strong><%= t('install.title') %></strong>
+    <span id="pwa-install-hint"><%= t('install.hint') %></span>
   </div>
   <div class="pwa-install-actions">
-    <button class="btn btn-primary btn-sm" type="button" id="pwa-install-btn" hidden>Install app</button>
-    <button class="btn btn-outline btn-sm" type="button" id="pwa-install-dismiss" aria-label="Dismiss">Not now</button>
+    <button class="btn btn-primary btn-sm" type="button" id="pwa-install-btn" hidden><%= t('install.button') %></button>
+    <button class="btn btn-outline btn-sm" type="button" id="pwa-install-dismiss" aria-label="<%= t('install.dismiss') %>"><%= t('install.dismiss') %></button>
   </div>
 </div>
 <script>

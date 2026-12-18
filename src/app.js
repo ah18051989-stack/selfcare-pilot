@@ -6,6 +6,7 @@ import { attachUser, csrfProtection, takeFlash, setSessionSecret, ROLE_LABEL, RO
 import { unreadCount } from './lib/notify.js';
 import { buildNav } from './lib/nav.js';
 import { can, MODULES, LEVEL_LABEL, permsOf, PRESETS } from './lib/perms.js';
+import { makeT, localeOf, dirOf, normalizeLocale, LOCALE_LABEL, LOCALES } from './i18n/index.js';
 import { formatEGP, formatPct } from './lib/money.js';
 import { formatDate, formatDateTime } from './lib/dates.js';
 import { PROVIDER_TYPES } from './lib/pricing.js';
@@ -27,6 +28,7 @@ import notificationRoutes from './routes/notifications.js';
 import icd10Routes from './routes/icd10.js';
 import pwaRoutes from './routes/pwa.js';
 import policyRoutes from './routes/policy.js';
+import settingsRoutes from './routes/settings.js';
 
 // Database errors that mean "not ready yet" rather than "broken".
 function isDatabaseWaking(err) {
@@ -97,6 +99,20 @@ export function createApp({ db, config }) {
     res.locals.formatDate = formatDate;
     res.locals.formatDateTime = formatDateTime;
     res.locals.unread = req.user ? unreadCount(db, req.user.id) : 0;
+    // ===== Interface language for this request =====
+    const locale = normalizeLocale(localeOf(req.user));
+    const t = makeT(locale);
+    res.locals.locale = locale;
+    res.locals.dir = dirOf(locale);
+    res.locals.t = t;
+    res.locals.currentPath = req.originalUrl || '/';
+    res.locals.LOCALE_LABEL = LOCALE_LABEL;
+    res.locals.LOCALES = LOCALES;
+    res.locals.roleLabel = (role) => {
+      const key = `role.${role}`;
+      const label = t(key);
+      return label === key ? (ROLE_LABEL[role] || role) : label;
+    };
     res.locals.nav = req.user ? buildNav(db, req.user, req.path) : [];
     res.locals.appVersion = pkg.version;
     res.locals.title = 'Elaraby Healthcare';
@@ -121,6 +137,7 @@ export function createApp({ db, config }) {
   app.use('/admin', adminRoutes(db, config));
   app.use('/notifications', notificationRoutes(db, config));
   app.use('/', policyRoutes(db, config));
+  app.use('/', settingsRoutes(db, config));
   app.use('/', icd10Routes(db, config));
 
   app.use((req, res) => {

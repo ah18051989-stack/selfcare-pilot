@@ -1,0 +1,57 @@
+<%- include('partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= t('settings.title') %></h1>
+    <p class="muted"><%= t('settings.subtitle') %></p>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2><%= t('settings.profile') %></h2>
+    <form method="post" action="/settings/profile" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="wide"><span><%= t('settings.full_name') %></span>
+        <input name="full_name" required maxlength="120" value="<%= user.full_name %>">
+      </label>
+      <label class="wide"><span><%= t('settings.email') %></span>
+        <input value="<%= user.email %>" disabled>
+      </label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('settings.save_profile') %></button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2><%= t('settings.language') %></h2>
+    <p class="muted small"><%= t('settings.language_hint') %></p>
+    <form method="post" action="/settings/language" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="wide"><span><%= t('common.language') %></span>
+        <select name="locale">
+          <% LOCALES.forEach((code) => { %>
+            <option value="<%= code %>" <%= locale === code ? 'selected' : '' %>><%= code === 'ar' ? t('common.arabic') : t('common.english') %></option>
+          <% }) %>
+        </select>
+      </label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('settings.save_language') %></button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2><%= t('settings.password') %></h2>
+    <form method="post" action="/settings/password" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="wide"><span><%= t('settings.current_password') %></span>
+        <input type="password" name="current_password" required autocomplete="current-password">
+      </label>
+      <label class="wide"><span><%= t('settings.new_password') %></span>
+        <input type="password" name="new_password" required minlength="8" autocomplete="new-password">
+      </label>
+      <label class="wide"><span><%= t('settings.confirm_password') %></span>
+        <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password">
+      </label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('settings.save_password') %></button></div>
+    </form>
+  </div>
+</div>
+<%- include('partials/footer') %>

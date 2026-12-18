@@ -22,7 +22,7 @@
   <nav class="side-nav">
     <% nav.forEach((group) => { %>
       <div class="side-group">
-        <div class="side-title"><%= group.title %></div>
+        <div class="side-title"><%= t(group.key || group.title) %></div>
         <% group.items.forEach((item) => { %>
           <a class="side-link <%= item.sub ? 'sub' : '' %> <%= item.active ? 'active' : '' %>" href="<%= item.href %>">
             <span class="side-ico">
@@ -30,7 +30,7 @@
                 <% (ICONS[item.icon] || ICONS.list).forEach((d) => { %><path d="<%= d %>"/><% }) %>
               </svg>
             </span>
-            <span class="side-label"><%= item.label %></span>
+            <span class="side-label"><%= t(item.key || item.label) %></span>
             <% if (item.badge) { %><span class="side-badge"><%= item.badge %></span><% } %>
           </a>
         <% }) %>
@@ -44,10 +44,10 @@
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           <path d="M15 4.5H6.5v15H15"/><path d="M11 12h9"/><path d="M17 8.5 20.5 12 17 15.5"/>
         </svg>
-        Sign out
+        <%= t('common.sign_out') %>
       </button>
     </form>
-    <span class="side-note">Pilot — Demo data</span>
+    <span class="side-note"><%= t('app.demo_data') %></span>
     <span class="side-version">v<%= appVersion %></span>
   </div>
 </aside>

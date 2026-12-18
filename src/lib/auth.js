@@ -104,7 +104,7 @@ export function attachUser(db, config) {
     if (token) {
       const row = q.get(db, `SELECT s.token_hash, s.csrf_token, s.flash, s.expires_at, s.last_seen_at,
                                   u.id, u.email, u.full_name, u.role, u.employee_no, u.active, u.provider_id, u.permissions,
-                                  u.policy_id, u.gender,
+                                  u.policy_id, u.gender, u.locale,
                                   p.name AS provider_name, p.type AS provider_type
                            FROM sessions s JOIN users u ON u.id = s.user_id
                            LEFT JOIN providers p ON p.id = u.provider_id
@@ -113,7 +113,7 @@ export function attachUser(db, config) {
         req.user = {
           id: row.id, email: row.email, full_name: row.full_name, role: row.role,
           employee_no: row.employee_no, provider_id: row.provider_id,
-          policy_id: row.policy_id, gender: row.gender,
+          policy_id: row.policy_id, gender: row.gender, locale: row.locale || 'en',
           provider_name: row.provider_name, provider_type: row.provider_type,
           permissions: row.permissions,
         };

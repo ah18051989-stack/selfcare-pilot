@@ -134,6 +134,7 @@ const COLUMN_UPGRADES = [
   ['dispense_items', 'total_units', 'INTEGER'],
   ['users', 'policy_id', 'INTEGER'],
   ['users', 'gender', 'TEXT'],
+  ['users', 'locale', "TEXT NOT NULL DEFAULT 'en'"],
   ['services', 'gender_restriction', "TEXT NOT NULL DEFAULT 'any'"],
   ['users', 'permissions', 'TEXT'],
   ['claims', 'batch_id', 'INTEGER'],

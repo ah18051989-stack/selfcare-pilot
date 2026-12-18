@@ -5,24 +5,24 @@
       <div>
         <img class="login-logo" src="/static/brand/elaraby-logo.png?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : 'dev' %>" alt="Elaraby Healthcare">
         <p class="pilot-note-ar" dir="rtl" lang="ar">نظام تجريبي تعليمي — لا يدعم أي أنشطة تجارية أو دعائية</p>
-        <p class="muted">Pilot — sign in to your account</p>
+        <p class="muted"><%= t('login.subtitle') %></p>
       </div>
     </div>
     <% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
-    <% if (typeof signedOut !== 'undefined' && signedOut) { %><div class="flash flash-ok">You have been signed out.</div><% } %>
+    <% if (typeof signedOut !== 'undefined' && signedOut) { %><div class="flash flash-ok"><%= t('login.signed_out') %></div><% } %>
     <form method="post" action="/login" class="stack">
       <input type="hidden" name="next" value="<%= next %>">
       <label>
-        <span>Email</span>
+        <span><%= t('login.email') %></span>
         <input type="email" name="email" value="<%= email %>" dir="ltr" required autofocus autocomplete="username">
       </label>
       <label>
-        <span>Password</span>
+        <span><%= t('login.password') %></span>
         <input type="password" name="password" required autocomplete="current-password">
       </label>
-      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+      <button class="btn btn-primary btn-block" type="submit"><%= t('login.submit') %></button>
     </form>
-    <p class="muted small">Pilot version — for evaluation only. Not for commercial or promotional use.</p>
+    <p class="muted small"><%= t('app.disclaimer') %></p>
     <% if (showDemoHint) { %>
     <details class="demo-accounts">
       <summary>Demo accounts (staff password: Pilot@12345)</summary>
