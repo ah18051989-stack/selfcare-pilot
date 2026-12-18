@@ -14,11 +14,11 @@
       <input type="hidden" name="next" value="<%= next %>">
       <label>
         <span><%= t('login.email') %></span>
-        <input type="email" name="email" value="<%= email %>" dir="ltr" required autofocus autocomplete="username">
+        <input type="email" name="email" dir="auto" value="<%= email %>" dir="ltr" required autofocus autocomplete="username">
       </label>
       <label>
         <span><%= t('login.password') %></span>
-        <input type="password" name="password" required autocomplete="current-password">
+        <input type="password" name="password" dir="auto" required autocomplete="current-password">
       </label>
       <button class="btn btn-primary btn-block" type="submit"><%= t('login.submit') %></button>
     </form>

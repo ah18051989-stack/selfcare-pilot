@@ -539,3 +539,18 @@ h1 { overflow-wrap: anywhere; }
 [dir="rtl"] .pwa-install-actions { margin-left: 0; margin-right: auto; }
 [dir="rtl"] .msg-user .msg-bubble { border-start-start-radius: 14px; border-end-start-radius: 4px; }
 [dir="rtl"] .sidebar { border-inline-end: 1px solid var(--line); border-inline-start: none; }
+
+/* ===== Mixed content inside the Arabic (RTL) interface =====
+   An Arabic page still carries English data: service names, codes, amounts, older labels.
+   Each text block takes its direction from its own first strong character, so an English
+   sentence reads left to right and its full stop stays at the end. */
+[dir="rtl"] :is(p, li, dt, dd, td, th, h1, h2, h3, h4, h5, h6, small, strong, label, legend,
+  .muted, .small, .flash, .msg-bubble, .note, .hint, .pwa-install-hint, .empty, .meta, .sub) {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+[dir="rtl"] :is(input, textarea, select) { unicode-bidi: plaintext; }
+/* Money, counts, dates and codes always read left to right, with their separators in place. */
+[dir="rtl"] :is(.num, .ltr, .money, .amount, .code, .badge-code, time, .side-version, .pct) {
+  direction: ltr; unicode-bidi: isolate; text-align: start;
+}

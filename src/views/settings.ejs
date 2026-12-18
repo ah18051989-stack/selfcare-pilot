@@ -12,7 +12,7 @@
     <form method="post" action="/settings/profile" class="form-grid">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <label class="wide"><span><%= t('settings.full_name') %></span>
-        <input name="full_name" required maxlength="120" value="<%= user.full_name %>">
+        <input name="full_name" dir="auto" required maxlength="120" value="<%= user.full_name %>">
       </label>
       <label class="wide"><span><%= t('settings.email') %></span>
         <input value="<%= user.email %>" disabled>
@@ -42,13 +42,13 @@
     <form method="post" action="/settings/password" class="form-grid">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <label class="wide"><span><%= t('settings.current_password') %></span>
-        <input type="password" name="current_password" required autocomplete="current-password">
+        <input type="password" name="current_password" dir="auto" required autocomplete="current-password">
       </label>
       <label class="wide"><span><%= t('settings.new_password') %></span>
-        <input type="password" name="new_password" required minlength="8" autocomplete="new-password">
+        <input type="password" name="new_password" dir="auto" required minlength="8" autocomplete="new-password">
       </label>
       <label class="wide"><span><%= t('settings.confirm_password') %></span>
-        <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password">
+        <input type="password" name="confirm_password" dir="auto" required minlength="8" autocomplete="new-password">
       </label>
       <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('settings.save_password') %></button></div>
     </form>
