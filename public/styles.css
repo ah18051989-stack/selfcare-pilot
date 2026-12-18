@@ -544,9 +544,13 @@ h1 { overflow-wrap: anywhere; }
    An Arabic page still carries English data: service names, codes, amounts, older labels.
    Each text block takes its direction from its own first strong character, so an English
    sentence reads left to right and its full stop stays at the end. */
-[dir="rtl"] :is(p, li, dt, dd, td, th, h1, h2, h3, h4, h5, h6, small, strong, label, legend,
-  .muted, .small, .flash, .msg-bubble, .note, .hint, .pwa-install-hint, .empty, .meta, .sub) {
+[dir="rtl"] :is(p, li, dt, dd, td, th, h1, h2, h3, h4, h5, h6, small, strong, em, b, i, span,
+  label, legend, div, a, button, figcaption, blockquote, summary, time, output, option,
+  .muted, .small, .flash, .msg-bubble, .note, .hint, .empty, .meta, .sub) {
   unicode-bidi: plaintext;
+}
+[dir="rtl"] :is(p, li, dt, dd, td, th, h1, h2, h3, h4, h5, h6, small, label, legend,
+  .muted, .small, .flash, .msg-bubble, .note, .hint, .empty, .meta, .sub) {
   text-align: start;
 }
 [dir="rtl"] :is(input, textarea, select) { unicode-bidi: plaintext; }
