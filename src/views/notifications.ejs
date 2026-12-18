@@ -1,16 +1,16 @@
 <%- include('partials/header') %>
 <div class="page-head">
   <div>
-    <h1>الإشعارات</h1>
-    <p class="muted">كل تغيّر في حالة طلباتك أو مطالباتك بيظهر هنا.</p>
+    <h1>Notifications</h1>
+    <p class="muted">Every status change on your requests or claims appears here.</p>
   </div>
   <form method="post" action="/notifications/read-all" class="inline-form">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <button class="btn btn-outline btn-sm" type="submit">تعليم الكل كمقروء</button>
+    <button class="btn btn-outline btn-sm" type="submit">Mark all as read</button>
   </form>
 </div>
 <% if (!items.length) { %>
-  <div class="card empty">مفيش إشعارات لحد الآن.</div>
+  <div class="card empty">No notifications yet.</div>
 <% } else { %>
   <div class="card list">
     <% items.forEach((n) => { %>
@@ -22,7 +22,7 @@
         </div>
         <form method="post" action="/notifications/<%= n.id %>/read" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <button class="btn btn-ghost btn-sm" type="submit"><%= n.link ? 'فتح' : 'تم' %></button>
+          <button class="btn btn-ghost btn-sm" type="submit"><%= n.link ? 'Open' : 'Done' %></button>
         </form>
       </div>
     <% }) %>

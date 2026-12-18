@@ -4,33 +4,33 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>طلباتي</h1>
-    <p class="muted">كل طلبات الموافقة بتاعتك وحالتها. اضغط «تفاصيل» لأي طلب تشوف المستندات والقرار.</p>
+    <h1>My requests</h1>
+    <p class="muted">Every approval request you raised and its status. Open any request to see its documents and decision.</p>
   </div>
-  <a class="btn btn-primary" href="/member/requests/new">+ طلب موافقة جديد</a>
+  <a class="btn btn-primary" href="/member/requests/new">+ New approval request</a>
 </div>
 
 <div class="grid cols-4" style="margin-bottom:1rem">
-  <div class="card stat"><span class="muted small">كل الطلبات</span><strong class="num"><%= stats.total || 0 %></strong></div>
-  <div class="card stat"><span class="muted small">بانتظار القرار</span><strong class="num"><%= stats.pending || 0 %></strong></div>
-  <div class="card stat"><span class="muted small">معتمدة</span><strong class="num"><%= stats.approved || 0 %></strong></div>
-  <div class="card stat"><span class="muted small">مطلوب مستندات</span><strong class="num"><%= stats.docs || 0 %></strong></div>
+  <div class="card stat"><span class="muted small">All requests</span><strong class="num"><%= stats.total || 0 %></strong></div>
+  <div class="card stat"><span class="muted small">Pending decision</span><strong class="num"><%= stats.pending || 0 %></strong></div>
+  <div class="card stat"><span class="muted small">Approved</span><strong class="num"><%= stats.approved || 0 %></strong></div>
+  <div class="card stat"><span class="muted small">Documents requested</span><strong class="num"><%= stats.docs || 0 %></strong></div>
 </div>
 
 <div class="card">
   <div class="section-title">
-    <h2>الطلبات</h2>
-    <span class="muted small">إجمالي <%= stats.total || 0 %> طلب</span>
+    <h2>Requests</h2>
+    <span class="muted small"><%= stats.total || 0 %> in total</span>
   </div>
   <% if (!requests.length) { %>
-    <div class="empty">لسه مفيش طلبات. ابدأ بطلب موافقة جديد.</div>
+    <div class="empty">No requests yet. Start with a new approval request.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th>رقم الطلب</th><th>كود الخدمة</th><th>الخدمة</th><th>مقدم الخدمة</th><th>المبلغ التقديري</th>
-          <th>تحمّلك التقديري</th><th>الحالة</th><th>التاريخ</th><th></th>
+          <th>Request no.</th><th>Service code</th><th>Service</th><th>Provider</th><th>Estimated amount</th>
+          <th>Your estimated share</th><th>Status</th><th>Date</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -44,7 +44,7 @@
           <td class="num"><%= formatEGP(r.patient_share_estimate_piasters) %></td>
           <td><span class="badge <%= tone(r.status) %>"><%= STATUS_LABEL[r.status] %></span></td>
           <td class="num"><%= formatDate(r.created_at) %></td>
-          <td><a class="btn btn-outline btn-sm" href="/member/requests/<%= r.id %>">تفاصيل</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/member/requests/<%= r.id %>">Details</a></td>
         </tr>
         <% }) %>
       </tbody>

@@ -1,13 +1,13 @@
-// جولة كسر (break tour) على النسخة الشغالة: بتدخل بكل الحسابات، وبتنفّذ السيناريوهات
-// الحرجة (كشوف + باتش مطالبات، تسعير وسداد كامل وجزئي، وثائق، صرف أدوية، ومحاولات
-// فتح بيانات حساب تاني)، وبترجّع تقرير PASS/FAIL لكل خطوة.
+// Break tour on the running instance: signs in with every account and runs the critical
+// scenarios (encounters and claim batches, pricing and full/partial payment, documents, dispensing, and attempts
+// to open another accounts data), and prints a PASS/FAIL report for every step.
 //
-// التشغيل:
+// Run:
 //   BASE_URL=https://selfcare-pilot.onrender.com node scripts/break-tour.mjs
 //   BASE_URL=http://127.0.0.1:3000 node scripts/break-tour.mjs
 //
-// ملاحظة: السكربت بيكتب بيانات تجريبية على النسخة اللي بتشغّل عليها (طلبات، مطالبات، وثائق، صرف).
-// ممنوع تشغيله على قاعدة فيها بيانات حقيقية.
+// Note: the script writes demo data to the instance you run it against (requests, claims, documents, dispenses).
+// Never run it against a database holding real data.
 
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const PASSWORD = process.env.PILOT_PASSWORD || 'Pilot@12345';
@@ -95,7 +95,7 @@ const optionsOf = (html, name) => {
 const checkboxes = (html, name) => uniq([...html.matchAll(new RegExp(`name="${name}" value="(\\d+)"`, 'g'))].map((m) => m[1]));
 const hasText = (html, s) => html.includes(s);
 
-// يقرأ رقم من جدول الحساب: <td>label…</td><td class="num">1,234.00 ج.م</td>
+// Reads a number from the account table: <td>label…</td><td class="num">1,234.00 EGP</td>
 const money = (html, label) => {
   const esc = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(`<td>${esc}[^<]*</td>\\s*<td class="num">([^<]*)</td>`);
@@ -109,13 +109,13 @@ const money = (html, label) => {
 const today = () => new Date().toISOString().slice(0, 10);
 
 async function main() {
-  console.log(`جولة كسر على ${BASE}`);
+  console.log(`Break tour against ${BASE}`);
 
   const health = await new Sess('anon').raw('GET', '/healthz');
-  check('healthz بيرد 200 وبيقول النسخة', health.status === 200, `status=${health.status} ${health.text.slice(0, 80)}`);
+  check('healthz returns 200 and reports the version', health.status === 200, `status=${health.status} ${health.text.slice(0, 80)}`);
 
-  // ===== 1) الدخول =====
-  group('الدخول لكل الحسابات');
+  // ===== 1) Sign-in =====
+  group('Sign-in for every account');
   const accounts = {
     admin: ['admin@demo.local', PASSWORD],
     approvals: ['approvals@demo.local', PASSWORD],
@@ -130,339 +130,339 @@ async function main() {
   for (const [key, [email, pass]] of Object.entries(accounts)) {
     const s = new Sess(key, email, pass);
     const out = await s.login();
-    check(`دخول ${email}`, out.ok && out.status === 200, `status=${out.status}`);
+    check(`sign-in ${email}`, out.ok && out.status === 200, `status=${out.status}`);
     S[key] = s;
   }
 
   const anon = new Sess('anon');
   const anonMember = await anon.get('/member');
-  check('من غير دخول: /member بيحوّل للدخول', [302, 303].includes(anonMember.status) && hasText(anonMember.location, '/login'), `status=${anonMember.status} loc=${anonMember.location}`);
+  check('signed out: /member redirects to sign-in', [302, 303].includes(anonMember.status) && hasText(anonMember.location, '/login'), `status=${anonMember.status} loc=${anonMember.location}`);
 
-  // ===== 2) حساب مشترك تاني (لعزل البيانات) =====
-  group('إنشاء مشترك تاني عبر شاشة المسؤول');
+  // ===== 2) A second member account (data isolation) =====
+  group('create a second member from the admin screen');
   const m2email = 'member2@demo.local';
   const adminUsers = await S.admin.get('/admin/users');
-  check('المسؤول بيفتح شاشة المستخدمين', adminUsers.status === 200);
+  check('the administrator opens the users screen', adminUsers.status === 200);
   if (!hasText(adminUsers.text, m2email)) {
     const created = await S.admin.post('/admin/users', {
-      full_name: 'سالي فؤاد', email: m2email, role: 'member', password: PASSWORD, employee_no: 'EMP-2002',
+      full_name: 'Sally Fouad', email: m2email, role: 'member', password: PASSWORD, employee_no: 'EMP-2002',
     });
-    check('إنشاء مشترك تاني', [302, 303].includes(created.status), `status=${created.status}`);
+    check('create the second member', [302, 303].includes(created.status), `status=${created.status}`);
   } else {
-    check('إنشاء مشترك تاني (موجود بالفعل)', true);
+    check('create the second member (already exists)', true);
   }
   const m2 = new Sess('member2', m2email, PASSWORD);
   const m2login = await m2.login();
-  check('دخول المشترك التاني', m2login.ok, `status=${m2login.status}`);
+  check('sign in as the second member', m2login.ok, `status=${m2login.status}`);
 
-  // ===== 3) كشف إلكتروني + باتش مطالبات من الواجهة =====
-  group('كشف إلكتروني + باتش مطالبات (د. أحمد سمير)');
+  // ===== 3) Encounter + claim batch from the UI =====
+  group('encounter and claim batch (Dr. Ahmed Samir)');
   const visitNew = await S.ortho.get('/visits/new');
-  check('فتح شاشة كشف جديد', visitNew.status === 200);
+  check('open the new encounter screen', visitNew.status === 200);
   const members = optionsOf(visitNew.text, 'member_id');
   const svcIds = checkboxes(visitNew.text, 'service_ids');
-  check('شاشة الكشف فيها مشتركين وخدمات', members.length > 0 && svcIds.length > 0, `members=${members.length} services=${svcIds.length}`);
+  check('the encounter screen lists members and services', members.length > 0 && svcIds.length > 0, `members=${members.length} services=${svcIds.length}`);
 
   const memberOpt = members[0];
   const visitCreate = await S.ortho.post('/visits', {
     member_id: memberOpt,
     visit_date: today(),
-    complaint: 'صداع ومتابعة عامة — جولة كسر',
-    diagnosis: 'صداع توتري بسيط',
-    plan: 'تحاليل واستشارة متابعة',
+    complaint: 'Headache and general follow-up — break tour',
+    diagnosis: 'Mild tension headache',
+    plan: 'Labs and a follow-up consultation',
     service_ids: svcIds.slice(0, 2),
   });
   const visitLoc = visitCreate.location || '';
   const visitId = (visitLoc.match(/\/visits\/(\d+)/) || [])[1];
-  check('إنشاء كشف بخدمتين', [302, 303].includes(visitCreate.status) && visitId, `status=${visitCreate.status} loc=${visitLoc}`);
+  check('create an encounter with two services', [302, 303].includes(visitCreate.status) && visitId, `status=${visitCreate.status} loc=${visitLoc}`);
 
   let visitPage = visitId ? await S.ortho.get(`/visits/${visitId}`) : { status: 0, text: '' };
-  check('صفحة الكشف بتفتح', visitPage.status === 200, `status=${visitPage.status}`);
+  check('the encounter page opens', visitPage.status === 200, `status=${visitPage.status}`);
   const visitNo = (visitPage.text.match(/VIS-\d{4}-\d{4}/) || [])[0];
-  check('الكشف ليه كود VIS', Boolean(visitNo), visitNo || 'مفيش');
+  check('the encounter has a VIS code', Boolean(visitNo), visitNo || 'none');
   const svcCodes = uniq(ids(visitPage.text, /(SVC-\d{4}-\d{4})/g));
-  check('كل خدمة على الكشف ليه كود SVC', svcCodes.length >= 2, svcCodes.join(', '));
+  check('every service on the encounter has an SVC code', svcCodes.length >= 2, svcCodes.join(', '));
 
   const addSvc = svcIds.length > 2
-    ? await S.ortho.post(`/visits/${visitId}/services`, { service_id: svcIds[2], note: 'خدمة إضافية من جولة الكسر' })
+    ? await S.ortho.post(`/visits/${visitId}/services`, { service_id: svcIds[2], note: 'Additional service from the break tour' })
     : { status: 0, location: '' };
-  check('إضافة خدمة على كشف قائم', [302, 303].includes(addSvc.status), `status=${addSvc.status}`);
+  check('add a service to an existing encounter', [302, 303].includes(addSvc.status), `status=${addSvc.status}`);
   visitPage = visitId ? await S.ortho.get(`/visits/${visitId}`) : { text: '' };
-  check('الخدمة الإضافية ظهرت بكود', uniq(ids(visitPage.text, /(SVC-\d{4}-\d{4})/g)).length >= 3, '');
+  check('the additional service appeared with a code', uniq(ids(visitPage.text, /(SVC-\d{4}-\d{4})/g)).length >= 3, '');
 
   const batchesPage = await S.ortho.get('/batches');
-  check('شاشة باتش المطالبات بتفتح', batchesPage.status === 200);
+  check('the claim batch screen opens', batchesPage.status === 200);
   const pendingClaims = checkboxes(batchesPage.text, 'claim_ids');
-  check('في خدمات جاهزة للباتش', pendingClaims.length > 0, `count=${pendingClaims.length}`);
+  check('there are services ready for a batch', pendingClaims.length > 0, `count=${pendingClaims.length}`);
 
   const batchPost = pendingClaims.length
-    ? await S.ortho.post('/batches', { claim_ids: pendingClaims, note: 'باتش جولة الكسر' })
+    ? await S.ortho.post('/batches', { claim_ids: pendingClaims, note: 'Break tour batch' })
     : { status: 0, location: '' };
-  check('تقديم الباتش', [302, 303].includes(batchPost.status), `status=${batchPost.status}`);
+  check('submit the batch', [302, 303].includes(batchPost.status), `status=${batchPost.status}`);
 
   const batchesAfter = await S.ortho.get('/batches');
   const batchNo = (batchesAfter.text.match(/BT-\d{4}-\d{4}/) || [])[0];
-  check('الباتش ليه رقم BT', Boolean(batchNo), batchNo || 'مفيش');
+  check('the batch has a BT number', Boolean(batchNo), batchNo || 'none');
   const invoiceNos = uniq(ids(batchesAfter.text, new RegExp(`(${batchNo}-\\d{2})`, 'g')));
-  check('كل خدمة في الباتش ليه رقم إنفويس', invoiceNos.length >= 1, invoiceNos.slice(0, 4).join(', '));
+  check('every service in the batch has an invoice number', invoiceNos.length >= 1, invoiceNos.slice(0, 4).join(', '));
 
   const pendingAfter = checkboxes(batchesAfter.text, 'claim_ids');
-  check('الخدمات اللي اتقدّمت خرجت من قائمة الانتظار', !pendingClaims.some((c) => pendingAfter.includes(c)), `before=${pendingClaims.length} after=${pendingAfter.length}`);
+  check('submitted services left the pending list', !pendingClaims.some((c) => pendingAfter.includes(c)), `before=${pendingClaims.length} after=${pendingAfter.length}`);
 
-  // كود الكشف وكود الخدمة بيفتحوا صفحتهم
+  // The encounter code and service code links open their pages
   if (visitNo) {
     const byVisitCode = await S.ortho.get(`/v/${visitNo}`);
-    check('لينك كود الكشف بيفتح الكشف', [200, 303].includes(byVisitCode.status), `status=${byVisitCode.status}`);
+    check('the encounter code link opens the encounter', [200, 303].includes(byVisitCode.status), `status=${byVisitCode.status}`);
   }
   if (svcCodes.length) {
     const bySvcCode = await S.ortho.get(`/s/${svcCodes[0]}`);
-    check('لينك كود الخدمة بيفتح الخدمة', [200, 303].includes(bySvcCode.status), `status=${bySvcCode.status}`);
+    check('the service code link opens the service', [200, 303].includes(bySvcCode.status), `status=${bySvcCode.status}`);
   }
 
-  // ===== 4) تسعير وسداد (كامل وجزئي) =====
-  group('تسعير مطالبة + سداد جزئي + سداد كامل');
+  // ===== 4) Pricing and payment (full and partial) =====
+  group('Claim pricing + partial payment + full payment');
   const receivedList = await S.claims.get('/claims?tab=received');
-  check('شاشة الكليمز بتفتح (بانتظار التسعير)', receivedList.status === 200);
+  check('the claims screen opens (awaiting pricing)', receivedList.status === 200);
   const receivedIds = uniq(ids(receivedList.text, /\/claims\/(\d+)"/g));
   const target = receivedIds[0];
-  check('في مطالبة بانتظار التسعير', Boolean(target), `claim=${target || 'مفيش'}`);
+  check('there is a claim awaiting pricing', Boolean(target), `claim=${target || 'none'}`);
 
   if (target) {
     const detail = await S.claims.get(`/claims/${target}`);
-    check('صفحة المطالبة بتفتح', detail.status === 200);
+    check('the claim page opens', detail.status === 200);
     const claimNo = (detail.text.match(/CLM-\d{4}-\d{4}/) || [])[0];
     const calc = await S.claims.post(`/claims/${target}/calculate`, { invoice_no: 'INV-TOUR-1', invoice_amount: '5000' });
-    check('تسعير المطالبة', [302, 303].includes(calc.status), `status=${calc.status} ${calc.text.slice(0, 120)}`);
+    check('price the claim', [302, 303].includes(calc.status), `status=${calc.status} ${calc.text.slice(0, 120)}`);
 
     const afterCalc = await S.claims.get(`/claims/${target}`);
-    const invoice = money(afterCalc.text, 'قيمة الفاتورة');
-    const billable = money(afterCalc.text, 'المحتسب على سعر التعاقد');
-    const discount = money(afterCalc.text, 'خصم التعاقد');
-    const admin = money(afterCalc.text, 'مصاريف إدارية');
-    const share = money(afterCalc.text, 'تحمّل المريض');
-    const net = money(afterCalc.text, 'صافي الوثيقة');
-    check('المطالبة اتسعّرت (الحالة محسوبة)', hasText(afterCalc.text, 'محسوبة'));
+    const invoice = money(afterCalc.text, 'Invoice amount');
+    const billable = money(afterCalc.text, 'Calculated on the contract price');
+    const discount = money(afterCalc.text, 'Contract discount');
+    const admin = money(afterCalc.text, 'Admin fee');
+    const share = money(afterCalc.text, 'Patient share');
+    const net = money(afterCalc.text, 'Net payable');
+    check('the claim is priced (status calculated)', hasText(afterCalc.text, 'Calculated'));
     const mathOk = invoice === 500000 && billable !== null && net !== null && admin !== null && share !== null
       && billable === Math.min(invoice, billable)
       && discount === invoice - billable
       && net === Math.max(0, billable - admin - share);
-    check('حساب المطالبة متسق (محتسب − إداري − تحمل = صافي)', mathOk,
+    check('the claim calculation is consistent (calculated − admin − share = net)', mathOk,
       `invoice=${invoice} billable=${billable} discount=${discount} admin=${admin} share=${share} net=${net}`);
     const capOk = share !== null && share <= 1500000;
-    check('تحمّل المريض معقول', capOk, `share=${share}`);
+    check('the patient share is sensible', capOk, `share=${share}`);
 
     const partial = Math.floor((net || 0) / 2);
     const payPartial = await S.claims.post(`/claims/${target}/pay`, { mode: 'partial', amount: (partial / 100).toFixed(2), method: 'bank_transfer', reference: 'TRF-TOUR-P' });
-    check('سداد جزئي', [302, 303].includes(payPartial.status), `status=${payPartial.status} ${payPartial.text.slice(0, 100)}`);
+    check('Partial payment', [302, 303].includes(payPartial.status), `status=${payPartial.status} ${payPartial.text.slice(0, 100)}`);
     const afterPartial = await S.claims.get(`/claims/${target}`);
-    check('حالة المطالبة بقت «مسددة جزئيًا»', hasText(afterPartial.text, 'مسددة جزئيًا'));
-    const paidAfterPartial = money(afterPartial.text, 'المسدّد');
-    const remainingAfterPartial = money(afterPartial.text, 'المتبقي');
-    check('المسدّد والمتبقي بعد الجزئي صح', paidAfterPartial === partial && remainingAfterPartial === (net - partial),
+    check('the claim status became partially paid', hasText(afterPartial.text, 'Partially paid'));
+    const paidAfterPartial = money(afterPartial.text, 'Paid');
+    const remainingAfterPartial = money(afterPartial.text, 'Remaining');
+    check('paid and remaining after the partial payment are correct', paidAfterPartial === partial && remainingAfterPartial === (net - partial),
       `paid=${paidAfterPartial} remaining=${remainingAfterPartial} expected_paid=${partial}`);
 
     const payFull = await S.claims.post(`/claims/${target}/pay`, { mode: 'full', method: 'cash', reference: 'CASH-TOUR' });
-    check('سداد كامل للمتبقي', [302, 303].includes(payFull.status), `status=${payFull.status}`);
+    check('pay the full remainder', [302, 303].includes(payFull.status), `status=${payFull.status}`);
     const afterFull = await S.claims.get(`/claims/${target}`);
-    check('المطالبة اتسددت بالكامل', hasText(afterFull.text, 'مسددة بالكامل'));
-    check('المتبقي صفر', money(afterFull.text, 'المتبقي') === 0, `remaining=${money(afterFull.text, 'المتبقي')}`);
+    check('the claim is fully paid', hasText(afterFull.text, 'Fully paid'));
+    check('the remainder is zero', money(afterFull.text, 'Remaining') === 0, `remaining=${money(afterFull.text, 'Remaining')}`);
 
     const payAgain = await S.claims.post(`/claims/${target}/pay`, { mode: 'full', method: 'cash' });
-    check('منع سداد تاني بعد السداد الكامل', payAgain.status === 409, `status=${payAgain.status}`);
+    check('a second payment after full payment is blocked', payAgain.status === 409, `status=${payAgain.status}`);
     const calcAgain = await S.claims.post(`/claims/${target}/calculate`, { invoice_no: 'INV-TOUR-2', invoice_amount: '100' });
-    check('منع إعادة التسعير بعد السداد', calcAgain.status === 409, `status=${calcAgain.status}`);
+    check('re-pricing after payment is blocked', calcAgain.status === 409, `status=${calcAgain.status}`);
 
-    // دفعة مجمعة على مستوى مقدم الخدمة
+    // A batch payment at provider level
     const payPage = await S.claims.get('/payments');
-    check('شاشة الدفع بتفتح', payPage.status === 200);
+    check('the payments screen opens', payPage.status === 200);
     const provOpts = optionsOf(payPage.text, 'provider');
     let batchOk = false;
-    let batchInfo = 'مفيش مطالبات مفتوحة';
+    let batchInfo = 'none open claims';
     for (const pid of provOpts.slice(0, 8)) {
       const due = await S.claims.get(`/payments?provider=${pid}`);
       const openIds = checkboxes(due.text, 'claim_ids');
       if (!openIds.length) continue;
       const pay = await S.claims.post('/payments/batch', {
-        provider_id: pid, claim_ids: openIds, method: 'bank_transfer', reference: 'TRF-BATCH-TOUR', note: 'دفعة جولة كسر',
+        provider_id: pid, claim_ids: openIds, method: 'bank_transfer', reference: 'TRF-BATCH-TOUR', note: 'Break tour payment',
       });
       batchOk = [302, 303].includes(pay.status);
       batchInfo = `provider=${pid} claims=${openIds.length} status=${pay.status}`;
       if (batchOk) {
         const batchPage = await S.claims.get(pay.location || '/payments');
-        check('صفحة الدفعة المجمعة بتفتح وفيها رقم PAY', batchPage.status === 200 && hasText(batchPage.text, 'PAY-'), `status=${batchPage.status}`);
+        check('the batch page opens and shows a PAY number', batchPage.status === 200 && hasText(batchPage.text, 'PAY-'), `status=${batchPage.status}`);
       }
       break;
     }
-    check('تسجيل دفعة مجمعة لمقدم خدمة', batchOk, batchInfo);
+    check('record a batch payment for a provider', batchOk, batchInfo);
 
     // CSRF
     const noCsrf = await S.claims.post(`/claims/${target}/pay`, { mode: 'full', method: 'cash' }, { csrf: false });
-    check('منع POST من غير CSRF', noCsrf.status === 403, `status=${noCsrf.status}`);
+    check('POST without CSRF is blocked', noCsrf.status === 403, `status=${noCsrf.status}`);
   }
 
-  // ===== 5) الوثائق =====
-  group('رفع/طلب/مراجعة مستند');
+  // ===== 5) Documents =====
+  group('upload, request and review a document');
   const memberHome = await S.member.get('/member');
-  check('صفحة المشترك بتفتح', memberHome.status === 200);
+  check('the member home page opens', memberHome.status === 200);
   const myReqIds = uniq(ids(memberHome.text, /\/member\/requests\/(\d+)/g));
   const myReq = myReqIds[0];
-  check('المشترك عنده طلبات', Boolean(myReq), `request=${myReq || 'مفيش'}`);
+  check('the member has requests', Boolean(myReq), `request=${myReq || 'none'}`);
 
   if (myReq) {
     const upload = await S.member.post('/documents', {
       entity_type: 'request', entity_id: myReq, doc_type: 'lab_result',
-      title: 'تحليل صورة دم — جولة كسر', reference: 'DOC-TOUR-1', note: 'مرفوع من جولة الكسر',
+      title: 'Blood count — break tour', reference: 'DOC-TOUR-1', note: 'Uploaded by the break tour',
       back: `/member/requests/${myReq}`,
     });
-    check('المشترك بيرفع مستند على طلبه', [302, 303].includes(upload.status), `status=${upload.status} ${upload.text.slice(0, 120)}`);
+    check('the member uploads a document on their request', [302, 303].includes(upload.status), `status=${upload.status} ${upload.text.slice(0, 120)}`);
 
     const reqPage = await S.member.get(`/member/requests/${myReq}`);
-    check('المستند ظاهر على الطلب بحالة «مستلم»', hasText(reqPage.text, 'تحليل صورة دم — جولة كسر') && hasText(reqPage.text, 'مستلم'));
+    check('the document appears on the request as received', hasText(reqPage.text, 'Blood count — break tour') && hasText(reqPage.text, 'Received'));
 
     const requestDoc = await S.approvals.post('/documents', {
       entity_type: 'request', entity_id: myReq, doc_type: 'medical_report',
-      title: 'تقرير الطبيب — جولة كسر', note: 'مطلوب قبل القرار', as_request: '1',
+      title: 'Doctor report — break tour', note: 'Requested before the decision', as_request: '1',
       back: `/approvals/${myReq}`,
     });
-    check('الموافقات بتطلب مستند من المشترك', [302, 303].includes(requestDoc.status), `status=${requestDoc.status}`);
+    check('Approvals requests a document from the member', [302, 303].includes(requestDoc.status), `status=${requestDoc.status}`);
 
     const reqPage2 = await S.member.get(`/member/requests/${myReq}`);
-    check('المشترك شايف المستند المطلوب', hasText(reqPage2.text, 'تقرير الطبيب — جولة كسر') && hasText(reqPage2.text, 'مطلوب'));
+    check('the member sees the requested document', hasText(reqPage2.text, 'Doctor report — break tour') && hasText(reqPage2.text, 'Requested'));
 
     const docIds = uniq(ids(reqPage2.text, /action="\/documents\/(\d+)\/status"/g));
     const docsList = await S.approvals.get('/documents');
     const allDocIds = uniq(ids(docsList.text, /action="\/documents\/(\d+)\/status"/g));
     const acceptId = allDocIds[0] || docIds[0];
-    check('الموافقات شايفة مستندات للمراجعة', Boolean(acceptId), `doc=${acceptId || 'مفيش'}`);
+    check('Approvals sees documents to review', Boolean(acceptId), `doc=${acceptId || 'none'}`);
     if (acceptId) {
       const accept = await S.approvals.post(`/documents/${acceptId}/status`, { status: 'accepted', back: '/documents' });
-      check('قبول المستند', [302, 303].includes(accept.status), `status=${accept.status}`);
+      check('accept the document', [302, 303].includes(accept.status), `status=${accept.status}`);
     }
 
     const uploadOther = await m2.post('/documents', {
-      entity_type: 'request', entity_id: myReq, doc_type: 'other', title: 'محاولة رفع على طلب حد تاني',
+      entity_type: 'request', entity_id: myReq, doc_type: 'other', title: 'attempt to upload on another accounts request',
     });
-    check('مشترك تاني مايقدرش يرفع مستند على طلب مش بتاعه', uploadOther.status === 404, `status=${uploadOther.status}`);
+    check('the second member cannot upload on another member request', uploadOther.status === 404, `status=${uploadOther.status}`);
   }
 
-  // ===== 6) صرف الأدوية =====
-  group('صرف أدوية من بوابة الصيدلية');
+  // ===== 6) Drug dispensing =====
+  group('dispense drugs from the pharmacy portal');
   const dispNew = await S.pharmacy.get('/dispense/new?member=EMP-1001');
-  check('شاشة الصرف بتفتح بكود المشترك', dispNew.status === 200 && hasText(dispNew.text, 'EMP-1001'), `status=${dispNew.status}`);
+  check('the dispense screen opens with the member code', dispNew.status === 200 && hasText(dispNew.text, 'EMP-1001'), `status=${dispNew.status}`);
   const drugIds = uniq(ids(dispNew.text, /name="drug_ids" value="(\d+)"/g));
-  check('كتالوج الأدوية ظاهر في الشاشة', drugIds.length > 0, `drugs=${drugIds.length}`);
+  check('the drug catalog is visible on the screen', drugIds.length > 0, `drugs=${drugIds.length}`);
 
   const wrongCode = await S.pharmacy.post('/dispense', {
     member_code: 'EMP-9999', drug_ids: drugIds[0] || '1', [`dose_${drugIds[0] || 1}`]: '1', [`times_${drugIds[0] || 1}`]: '1', [`days_${drugIds[0] || 1}`]: '30',
   });
   const wrongMsg = (wrongCode.text.match(/flash flash-\w+">([^<]+)</) || [])[1] || '';
-  check('كود مشترك غلط بيرجع 400 برسالة واضحة (مش 404)', wrongCode.status === 400 && hasText(wrongCode.text, 'كود المشترك'),
+  check('a wrong member code returns 400 with a clear message (not 404)', wrongCode.status === 400 && hasText(wrongCode.text, 'Member code'),
     `status=${wrongCode.status} msg=${wrongMsg.slice(0, 60)}`);
 
   if (drugIds.length) {
     const pick = drugIds[drugIds.length - 1];
     const disp = await S.pharmacy.post('/dispense', {
       member_code: 'EMP-1001', drug_ids: pick, [`dose_${pick}`]: '1', [`times_${pick}`]: '2', [`days_${pick}`]: '10',
-      note: 'صرف جولة الكسر', confirm_recent: '1',
+      note: 'Break tour dispense', confirm_recent: '1',
     });
-    check('صرف دواء لمشترك بكود صحيح', [302, 303].includes(disp.status), `status=${disp.status} ${disp.text.slice(0, 160)}`);
+    check('dispense a drug to a member with a valid code', [302, 303].includes(disp.status), `status=${disp.status} ${disp.text.slice(0, 160)}`);
     if ([302, 303].includes(disp.status)) {
       const receipt = await S.pharmacy.get(disp.location || '/dispense');
-      check('إيصال الصرف بيفتح وفيه كود DSP', receipt.status === 200 && hasText(receipt.text, 'DSP-'), `status=${receipt.status}`);
+      check('the dispense receipt opens and shows a DSP code', receipt.status === 200 && hasText(receipt.text, 'DSP-'), `status=${receipt.status}`);
     }
   }
 
-  // ===== 7) محاولات فتح بيانات حساب تاني =====
-  group('عزل البيانات: محاولات فتح بيانات حساب تاني');
+  // ===== 7) Attempts to open another accounts data =====
+  group('data isolation: attempts to open another accounts data');
   const memberReqPage = await S.member.get(`/member/requests/${myReq}`);
   const memberClaimNos = uniq(ids(memberReqPage.text, /(CLM-\d{4}-\d{4})/g));
   const otherRequest = await m2.get(`/member/requests/${myReq}`);
-  check('مشترك تاني: طلب مش بتاعه بيرجع 404', otherRequest.status === 404, `status=${otherRequest.status}`);
+  check('second member: another member request returns 404', otherRequest.status === 404, `status=${otherRequest.status}`);
   const otherClaimPage = await m2.get('/member/claims');
   const leaks = memberClaimNos.filter((no) => hasText(otherClaimPage.text, no));
-  check('مشترك تاني: مايشوفش مطالبات غيره', otherClaimPage.status === 200 && leaks.length === 0, `leaks=${leaks.join(',') || 'none'}`);
+  check('second member: cannot see another member claims', otherClaimPage.status === 200 && leaks.length === 0, `leaks=${leaks.join(',') || 'none'}`);
 
   const hospitalVisits = await S.hospital.get('/visits');
   const hospitalVisitId = uniq(ids(hospitalVisits.text, /\/visits\/(\d+)"/g))[0];
   const memberOnVisit = await m2.get(`/visits/${hospitalVisitId || 1}`);
-  check('مشترك تاني: كشف مش بتاعه بيرجع 404', memberOnVisit.status === 404, `status=${memberOnVisit.status} visit=${hospitalVisitId}`);
+  check('second member: another member encounter returns 404', memberOnVisit.status === 404, `status=${memberOnVisit.status} visit=${hospitalVisitId}`);
   const internalOnVisit = await S.internal.get(`/visits/${hospitalVisitId || 1}`);
-  check('مقدم خدمة تاني: كشف مش بتاعه بيرجع 404', internalOnVisit.status === 404, `status=${internalOnVisit.status}`);
+  check('another provider: an encounter that is not theirs returns 404', internalOnVisit.status === 404, `status=${internalOnVisit.status}`);
 
   const memberThreads = await S.member.get('/assistant');
   const memberThreadId = uniq(ids(memberThreads.text, /\/assistant\?thread=(\d+)/g))[0];
-  const memberThreadBody = 'ابعت نتائج أشعة الرنين للدكتور';
+  const memberThreadBody = 'Send the MRI results to the doctor';
   const otherThread = await m2.get(`/assistant?thread=${memberThreadId || 1}`);
-  check('مشترك تاني: محادثة مساعد مش بتاعته مايتعرضش محتواها',
+  check('second member: another account conversation content is not shown',
     otherThread.status === 200 && !hasText(otherThread.text, memberThreadBody), `status=${otherThread.status}`);
 
-  const postOtherThread = await m2.post('/assistant/message', { thread_id: memberThreadId || 1, body: 'محاولة كتابة في محادثة حد تاني' });
-  check('مشترك تاني: مايقدرش يكتب في محادثة مساعد مش بتاعته', postOtherThread.status === 404, `status=${postOtherThread.status}`);
+  const postOtherThread = await m2.post('/assistant/message', { thread_id: memberThreadId || 1, body: 'attempt to write in another accounts conversation' });
+  check('second member: cannot write in another account conversation', postOtherThread.status === 404, `status=${postOtherThread.status}`);
 
-  // آي دي حساب member@demo.local من شاشة المسؤول (عشان نجرب إرسال رسالة لحساب مشترك تاني)
+  // The member@demo.local account id from the admin screen (to try messaging another member account)
   const memberRow = (adminUsers.text.split('<tr').find((b) => hasText(b, 'member@demo.local')) || '');
   const memberId = (memberRow.match(/\/admin\/users\/(\d+)\/toggle/) || [])[1] || '4';
   const sendToOtherMember = await m2.post('/assistant/actions/send', {
-    peer_user_id: memberId, body: 'رسالة من حساب مشترك تاني لمشترك أول',
+    peer_user_id: memberId, body: 'a message from a second member account to the first member',
   });
-  check('مشترك مايقدرش يبعت رسالة لحساب مشترك تاني من المساعد', [400, 403, 404].includes(sendToOtherMember.status),
+  check('a member cannot message another member account from the assistant', [400, 403, 404].includes(sendToOtherMember.status),
     `status=${sendToOtherMember.status}`);
 
   const answerMissing = await m2.post('/assistant/exchanges/999999/answer', {});
-  check('محادثة مساعد غير موجودة بترجع 404 مش 500', answerMissing.status === 404, `status=${answerMissing.status}`);
+  check('a missing assistant conversation returns 404 not 500', answerMissing.status === 404, `status=${answerMissing.status}`);
 
   const dispList = await S.pharmacy.get('/dispense');
   const dispId = uniq(ids(dispList.text, /\/dispense\/(\d+)"/g))[0];
   const otherDisp = await m2.get(`/dispense/${dispId || 1}`);
-  check('مشترك تاني: صرف مش بتاعه بيرجع 404', otherDisp.status === 404, `status=${otherDisp.status}`);
+  check('second member: another member dispense returns 404', otherDisp.status === 404, `status=${otherDisp.status}`);
 
   const codeForOther = svcCodes[0];
   const svcByOther = await m2.get(`/s/${codeForOther}`);
-  check('مشترك تاني: كود خدمة مش بتاعته بيرجع 404', svcByOther.status === 404, `status=${svcByOther.status}`);
+  check('second member: a service code that is not theirs returns 404', svcByOther.status === 404, `status=${svcByOther.status}`);
 
   const hospitalReqIds = uniq(ids((await S.hospital.get('/portal/requests')).text, /\/portal\/requests\/(\d+)"/g));
   const portalOther = await S.internal.get(`/portal/requests/${hospitalReqIds[0] || 1}`);
-  check('مقدم خدمة تاني: طلب مش بتاعه في البوابة بيرجع 404', portalOther.status === 404, `status=${portalOther.status}`);
+  check('another provider: a request that is not theirs in the portal returns 404', portalOther.status === 404, `status=${portalOther.status}`);
 
   const hospitalClaims = uniq(ids((await S.hospital.get('/portal/claims')).text, /\/portal\/claims\/(\d+)"/g));
   const claimOther = await S.internal.get(`/portal/claims/${hospitalClaims[0] || 1}`);
-  check('مقدم خدمة تاني: مطالبة مش بتاعته في البوابة بيرجع 404', claimOther.status === 404, `status=${claimOther.status}`);
+  check('another provider: a claim that is not theirs in the portal returns 404', claimOther.status === 404, `status=${claimOther.status}`);
 
   const crossBatch = await S.internal.post('/batches', { claim_ids: hospitalClaims.slice(0, 2) });
-  check('مقدم خدمة مايقدرش يقدّم باتش بمطالبات مقدم تاني', crossBatch.status === 400, `status=${crossBatch.status}`);
+  check('a provider cannot submit a batch with another provider claims', crossBatch.status === 400, `status=${crossBatch.status}`);
 
   const adminOnMember = await S.admin.get(`/member/requests/${myReq}`);
-  check('المسؤول مايدخلش بوابة المشترك', adminOnMember.status === 403, `status=${adminOnMember.status}`);
+  check('the administrator cannot open the member portal', adminOnMember.status === 403, `status=${adminOnMember.status}`);
 
-  // ===== 8) المساعد =====
-  group('مساعد الحساب');
+  // ===== 8) Assistant =====
+  group('account assistant');
   const asstHome = await S.member.get('/assistant');
-  check('صفحة المساعد بتفتح للمشترك', asstHome.status === 200);
-  const summaryMsg = await S.member.post('/assistant/message', { body: 'ملخص حسابي' });
-  check('المساعد بيرد على «ملخص حسابي»', [302, 303].includes(summaryMsg.status), `status=${summaryMsg.status}`);
+  check('the assistant page opens for the member', asstHome.status === 200);
+  const summaryMsg = await S.member.post('/assistant/message', { body: 'account summary' });
+  check('the assistant answers "account summary"', [302, 303].includes(summaryMsg.status), `status=${summaryMsg.status}`);
   const asstAfter = await S.member.get('/assistant');
-  check('الرد ظاهر في المحادثة', hasText(asstAfter.text, 'طلب مفتوح') || hasText(asstAfter.text, 'مطالبة'), '');
+  check('the reply appears in the conversation', hasText(asstAfter.text, 'open request') || hasText(asstAfter.text, 'claim'), '');
 
-  const rulesMsg = await S.member.post('/assistant/message', { body: 'قواعد الرنين المغناطيسي' });
+  const rulesMsg = await S.member.post('/assistant/message', { body: 'rules for RAD-MRI' });
   const asstRules = await S.member.get('/assistant');
-  check('المساعد بيرد بقواعد الخدمة والمستندات', hasText(asstRules.text, 'موافقة مسبقة') && hasText(asstRules.text, 'المستندات المطلوبة'));
+  check('the assistant answers with the service rules and documents', hasText(asstRules.text, 'Pre-approval') && hasText(asstRules.text, 'Required documents'));
 
   const peerTargets = optionsOf(asstHome.text, 'peer_user_id');
   const sendPeer = peerTargets.length
-    ? await S.member.post('/assistant/actions/send', { peer_user_id: peerTargets[0], body: 'ابعت نتائج التحليل للدكتور', entity_id: myReq })
+    ? await S.member.post('/assistant/actions/send', { peer_user_id: peerTargets[0], body: 'Send the lab results to the doctor', entity_id: myReq })
     : { status: 0 };
-  check('إرسال رسالة لمساعد مقدم الخدمة', [302, 303].includes(sendPeer.status), `status=${sendPeer.status}`);
+  check('send a message to the provider assistant', [302, 303].includes(sendPeer.status), `status=${sendPeer.status}`);
 
   const bookAppt = await S.member.post('/assistant/actions/appointment', {
-    provider_id: optionsOf(asstHome.text, 'provider_id')[0] || 1, date: today(), time: '10:30', note: 'موعد جولة كسر',
+    provider_id: optionsOf(asstHome.text, 'provider_id')[0] || 1, date: today(), time: '10:30', note: 'Break tour appointment',
   });
-  check('حجز موعد من المساعد', [302, 303].includes(bookAppt.status), `status=${bookAppt.status}`);
+  check('book an appointment from the assistant', [302, 303].includes(bookAppt.status), `status=${bookAppt.status}`);
 
-  const askResults = await S.member.post('/assistant/ask-results', { visit_code: visitNo || 'VIS-0000-0000', question: 'إيه نتيجة التحليل؟' });
-  check('سؤال مساعد الدكتور عن كشف (كود الكشف) بيتقبل', [302, 303].includes(askResults.status), `status=${askResults.status}`);
+  const askResults = await S.member.post('/assistant/ask-results', { visit_code: visitNo || 'VIS-0000-0000', question: 'What is the lab result?' });
+  check('asking the doctor assistant about an encounter (encounter code) is accepted', [302, 303].includes(askResults.status), `status=${askResults.status}`);
 
-  // ===== 9) فحص عميق: أهلية الباتش، حدود السداد، صلاحيات الوثائق، عزل القوائم =====
-  group('فحص عميق: أهلية الباتش وحدود السداد');
+  // ===== 9) Deep check: batch eligibility, payment limits, document permissions, list isolation =====
+  group('deep check: batch eligibility and payment limits');
   const providerKeys = ['ortho', 'internal', 'hospital', 'pharmacy'];
   const allPending = [];
   for (const key of providerKeys) {
@@ -472,22 +472,22 @@ async function main() {
   const rejectedList = await S.claims.get('/claims?tab=rejected');
   const rejectedIds = uniq(ids(rejectedList.text, /\/claims\/(\d+)"/g));
   const paidInPending = rejectedIds.filter((r) => allPending.includes(r));
-  check('مطالبة مرفوضة مش بتظهر كجاهزة للباتش', paidInPending.length === 0, `rejectedInPending=${paidInPending.join(',') || 'none'}`);
+  check('a rejected claim does not appear as ready for a batch', paidInPending.length === 0, `rejectedInPending=${paidInPending.join(',') || 'none'}`);
 
   const calculatedList = await S.claims.get('/claims?tab=calculated');
   const calcId = uniq(ids(calculatedList.text, /\/claims\/(\d+)"/g))[0];
   if (calcId) {
     const calcPage = await S.claims.get(`/claims/${calcId}`);
-    const rem = money(calcPage.text, 'المتبقي');
+    const rem = money(calcPage.text, 'Remaining');
     const tooMuch = await S.claims.post(`/claims/${calcId}/pay`, { mode: 'partial', amount: (((rem || 0) + 10000) / 100).toFixed(2), method: 'cash' });
-    check('سداد جزئي أكبر من المتبقي بيترفض بـ400', tooMuch.status === 400, `status=${tooMuch.status} remaining=${rem}`);
+    check('a partial payment above the remainder is rejected with 400', tooMuch.status === 400, `status=${tooMuch.status} remaining=${rem}`);
     const zero = await S.claims.post(`/claims/${calcId}/pay`, { mode: 'partial', amount: '0', method: 'cash' });
-    check('سداد جزئي بصفر بيترفض بـ400', zero.status === 400, `status=${zero.status}`);
+    check('a zero partial payment is rejected with 400', zero.status === 400, `status=${zero.status}`);
   }
 
   const provOptsAll = optionsOf((await S.claims.get('/payments')).text, 'provider');
   let crossProvider = { status: 0 };
-  let crossInfo = 'مفيش مطالبات مفتوحة';
+  let crossInfo = 'none open claims';
   for (const pid of provOptsAll) {
     const other = await S.claims.get(`/payments?provider=${pid}`);
     const otherClaims = checkboxes(other.text, 'claim_ids');
@@ -499,13 +499,13 @@ async function main() {
     crossInfo = `claim=${otherClaims[0]} own=${pid} sentAs=${wrongProvider} status=${crossProvider.status}`;
     break;
   }
-  check('دفعة مجمعة بمطالبة مش تابعة لمقدم الخدمة بتترفض', [400, 404].includes(crossProvider.status), crossInfo);
+  check('a batch with a claim from another provider is rejected', [400, 404].includes(crossProvider.status), crossInfo);
 
-  group('فحص عميق: صلاحيات الوثائق وعزل القوائم');
+  group('deep check: document permissions and list isolation');
   const viewerEmail = 'docsviewer@demo.local';
   if (!hasText(adminUsers.text, viewerEmail)) {
     await S.admin.post('/admin/users', {
-      full_name: 'مراجع وثائق', email: viewerEmail, role: 'claims', password: PASSWORD, employee_no: null,
+      full_name: 'Documents reviewer', email: viewerEmail, role: 'claims', password: PASSWORD, employee_no: null,
     });
   }
   const usersPage2 = await S.admin.get('/admin/users');
@@ -517,46 +517,46 @@ async function main() {
     });
     const viewer = new Sess('docsviewer', viewerEmail, PASSWORD);
     const vlogin = await viewer.login();
-    check('دخول حساب «مراجع وثائق» بصلاحية عرض بس', vlogin.ok, `status=${vlogin.status}`);
+    check('sign in as a documents reviewer with view-only permission', vlogin.ok, `status=${vlogin.status}`);
     const vDocs = await viewer.get('/documents');
-    check('حساب عرض بس يقدر يفتح قائمة الوثائق', vDocs.status === 200, `status=${vDocs.status}`);
+    check('a view-only account can open the documents list', vDocs.status === 200, `status=${vDocs.status}`);
     const vPost = await viewer.post('/documents', {
-      entity_type: 'request', entity_id: myReq || 1, doc_type: 'other', title: 'محاولة إضافة بموديول عرض بس',
+      entity_type: 'request', entity_id: myReq || 1, doc_type: 'other', title: 'attempt to add with a view-only module',
     });
-    check('حساب عرض بس مايقدرش يضيف مستند (403)', vPost.status === 403, `status=${vPost.status}`);
+    check('a view-only account cannot add a document (403)', vPost.status === 403, `status=${vPost.status}`);
     const docIdsForReview = uniq(ids(vDocs.text, /action="\/documents\/(\d+)\/status"/g));
     if (docIdsForReview.length) {
       const vReview = await viewer.post(`/documents/${docIdsForReview[0]}/status`, { status: 'accepted' });
-      check('حساب عرض بس مايقدرش يراجع مستند (403)', vReview.status === 403, `status=${vReview.status}`);
+      check('a view-only account cannot review a document (403)', vReview.status === 403, `status=${vReview.status}`);
     }
   }
 
   const m2Visits = await m2.get('/visits');
-  check('مشترك تاني: قائمة الكشوف مافيهاش كشف مش بتاعه', !hasText(m2Visits.text, visitNo || '###'), `status=${m2Visits.status}`);
+  check('second member: the encounter list holds no other member encounter', !hasText(m2Visits.text, visitNo || '###'), `status=${m2Visits.status}`);
   const m2Docs = await m2.get('/documents');
-  check('مشترك تاني: قائمة الوثائق مافيهاش مستندات غيره', !hasText(m2Docs.text, 'تحليل صورة دم — جولة كسر'), `status=${m2Docs.status}`);
+  check('second member: the documents list holds no other member documents', !hasText(m2Docs.text, 'Blood count — break tour'), `status=${m2Docs.status}`);
   const m2Preauth = await m2.get('/preauth/1');
-  check('مشترك تاني: موافقة مسبقة مش بتاعته بترجع 404', m2Preauth.status === 404, `status=${m2Preauth.status}`);
+  check('second member: a pre-approval that is not theirs returns 404', m2Preauth.status === 404, `status=${m2Preauth.status}`);
   const m2Notify = await m2.get('/notifications');
-  check('مشترك تاني: إشعاراته مافيهاش إشعارات غيره', !hasText(m2Notify.text, 'تم حساب مطالبتك'), `status=${m2Notify.status}`);
+  check('second member: notifications hold no other member notifications', !hasText(m2Notify.text, 'Your claim'), `status=${m2Notify.status}`);
 
-  group('فحص عميق: محادثة المساعد بين المشترك والطبيب');
+  group('deep check: the assistant conversation between member and doctor');
   const orthoAsst = await S.ortho.get('/assistant');
   const exId = uniq(ids(orthoAsst.text, /\/assistant\/exchanges\/(\d+)\/answer/g))[0];
-  check('مساعد الطبيب شايف سؤال المشترك', Boolean(exId), `exchange=${exId || 'مفيش'}`);
+  check('the doctor assistant sees the member question', Boolean(exId), `exchange=${exId || 'none'}`);
   if (exId) {
     const ans = await S.ortho.post(`/assistant/exchanges/${exId}/answer`, {});
-    check('الطبيب بيرد على سؤال الكشف', [302, 303].includes(ans.status), `status=${ans.status}`);
+    check('the doctor answers the encounter question', [302, 303].includes(ans.status), `status=${ans.status}`);
     const memberAsst = await S.member.get('/assistant');
-    check('رد الطبيب وصل لمحادثة المشترك', hasText(memberAsst.text, 'بخصوص الكشف'), '');
+    check('the doctor reply reached the member conversation', hasText(memberAsst.text, 'encounter'), '');
     const m2Answer = await m2.post(`/assistant/exchanges/${exId}/answer`, {});
     const m2Asst = await m2.get('/assistant');
-    check('مشترك تاني مايقدرش يرد على محادثة غيره', [302, 303].includes(m2Answer.status) && !hasText(m2Asst.text, 'بخصوص الكشف'), `status=${m2Answer.status}`);
+    check('the second member cannot answer another account conversation', [302, 303].includes(m2Answer.status) && !hasText(m2Asst.text, 'question about encounter'), `status=${m2Answer.status}`);
   }
 
-  // ===== 10) ملخص =====
+  // ===== 10) Summary =====
   const failed = results.filter((r) => !r.ok);
-  console.log(`\n===== ملخص: ${results.length - failed.length}/${results.length} ناجح، ${failed.length} فاشل =====`);
+  console.log(`\n===== Summary: ${results.length - failed.length}/${results.length} passed, ${failed.length} failed =====`);
   if (failed.length) {
     for (const f of failed) console.log(`FAIL [${f.group}] ${f.name} — ${f.info}`);
   }
@@ -564,6 +564,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('السكربت وقع:', err);
+  console.error('script crashed:', err);
   process.exit(2);
 });

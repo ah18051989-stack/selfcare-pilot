@@ -1,40 +1,40 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>طلب موافقة جديد</h1>
+    <h1>New approval request</h1>
     <p class="muted">
       <%= provider.name %> — <%= PROVIDER_TYPES[provider.type] || provider.type %>.
-      الطلب بيتسجل باسم المشترك، ويظهر في طابور الموافقات وفي حسابه، وبيتحسب بقواعد الموافقة المسبقة والحدود.
+      The request is recorded under the member, appears in the Approvals queue and on the member account, and is checked against pre-approval rules and annual limits.
     </p>
   </div>
-  <a class="btn btn-outline" href="/portal/requests">رجوع للطلبات</a>
+  <a class="btn btn-outline" href="/portal/requests">Back to requests</a>
 </div>
 
 <% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>بيانات الطلب</h2>
+    <h2>Request details</h2>
     <form method="post" action="/portal/requests" class="stack" id="provider-request-form">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="form-grid">
         <label>
-          <span>المشترك</span>
+          <span>Member</span>
           <select name="member_id" id="member_id" required>
-            <option value="">— اختار —</option>
+            <option value="">— Select —</option>
             <% members.forEach((m) => { %>
               <option value="<%= m.id %>" <%= String(form.member_id || '') === String(m.id) ? 'selected' : '' %>>
                 <%= m.full_name %><%= m.employee_no ? ' — ' + m.employee_no : '' %>
               </option>
             <% }) %>
           </select>
-          <small class="hint"><%= restrictedToLinked ? 'الطبيب بيعمل طلبات لمشتركيه (اللي ليهم طلب أو موعد عنده).' : 'المستشفى/الجهة تقدر تعمل طلب لأي مشترك.' %></small>
+          <small class="hint"><%= restrictedToLinked ? 'Doctors can raise requests for their own members (those with a request or appointment with them).' : 'The hospital or facility can raise a request for any member.' %></small>
         </label>
 
         <label>
-          <span>الخدمة (من قائمة أسعارك)</span>
+          <span>Service (from your price list)</span>
           <select name="service_id" id="service_id" required>
-            <option value="">— اختار —</option>
+            <option value="">— Select —</option>
             <% prices.forEach((row) => { %>
               <option value="<%= row.service.id %>"
                 data-price="<%= row.price %>"
@@ -51,39 +51,39 @@
         </label>
 
         <label>
-          <span>التكلفة التقديرية (ج.م)</span>
+          <span>Estimated cost (EGP)</span>
           <input name="amount" id="amount" dir="ltr" inputmode="decimal" required
                  value="<%= form.amount || '' %>" placeholder="1200.00">
         </label>
 
         <label>
-          <span>ملاحظات (اختياري)</span>
-          <input name="notes" maxlength="400" value="<%= form.notes || '' %>" placeholder="مثال: الجلسات هتبدأ الأسبوع الجاي">
+          <span>Notes (optional)</span>
+          <input name="notes" maxlength="400" value="<%= form.notes || '' %>" placeholder="e.g. Sessions start next week">
         </label>
       </div>
 
       <label>
-        <span>التشخيص والتوصية الطبية</span>
+        <span>Diagnosis and medical recommendation</span>
         <textarea name="diagnosis" maxlength="900" required
-          placeholder="الشكوى والتشخيص وطلب الطبيب…"><%= form.diagnosis || '' %></textarea>
-        <small class="hint">الحد الأقصى 900 حرف. الطلب بيتبعت لقسم الموافقات فورًا.</small>
+          placeholder="Complaint, diagnosis and doctor request…"><%= form.diagnosis || '' %></textarea>
+        <small class="hint">Up to 900 characters. The request goes to Approvals immediately.</small>
       </label>
 
       <div class="form-actions">
-        <button class="btn btn-primary" type="submit">تسجيل الطلب</button>
-        <a class="btn btn-outline" href="/portal/requests">إلغاء</a>
+        <button class="btn btn-primary" type="submit">Record request</button>
+        <a class="btn btn-outline" href="/portal/requests">Cancel</a>
       </div>
     </form>
   </div>
 
   <div class="card">
-    <h2>قواعد الطلب</h2>
+    <h2>Request rules</h2>
     <div id="rules-box" class="rules-box">
-      <p class="muted">اختار المشترك والخدمة عشان تشوف القواعد والتحمّل التقديري.</p>
+      <p class="muted">Select the member and service to see the rules and estimated share.</p>
     </div>
     <p class="hint">
-      القواعد بتتطبق تلقائيًا: الخدمة اللي مش محتاجة موافقة مسبقة بتتوافق فورًا وبتتولّد مطالبة،
-      والخدمة اللي محتاجة موافقة بتروح لقسم الموافقات، وتجاوز الحد السنوي بيتسجّل كتنبيه في الطلب.
+      Rules apply automatically: a service that needs no pre-approval is approved instantly and creates a claim,
+      a service that needs approval goes to Approvals, and exceeding the annual limit is recorded as a warning on the request.
     </p>
   </div>
 </div>
@@ -104,12 +104,12 @@
     var box = document.getElementById('rules-box');
     if (!member || !service || !box) return;
 
-    function fmt(p) { return (Number(p) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ج.م'; }
+    function fmt(p) { return (Number(p) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' EGP'; }
 
     function render() {
       var opt = service.options[service.selectedIndex];
       if (!opt || !opt.value) {
-        box.innerHTML = '<p class="muted">اختار المشترك والخدمة عشان تشوف القواعد والتحمّل التقديري.</p>';
+        box.innerHTML = '<p class="muted">Select the member and service to see the rules and estimated share.</p>';
         return;
       }
       var price = Number(opt.getAttribute('data-price'));
@@ -126,23 +126,23 @@
       if (cap !== null) shareAmount = Math.min(shareAmount, cap);
 
       var rows = [];
-      rows.push(['سعر الخدمة عندك', fmt(price) + (source === 'provider' ? ' (سعر خاص)' : source === 'parent' ? ' (سعر المستشفى)' : ' (سعر التعاقد)')]);
-      rows.push(['تحمّل المريض', (share * 100).toFixed(1) + '%' + (cap !== null ? ' بحد أقصى ' + fmt(cap) : '')]);
+      rows.push(['Your price for the service', fmt(price) + (source === 'provider' ? ' (own price)' : source === 'parent' ? ' (hospital price)' : ' (contract price)')]);
+      rows.push(['Patient share', (share * 100).toFixed(1) + '%' + (cap !== null ? ' capped at ' + fmt(cap) : '')]);
       var authNo = member.value && auths[member.value] ? auths[member.value][opt.value] : null;
-      rows.push(['موافقة مسبقة', authNo
-        ? 'متغطية بالموافقة ' + authNo + ' — بيتوافق فورًا وبتتولّد مطالبة'
-        : preapproval ? 'مطلوبة — الطلب بيروح لقسم الموافقات' : 'مش مطلوبة — بيتوافق تلقائيًا وبتتولّد مطالبة']);
-      rows.push(['الحد السنوي', limit ? limit + ' مرة — استُهلك ' + used : 'مفيش حد محدد']);
-      if (shareAmount) rows.push(['التحمّل التقديري للمريض', fmt(shareAmount)]);
+      rows.push(['Pre-approval', authNo
+        ? 'Covered by pre-approval ' + authNo + ' — approved instantly and a claim is created'
+        : preapproval ? 'Required — the request goes to Approvals' : 'Not required — approved automatically and a claim is created']);
+      rows.push(['Annual limit', limit ? limit + ' time(s) — used ' + used : 'No limit set']);
+      if (shareAmount) rows.push(['Estimated patient share', fmt(shareAmount)]);
 
       var html = '<table class="breakdown"><tbody>';
       rows.forEach(function (r) { html += '<tr><td>' + r[0] + '</td><td class="num">' + r[1] + '</td></tr>'; });
       html += '</tbody></table>';
       if (authNo) {
-        html += '<div class="flash flash-ok" style="margin-top:.7rem">المشترك عنده موافقة مسبقة سارية (' + authNo + ') بتغطي الخدمة دي — الطلب هيتوافق فورًا وبيتخصم منها.</div>';
+        html += '<div class="flash flash-ok" style="margin-top:.7rem">The member has an active pre-approval (' + authNo + ') covering this service — the request is approved instantly and deducted from it.</div>';
       }
       if (limit && used >= limit) {
-        html += '<div class="flash flash-warn" style="margin-top:.7rem">المشترك استهلك الحد السنوي للخدمة دي (' + used + ' من ' + limit + '). الطلب هيتسجل بتنبيه لقسم الموافقات.</div>';
+        html += '<div class="flash flash-warn" style="margin-top:.7rem">The member has used the annual limit for this service (' + used + ' of ' + limit + '). The request will be recorded with a warning for Approvals.</div>';
       }
       box.innerHTML = html;
     }

@@ -24,7 +24,7 @@ export default function preAuthRoutes(db) {
 
   const canIssue = (user) => ['approvals', 'admin'].includes(user.role);
 
-  // ===== القائمة =====
+  // ===== List =====
   r.get('/', (req, res) => {
     const user = req.user;
     const filters = [];
@@ -67,7 +67,7 @@ export default function preAuthRoutes(db) {
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
     const providers = q.all(db, 'SELECT * FROM providers WHERE active = 1 ORDER BY name');
     res.render('preauth/index', {
-      title: 'الموافقات المسبقة',
+      title: 'Pre-Approvals',
       rows: withServices, counts: counts || {}, status,
       members, services, providers,
       PREAUTH_KIND, PREAUTH_STATUS, authStateLabel,
@@ -81,38 +81,38 @@ export default function preAuthRoutes(db) {
     });
   });
 
-  // ===== إصدار موافقة مسبقة =====
+  // ===== Issue a pre-approval =====
   r.post('/', requirePerm('preauth', 'create'), (req, res) => {
-    if (!canIssue(req.user)) throw new HttpError(403, 'إصدار الموافقات المسبقة من صلاحيات قسم الموافقات أو المسؤول.');
-    const memberId = id(req.body.member_id, { field: 'المشترك' });
+    if (!canIssue(req.user)) throw new HttpError(403, 'Issuing pre-approvals requires the Approvals or administrator permission.');
+    const memberId = id(req.body.member_id, { field: 'member' });
     const member = q.get(db, `SELECT * FROM users WHERE id = ? AND role = 'member'`, memberId);
-    if (!member) throw new HttpError(404, 'المشترك غير موجود.');
+    if (!member) throw new HttpError(404, 'Member not found.');
 
     const rawServices = req.body.service_ids;
     const serviceIds = (Array.isArray(rawServices) ? rawServices : [rawServices])
       .flatMap((v) => String(v == null ? '' : v).split(','))
       .map((v) => Number(v))
       .filter((n) => Number.isInteger(n) && n > 0);
-    if (!serviceIds.length) throw new HttpError(400, 'اختار خدمة واحدة على الأقل.');
+    if (!serviceIds.length) throw new HttpError(400, 'Select at least one service.');
     const services = serviceIds.map((sid) => q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', sid));
-    if (services.some((s) => !s)) throw new HttpError(400, 'فيه خدمة غير متاحة في الاختيار.');
+    if (services.some((s) => !s)) throw new HttpError(400, 'A selected service is not available.');
 
     const providerRaw = String(req.body.provider_id || '').trim();
     let providerId = null;
     if (providerRaw) {
-      providerId = id(providerRaw, { field: 'مقدم الخدمة' });
+      providerId = id(providerRaw, { field: 'provider' });
       const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', providerId);
-      if (!provider) throw new HttpError(404, 'مقدم الخدمة غير موجود.');
+      if (!provider) throw new HttpError(404, 'Provider not found.');
     }
 
-    const kind = oneOf(req.body.kind, Object.keys(PREAUTH_KIND), { field: 'نوع الموافقة' });
-    const validFrom = text(req.body.valid_from, { field: 'من تاريخ', max: 10 });
-    const validTo = text(req.body.valid_to, { field: 'إلى تاريخ', max: 10 });
+    const kind = oneOf(req.body.kind, Object.keys(PREAUTH_KIND), { field: 'approval type' });
+    const validFrom = text(req.body.valid_from, { field: 'valid from', max: 10 });
+    const validTo = text(req.body.valid_to, { field: 'valid to', max: 10 });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(validTo)) {
-      throw new HttpError(400, 'تواريخ الموافقة غير صحيحة.');
+      throw new HttpError(400, 'The approval dates are not valid.');
     }
-    if (validTo < validFrom) throw new HttpError(400, 'تاريخ النهاية لازم يكون بعد البداية.');
-    const reason = text(req.body.reason, { field: 'السبب/التشخيص', max: 500, min: 5 });
+    if (validTo < validFrom) throw new HttpError(400, 'The end date must be after the start date.');
+    const reason = text(req.body.reason, { field: 'reason/diagnosis', max: 500, min: 5 });
     const notes = String(req.body.notes || '').trim().slice(0, 500) || null;
 
     let quantityLimit;
@@ -121,21 +121,21 @@ export default function preAuthRoutes(db) {
     if (kind === 'chronic') {
       const monthly = Number(req.body.monthly_count || 0);
       if (!Number.isInteger(monthly) || monthly <= 0 || monthly > 31) {
-        throw new HttpError(400, 'عدد الصرف في الشهر لازم رقم من 1 إلى 31.');
+        throw new HttpError(400, 'Dispenses per month must be a number from 1 to 31.');
       }
       monthlyCount = monthly;
       quantityLimit = months * monthly;
     } else {
       const qty = Number(req.body.quantity_limit || 1);
       if (!Number.isInteger(qty) || qty <= 0 || qty > 999) {
-        throw new HttpError(400, 'عدد المرات لازم رقم من 1 إلى 999.');
+        throw new HttpError(400, 'The number of uses must be a number from 1 to 999.');
       }
       quantityLimit = qty;
     }
 
     const capRaw = String(req.body.amount_cap || '').trim();
     const cap = capRaw ? parseAmountToPiasters(capRaw) : null;
-    if (capRaw && !cap) throw new HttpError(400, 'السقف المالي غير صحيح (سيبه فاضي لو مفيش سقف).');
+    if (capRaw && !cap) throw new HttpError(400, 'The financial cap is not valid (leave it empty if there is no cap).');
 
     const created = tx(db, () => {
       const ins = q.run(db, `INSERT INTO pre_authorizations
@@ -153,27 +153,27 @@ export default function preAuthRoutes(db) {
         { auth_no: authNo, memberId, services: services.map((s) => s.code), kind, validFrom, validTo, quantityLimit, cap });
 
       notify(db, memberId, {
-        title: `موافقة مسبقة جديدة ${authNo}`,
-        body: `${PREAUTH_KIND[kind]}: ${services.map((s) => s.name).join('، ')} — سارية من ${validFrom} إلى ${validTo} بعدد ${quantityLimit} مرة.`,
+        title: `New pre-approval ${authNo}`,
+        body: `${PREAUTH_KIND[kind]}: ${services.map((s) => s.name).join(', ')} — valid from ${validFrom} to ${validTo}, ${quantityLimit} use(s).`,
         link: '/preauth',
       });
       if (providerId) {
         notifyProvider(db, providerId, {
-          title: `موافقة مسبقة ${authNo} للمشترك ${member.full_name}`,
-          body: `${services.map((s) => s.name).join('، ')} — سارية من ${validFrom} إلى ${validTo}. تقدر تستخدمها وقت تسجيل الطلب.`,
+          title: `Pre-approval ${authNo} for member ${member.full_name}`,
+          body: `${services.map((s) => s.name).join(', ')} — valid from ${validFrom} to ${validTo}. You can use it when submitting a request.`,
           link: '/preauth',
         });
       }
       return { id: ins.lastId, authNo };
     });
 
-    setFlash(db, req, `تم إصدار الموافقة المسبقة ${created.authNo}.`);
+    setFlash(db, req, `Pre-approval ${created.authNo} issued.`);
     res.redirect(303, `/preauth/${created.id}`);
   });
 
-  // ===== تفاصيل =====
+  // ===== Details =====
   r.get('/:id', (req, res) => {
-    const aid = id(req.params.id, { field: 'الموافقة' });
+    const aid = id(req.params.id, { field: 'approval' });
     const row = q.get(db, `SELECT pa.*, u.full_name AS member_name, u.employee_no, u.email AS member_email,
                                   p.name AS provider_name, cb.full_name AS created_by_name, cn.full_name AS canceled_by_name
                            FROM pre_authorizations pa
@@ -182,15 +182,15 @@ export default function preAuthRoutes(db) {
                            LEFT JOIN users cb ON cb.id = pa.created_by
                            LEFT JOIN users cn ON cn.id = pa.canceled_by
                            WHERE pa.id = ?`, aid);
-    if (!row) throw new HttpError(404, 'الموافقة المسبقة غير موجودة.');
+    if (!row) throw new HttpError(404, 'Pre-approval not found.');
     const user = req.user;
     if (user.role === 'member' && Number(row.member_id) !== Number(user.id)) {
-      throw new HttpError(404, 'الموافقة المسبقة غير موجودة.');
+      throw new HttpError(404, 'Pre-approval not found.');
     }
     if (user.role === 'provider') {
       const scope = providerScope(db, user.provider_id);
       if (row.provider_id && !scope.includes(Number(row.provider_id))) {
-        throw new HttpError(404, 'الموافقة المسبقة غير موجودة.');
+        throw new HttpError(404, 'Pre-approval not found.');
       }
     }
     const services = servicesOf(db, aid);
@@ -210,65 +210,65 @@ export default function preAuthRoutes(db) {
     });
   });
 
-  // ===== إلغاء =====
+  // ===== Cancel =====
   r.post('/:id/cancel', requirePerm('preauth', 'edit'), (req, res) => {
-    if (!canIssue(req.user)) throw new HttpError(403, 'إلغاء الموافقات المسبقة من صلاحيات قسم الموافقات أو المسؤول.');
-    const aid = id(req.params.id, { field: 'الموافقة' });
+    if (!canIssue(req.user)) throw new HttpError(403, 'Cancelling pre-approvals requires the Approvals or administrator permission.');
+    const aid = id(req.params.id, { field: 'approval' });
     const auth = q.get(db, 'SELECT * FROM pre_authorizations WHERE id = ?', aid);
-    if (!auth) throw new HttpError(404, 'الموافقة المسبقة غير موجودة.');
-    if (auth.status === 'canceled') throw new HttpError(409, 'الموافقة ملغية بالفعل.');
-    const reason = text(req.body.cancel_reason, { field: 'سبب الإلغاء', max: 400, min: 3 });
+    if (!auth) throw new HttpError(404, 'Pre-approval not found.');
+    if (auth.status === 'canceled') throw new HttpError(409, 'The approval is already cancelled.');
+    const reason = text(req.body.cancel_reason, { field: 'cancellation reason', max: 400, min: 3 });
     q.run(db, `UPDATE pre_authorizations SET status = 'canceled', canceled_by = ?, canceled_at = ?, cancel_reason = ?, updated_at = ?
                WHERE id = ?`, req.user.id, nowIso(), reason, nowIso(), aid);
     audit(db, req.user.id, 'preauth.canceled', 'pre_authorization', aid, { reason });
     notify(db, auth.member_id, {
-      title: `تم إلغاء الموافقة المسبقة ${auth.auth_no}`,
+      title: `Pre-approval ${auth.auth_no} cancelled`,
       body: reason,
       link: '/preauth',
     });
     if (auth.provider_id) {
       notifyProvider(db, auth.provider_id, {
-        title: `تم إلغاء الموافقة المسبقة ${auth.auth_no}`,
+        title: `Pre-approval ${auth.auth_no} cancelled`,
         body: reason,
         link: '/preauth',
       });
     }
-    setFlash(db, req, `تم إلغاء الموافقة ${auth.auth_no}.`);
+    setFlash(db, req, `Approval ${auth.auth_no} cancelled.`);
     res.redirect(303, `/preauth/${aid}`);
   });
 
-  // ===== تعديل =====
+  // ===== Edit =====
   r.post('/:id/update', requirePerm('preauth', 'edit'), (req, res) => {
-    if (!canIssue(req.user)) throw new HttpError(403, 'تعديل الموافقات المسبقة من صلاحيات قسم الموافقات أو المسؤول.');
-    const aid = id(req.params.id, { field: 'الموافقة' });
+    if (!canIssue(req.user)) throw new HttpError(403, 'Editing pre-approvals requires the Approvals or administrator permission.');
+    const aid = id(req.params.id, { field: 'approval' });
     const auth = q.get(db, 'SELECT * FROM pre_authorizations WHERE id = ?', aid);
-    if (!auth) throw new HttpError(404, 'الموافقة المسبقة غير موجودة.');
-    if (auth.status === 'canceled') throw new HttpError(409, 'الموافقة ملغية، مينفعش تتعدل.');
+    if (!auth) throw new HttpError(404, 'Pre-approval not found.');
+    if (auth.status === 'canceled') throw new HttpError(409, 'The approval is cancelled and cannot be edited.');
 
-    const validTo = text(req.body.valid_to, { field: 'إلى تاريخ', max: 10 });
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(validTo)) throw new HttpError(400, 'تاريخ النهاية غير صحيح.');
-    if (validTo < auth.valid_from) throw new HttpError(400, 'تاريخ النهاية لازم يكون بعد البداية.');
+    const validTo = text(req.body.valid_to, { field: 'valid to', max: 10 });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(validTo)) throw new HttpError(400, 'The end date is not valid.');
+    if (validTo < auth.valid_from) throw new HttpError(400, 'The end date must be after the start date.');
 
     let quantityLimit = Number(req.body.quantity_limit || auth.quantity_limit);
     if (!Number.isInteger(quantityLimit) || quantityLimit <= 0 || quantityLimit > 999) {
-      throw new HttpError(400, 'عدد المرات لازم رقم من 1 إلى 999.');
+      throw new HttpError(400, 'The number of uses must be a number from 1 to 999.');
     }
     if (quantityLimit < Number(auth.quantity_used)) {
-      throw new HttpError(400, `الموافقة استُخدمت ${auth.quantity_used} مرة، فمينفعش العدد يقل عن كده.`);
+      throw new HttpError(400, `The approval has been used ${auth.quantity_used} time(s), so the quantity cannot be lower than that.`);
     }
     const capRaw = String(req.body.amount_cap || '').trim();
     const cap = capRaw ? parseAmountToPiasters(capRaw) : null;
-    if (capRaw && !cap) throw new HttpError(400, 'السقف المالي غير صحيح.');
+    if (capRaw && !cap) throw new HttpError(400, 'The financial cap is not valid.');
     if (cap !== null && cap < Number(auth.amount_used_piasters)) {
-      throw new HttpError(400, 'السقف المالي أقل من المستهلك بالفعل.');
+      throw new HttpError(400, 'The financial cap is below what has already been consumed.');
     }
-    const reason = text(req.body.reason, { field: 'السبب/التشخيص', max: 500, min: 5 });
+    const reason = text(req.body.reason, { field: 'reason/diagnosis', max: 500, min: 5 });
     const notes = String(req.body.notes || '').trim().slice(0, 500) || null;
 
     q.run(db, `UPDATE pre_authorizations SET valid_to = ?, quantity_limit = ?, amount_cap_piasters = ?, reason = ?, notes = ?, updated_at = ?
                WHERE id = ?`, validTo, quantityLimit, cap, reason, notes, nowIso(), aid);
     audit(db, req.user.id, 'preauth.updated', 'pre_authorization', aid, { validTo, quantityLimit, cap });
-    setFlash(db, req, `تم تحديث الموافقة ${auth.auth_no}.`);
+    setFlash(db, req, `Approval ${auth.auth_no} updated.`);
     res.redirect(303, `/preauth/${aid}`);
   });
 

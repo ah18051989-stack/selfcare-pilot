@@ -2,21 +2,21 @@ import { q } from '../db/index.js';
 import { nextCode } from './codes.js';
 import { computeClaim } from './money.js';
 
-export const DRUG_FORMS = ['أقراص', 'كبسولات', 'شراب', 'قطرة عين', 'مرهم', 'حقن', 'بخاخ'];
-export const PACK_TYPES = ['علبة', 'شريط', 'زجاجة', 'أنبوبة'];
-export const UNIT_LABELS = ['قرص', 'كبسولة', 'مل', 'قطرة', 'جرعة', 'جرام'];
+export const DRUG_FORMS = ['Tablets', 'Capsules', 'Syrup', 'Eye drops', 'Ointment', 'Injection', 'Inhaler'];
+export const PACK_TYPES = ['Box', 'Strip', 'Bottle', 'Tube'];
+export const UNIT_LABELS = ['Tablet', 'Capsule', 'ml', 'Drop', 'Dose', 'Gram'];
 
 export const nextDrugCode = (db) => nextCode(db, { table: 'drugs', column: 'code', prefix: 'DRG' });
 
-// نوع الحساب: وحدات صلبة / سائل بالمل / قطرة
+// Unit type: solid units / liquid in ml / drops
 export const unitMode = (drug) => {
   const label = String(drug.unit_label || '');
-  if (label === 'قطرة') return 'drops';
-  if (label === 'مل') return 'liquid';
+  if (label === 'Drop') return 'drops';
+  if (label === 'ml') return 'liquid';
   return 'units';
 };
 
-// سعة العبوة بالوحدة الأساسية (قرص/مل/قطرة)
+// Pack capacity in base units (tablet/ml/drop)
 export const packCapacity = (drug) => {
   const packSize = Number(drug.pack_size || 0);
   if (unitMode(drug) === 'drops') {
@@ -25,7 +25,7 @@ export const packCapacity = (drug) => {
   return packSize;
 };
 
-// حساب الجرعة: جرعة × مرات × أيام = إجمالي الوحدات، وعدد العبوات الكاملة (تقريب لأعلى)
+// Dose calculation: dose × times × days = total units, and the number of full packs (rounded up)
 export function computePack(drug, { dosePerIntake = 1, timesPerDay = 1, days = 1 } = {}) {
   const dose = Math.max(0.01, Number(dosePerIntake) || 1);
   const times = Math.max(1, Math.min(24, Number(timesPerDay) || 1));
@@ -35,8 +35,8 @@ export function computePack(drug, { dosePerIntake = 1, timesPerDay = 1, days = 1
   const packs = Math.max(1, Math.ceil(totalUnits / capacity));
   return {
     mode: unitMode(drug),
-    unitLabel: drug.unit_label || 'وحدة',
-    packType: drug.pack_type || 'علبة',
+    unitLabel: drug.unit_label || 'Unit',
+    packType: drug.pack_type || 'Box',
     packSize: Number(drug.pack_size || 1),
     capacity,
     dosePerIntake: dose,
@@ -49,7 +49,7 @@ export function computePack(drug, { dosePerIntake = 1, timesPerDay = 1, days = 1
   };
 }
 
-// تحمّل المشترك على سطر دواء: نفس معادلة المطالبات (computeClaim) لكل عبوة، بحد أقصى للسطر
+// The member share on a drug line: the same formula as claims (computeClaim) per pack, capped per line
 export function lineShare(drug, packs = 1) {
   const contract = Number(drug.contract_price_piasters);
   const publicPrice = Number(drug.public_price_piasters) || contract;
@@ -83,9 +83,9 @@ export const loadDrug = (db, drugId) => q.get(db, 'SELECT * FROM drugs WHERE id 
 
 export const drugByCode = (db, code) => q.get(db, 'SELECT * FROM drugs WHERE code = ?', String(code || '').trim());
 
-// وصف العبوة للعرض: «علبة 30 قرص» / «زجاجة 100 مل»
+// Pack description for display: "Box of 30 tablets" / "Bottle of 100 ml"
 export const packLabel = (drug) => {
   const mode = unitMode(drug);
-  if (mode === 'drops') return `${drug.pack_type || 'زجاجة'} ${drug.pack_size} مل (${packCapacity(drug)} قطرة)`;
-  return `${drug.pack_type || 'علبة'} ${drug.pack_size} ${drug.unit_label || ''}`.trim();
+  if (mode === 'drops') return `${drug.pack_type || 'Bottle'} ${drug.pack_size} ml (${packCapacity(drug)} drops)`;
+  return `${drug.pack_type || 'Box'} ${drug.pack_size} ${drug.unit_label || ''}`.trim();
 };

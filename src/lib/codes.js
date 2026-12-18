@@ -1,10 +1,10 @@
 import { q } from '../db/index.js';
 
-// أكواد المنظومة: كود الكشف (VIS)، كود الخدمة/الموافقة (SVC)، باتش المطالبات (BT)
+// Platform codes: encounter code (VIS), service/approval code (SVC), claim batch (BT)
 export const yearOf = () => String(new Date().getFullYear());
 
 export function nextCode(db, { table, column, prefix, pad = 4 }) {
-  // بناخد أعلى رقم مستخدم فعلًا (مش آخر صف)، عشان الترتيب أو الحذف ما يعملوش تكرار
+  // Take the highest number actually in use (not the last row), so reordering or deleting never repeats one
   const rows = q.all(db, `SELECT ${column} AS c FROM ${table} WHERE ${column} LIKE ?`, `${prefix}-${yearOf()}-%`);
   let max = 0;
   for (const row of rows) {
@@ -18,5 +18,5 @@ export const nextVisitNo = (db) => nextCode(db, { table: 'visits', column: 'visi
 export const nextServiceCode = (db) => nextCode(db, { table: 'approval_requests', column: 'service_code', prefix: 'SVC' });
 export const nextBatchNo = (db) => nextCode(db, { table: 'claim_batches', column: 'batch_no', prefix: 'BT' });
 
-// رقم الإنفويس = كود الباتش + ترتيب الخدمة في الباتش
+// Invoice number = batch code + the service position within the batch
 export const invoiceNoFor = (batchNo, position) => `${batchNo}-${String(position).padStart(2, '0')}`;

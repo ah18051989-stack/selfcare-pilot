@@ -1,9 +1,9 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>الكشف <span class="num"><%= visit.visit_no %></span></h1>
+    <h1>Encounter <span class="num"><%= visit.visit_no %></span></h1>
     <p class="muted">
-      <%= visit.member_name %><% if (visit.employee_no) { %> (رقم وظيفي <span class="num"><%= visit.employee_no %></span>)<% } %>
+      <%= visit.member_name %><% if (visit.employee_no) { %> (employee no. <span class="num"><%= visit.employee_no %></span>)<% } %>
       — <%= visit.provider_name %><% if (visit.doctor_name) { %> / <%= visit.doctor_name %><% } %>
       — <span class="num"><%= visit.visit_date %></span>
     </p>
@@ -12,37 +12,37 @@
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">عدد الخدمات</div><div class="value"><%= services.length %></div></div>
-  <div class="stat"><div class="label">القيمة التقديرية</div><div class="value sm num"><%= formatEGP(totals) %></div></div>
-  <div class="stat"><div class="label">كود الكشف</div><div class="value sm num"><%= visit.visit_no %></div></div>
-  <div class="stat"><div class="label">مفتوح بواسطة</div><div class="value sm"><%= visit.created_by_name || '—' %></div></div>
+  <div class="stat"><div class="label">Services</div><div class="value"><%= services.length %></div></div>
+  <div class="stat"><div class="label">Estimated value</div><div class="value sm num"><%= formatEGP(totals) %></div></div>
+  <div class="stat"><div class="label">Encounter code</div><div class="value sm num"><%= visit.visit_no %></div></div>
+  <div class="stat"><div class="label">Opened by</div><div class="value sm"><%= visit.created_by_name || '—' %></div></div>
 </div>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>بيانات الكشف</h2>
+    <h2>Encounter details</h2>
     <dl class="kv">
-      <dt>الشكوى</dt><dd style="font-weight:400"><%= visit.complaint || '—' %></dd>
-      <dt>التشخيص</dt><dd style="font-weight:400"><%= visit.diagnosis || '—' %></dd>
-      <dt>خطة العلاج / الأوامر الطبية</dt><dd style="font-weight:400; white-space:pre-line"><%= visit.plan || '—' %></dd>
-      <% if (visit.notes) { %><dt>ملاحظات</dt><dd style="font-weight:400"><%= visit.notes %></dd><% } %>
-      <dt>تاريخ الفتح</dt><dd class="num"><%= formatDateTime(visit.created_at) %></dd>
+      <dt>Complaint</dt><dd style="font-weight:400"><%= visit.complaint || '—' %></dd>
+      <dt>Diagnosis</dt><dd style="font-weight:400"><%= visit.diagnosis || '—' %></dd>
+      <dt>Treatment plan / medical orders</dt><dd style="font-weight:400; white-space:pre-line"><%= visit.plan || '—' %></dd>
+      <% if (visit.notes) { %><dt>Notes</dt><dd style="font-weight:400"><%= visit.notes %></dd><% } %>
+      <dt>Opened on</dt><dd class="num"><%= formatDateTime(visit.created_at) %></dd>
     </dl>
   </div>
 
   <div class="card">
-    <h2>روابط سريعة</h2>
+    <h2>Quick links</h2>
     <p class="hint">
-      كود الكشف <span class="num"><%= visit.visit_no %></span> هو نفس الكود اللي بيظهر في كل حساب:
-      المشترك، مقدم الخدمة، الموافقات، والكليمز. وكل خدمة تحته ليها كود خدمة بيوصل لموافقتها ومطالعتها.
+      The encounter code <span class="num"><%= visit.visit_no %></span> is the same code on every account:
+      member, provider, Approvals and Claims. Every service under it has a service code that opens its approval and its claim.
     </p>
     <div class="actions-row">
-      <a class="btn btn-outline" href="/visits">كل الكشوف</a>
-      <% if (isStaff && can('claims', 'view')) { %><a class="btn btn-outline" href="/claims">الكليمز</a><% } else if (user.role === 'member') { %><a class="btn btn-outline" href="/member/claims">مطالباتي</a><% } %>
+      <a class="btn btn-outline" href="/visits">All encounters</a>
+      <% if (isStaff && can('claims', 'view')) { %><a class="btn btn-outline" href="/claims">Claims</a><% } else if (user.role === 'member') { %><a class="btn btn-outline" href="/member/claims">My claims</a><% } %>
       <% if (visit.status === 'open' && canOrder) { %>
       <form method="post" action="/visits/<%= visit.id %>/close" style="display:inline">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn btn-outline" type="submit">إقفال الكشف</button>
+        <button class="btn btn-outline" type="submit">Close encounter</button>
       </form>
       <% } %>
     </div>
@@ -51,15 +51,15 @@
 
 <div class="card">
   <div class="section-title">
-    <h2>خدمات الكشف</h2>
-    <span class="muted small"><%= services.length %> خدمة — كل خدمة بكودها</span>
+    <h2>Encounter services</h2>
+    <span class="muted small"><%= services.length %> service(s) — each with its own code</span>
   </div>
   <% if (!services.length) { %>
-    <div class="empty">لسه مفيش خدمات على الكشف ده.</div>
+    <div class="empty">No services on this encounter yet.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>كود الخدمة</th><th>الخدمة</th><th>النتيجة / المكتوب</th><th>مقدم الخدمة</th><th>الحالة</th><th>القيمة</th><th>الطلب</th><th>المطالبة</th><th>رقم الإنفويس</th><th>الباتش</th></tr></thead>
+      <thead><tr><th>Service code</th><th>Service</th><th>Result / note</th><th>Provider</th><th>Status</th><th>Value</th><th>Request</th><th>Claim</th><th>Invoice no.</th><th>Batch</th></tr></thead>
       <tbody>
         <% services.forEach((s) => { %>
         <tr>
@@ -83,25 +83,25 @@
 
 <% if (canOrder) { %>
 <div class="card">
-  <h2>إضافة خدمة على الكشف</h2>
+  <h2>Add a service to the encounter</h2>
   <form method="post" action="/visits/<%= visit.id %>/services" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
-      <label><span>الخدمة</span>
+      <label><span>Service</span>
         <select name="service_id" required>
-          <option value="">— اختار —</option>
+          <option value="">— Select —</option>
           <% servicesCatalog.forEach((s) => { %>
           <option value="<%= s.id %>"><%= s.name %> — <%= s.category %> (<%= s.code %>)</option>
           <% }) %>
         </select>
       </label>
-      <label><span>ملاحظة على الخدمة (اختياري)</span>
-        <input name="note" maxlength="300" data-dictate placeholder="مثال: أشعة على الفقرات القطنية">
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="note" hidden>🎤 اكتب بالصوت</button>
+      <label><span>Note on the service (optional)</span>
+        <input name="note" maxlength="300" data-dictate placeholder="e.g. MRI of the lumbar spine">
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="note" hidden>🎤 Dictate</button>
       </label>
     </div>
-    <div class="form-actions"><button class="btn btn-primary" type="submit">إضافة الخدمة</button></div>
-    <p class="hint">الخدمة بتاخد كود خدمة فورًا، وبتتحسب بسعر قائمتك، ولو ليها موافقة مسبقة سارية بتتوافق تلقائيًا وبتتولّد مطالبة.</p>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Add service</button></div>
+    <p class="hint">The service gets a code immediately, is priced from your price list, and if an active pre-approval covers it, it is approved automatically and a claim is created.</p>
   </form>
 </div>
 <% } %>
@@ -119,13 +119,13 @@
         rec.lang = 'ar-EG';
         rec.interimResults = false;
         rec.maxAlternatives = 1;
-        btn.textContent = '🎙️ بيتكلم…';
+        btn.textContent = '🎙️ Listening…';
         rec.onresult = function (e) {
           var said = e.results[0][0].transcript;
           input.value = (input.value ? input.value + ' ' : '') + said;
         };
-        rec.onerror = function () { btn.textContent = '🎤 اكتب بالصوت'; };
-        rec.onend = function () { btn.textContent = '🎤 اكتب بالصوت'; };
+        rec.onerror = function () { btn.textContent = '🎤 Dictate'; };
+        rec.onend = function () { btn.textContent = '🎤 Dictate'; };
         rec.start();
       });
     });

@@ -12,11 +12,11 @@ import {
 } from '../lib/visit.js';
 
 const CLAIM_STATUS = {
-  received: 'بانتظار التسعير',
-  calculated: 'محسوبة',
-  partially_paid: 'مسددة جزئيًا',
-  paid: 'مسددة بالكامل',
-  rejected: 'مرفوضة',
+  received: 'Awaiting pricing',
+  calculated: 'Calculated',
+  partially_paid: 'Partially paid',
+  paid: 'Fully paid',
+  rejected: 'Rejected',
 };
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -32,7 +32,7 @@ export default function visitRoutes(db) {
     return ['approvals', 'claims', 'admin'].includes(user.role);
   };
 
-  // ===== قائمة الكشوف =====
+  // ===== Encounter list =====
   r.get('/visits', requirePerm('visits', 'view'), (req, res) => {
     const user = req.user;
     const filters = [];
@@ -63,51 +63,51 @@ export default function visitRoutes(db) {
         COUNT(*) AS total
       FROM visits v ${where}`, ...params);
     res.render('visits/list', {
-      title: 'الكشوف الإلكترونية',
+      title: 'Encounters',
       rows, status, counts: counts || {},
       VISIT_STATUS,
       canCreate: user.role === 'provider',
     });
   });
 
-  // ===== كشف جديد =====
+  // ===== New encounter =====
   r.get('/visits/new', requirePerm('visits', 'view'), (req, res) => {
-    if (req.user.role !== 'provider') throw new HttpError(403, 'فتح الكشوف متاح لحساب مقدم الخدمة.');
+    if (req.user.role !== 'provider') throw new HttpError(403, 'Opening encounters is available to provider accounts.');
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', req.user.provider_id);
     const members = membersFor(db, provider);
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
     res.render('visits/new', {
-      title: 'كشف إلكتروني جديد',
+      title: 'New encounter',
       provider, members, services, form: {}, error: null, today: todayIso(),
     });
   });
 
   r.post('/visits', requirePerm('visits', 'create'), (req, res) => {
-    if (req.user.role !== 'provider') throw new HttpError(403, 'فتح الكشوف متاح لحساب مقدم الخدمة.');
+    if (req.user.role !== 'provider') throw new HttpError(403, 'Opening encounters is available to provider accounts.');
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', req.user.provider_id);
     const members = membersFor(db, provider);
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
     const render = (error) => res.status(400).render('visits/new', {
-      title: 'كشف إلكتروني جديد', provider, members, services, form: req.body, error, today: todayIso(),
+      title: 'New encounter', provider, members, services, form: req.body, error, today: todayIso(),
     });
 
     let memberId; let visitDate; let complaint; let diagnosis; let plan;
     try {
-      memberId = id(req.body.member_id, { field: 'المشترك' });
-      visitDate = text(req.body.visit_date, { field: 'تاريخ الكشف', max: 10 });
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) throw new HttpError(400, 'تاريخ الكشف غير صحيح.');
+      memberId = id(req.body.member_id, { field: 'member' });
+      visitDate = text(req.body.visit_date, { field: 'encounter date', max: 10 });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) throw new HttpError(400, 'The encounter date is not valid.');
       complaint = String(req.body.complaint || '').trim().slice(0, 500) || null;
       diagnosis = String(req.body.diagnosis || '').trim().slice(0, 900) || null;
       plan = String(req.body.plan || '').trim().slice(0, 1200) || null;
-      if (!diagnosis && !plan && !complaint) throw new HttpError(400, 'اكتب الشكوى أو التشخيص أو خطة العلاج.');
+      if (!diagnosis && !plan && !complaint) throw new HttpError(400, 'Enter the complaint, diagnosis or treatment plan.');
     } catch (err) {
       return render(err.message);
     }
     const member = members.find((m) => Number(m.id) === Number(memberId));
     if (!member) {
       return render(provider.type === 'doctor'
-        ? 'المشترك ده مش من مشتركيك. الطبيب بيفتح كشف للمشتركين اللي ليهم طلب أو موعد عنده.'
-        : 'المشترك غير موجود.');
+        ? 'This member is not one of yours. A doctor opens encounters for members with a request or appointment with them.'
+        : 'Member not found.');
     }
 
     const raw = req.body.service_ids;
@@ -131,23 +131,23 @@ export default function visitRoutes(db) {
         }));
       }
       notifyRole(db, 'claims', {
-        title: 'كشف إلكتروني جديد',
-        body: `الكشف ${visit.visitNo} للمشترك ${member.full_name} — ${rows.length} خدمة.`,
+        title: 'New encounter',
+        body: `Encounter ${visit.visitNo} for member ${member.full_name} — ${rows.length} service(s).`,
         link: `/visits/${visit.id}`,
       });
       return { ...visit, rows };
     });
 
-    setFlash(db, req, `تم فتح الكشف ${created.visitNo}${created.rows.length ? ` بـ ${created.rows.length} خدمة` : ''}.`);
+    setFlash(db, req, `Encounter ${created.visitNo} opened${created.rows.length ? ` with ${created.rows.length} service(s)` : ''}.`);
     res.redirect(303, `/visits/${created.id}`);
   });
 
-  // ===== تفاصيل كشف =====
+  // ===== Encounter details =====
   r.get('/visits/:id', requirePerm('visits', 'view'), (req, res) => {
-    const vid = id(req.params.id, { field: 'الكشف' });
+    const vid = id(req.params.id, { field: 'encounter' });
     const visit = loadVisit(db, vid);
-    if (!visit) throw new HttpError(404, 'الكشف غير موجود.');
-    if (!canSeeVisit(req.user, visit)) throw new HttpError(404, 'الكشف غير موجود.');
+    if (!visit) throw new HttpError(404, 'Encounter not found.');
+    if (!canSeeVisit(req.user, visit)) throw new HttpError(404, 'Encounter not found.');
     const services = visitServices(db, vid);
     const servicesCatalog = req.user.role === 'provider'
       ? q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name') : [];
@@ -163,42 +163,42 @@ export default function visitRoutes(db) {
     });
   });
 
-  // إضافة خدمة على كشف قائم
+  // Add a service to an existing encounter
   r.post('/visits/:id/services', requirePerm('visits', 'edit'), (req, res) => {
-    if (req.user.role !== 'provider') throw new HttpError(403, 'إضافة الخدمات متاحة لحساب مقدم الخدمة.');
-    const vid = id(req.params.id, { field: 'الكشف' });
+    if (req.user.role !== 'provider') throw new HttpError(403, 'Adding services is available to provider accounts.');
+    const vid = id(req.params.id, { field: 'encounter' });
     const visit = loadVisit(db, vid);
-    if (!visit) throw new HttpError(404, 'الكشف غير موجود.');
+    if (!visit) throw new HttpError(404, 'Encounter not found.');
     if (!providerScopeOf(req.user).includes(Number(visit.provider_id))) {
-      throw new HttpError(404, 'الكشف غير موجود.');
+      throw new HttpError(404, 'Encounter not found.');
     }
-    if (visit.status === 'closed') throw new HttpError(409, 'الكشف مقفول، مينفعش تتضاف عليه خدمات.');
-    const service = q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', id(req.body.service_id, { field: 'الخدمة' }));
-    if (!service) throw new HttpError(404, 'الخدمة غير موجودة.');
+    if (visit.status === 'closed') throw new HttpError(409, 'The encounter is closed; services cannot be added.');
+    const service = q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', id(req.body.service_id, { field: 'service' }));
+    if (!service) throw new HttpError(404, 'Service not found.');
     const note = String(req.body.note || '').trim().slice(0, 300) || null;
     const added = tx(db, () => addServiceToVisit(db, {
       visit, service, providerId: visit.provider_id, userId: req.user.id, note,
     }));
-    setFlash(db, req, `اتضافت ${service.name} — كود الخدمة ${added.serviceCode}${added.claimNo ? ` ومطالبة ${added.claimNo}` : ''}.`);
+    setFlash(db, req, `${service.name} added — service code ${added.serviceCode}${added.claimNo ? ` and claim ${added.claimNo}` : ''}.`);
     res.redirect(303, `/visits/${vid}`);
   });
 
-  // إقفال الكشف
+  // Close the encounter
   r.post('/visits/:id/close', requirePerm('visits', 'edit'), (req, res) => {
-    if (req.user.role !== 'provider') throw new HttpError(403, 'إقفال الكشف متاح لحساب مقدم الخدمة.');
-    const vid = id(req.params.id, { field: 'الكشف' });
+    if (req.user.role !== 'provider') throw new HttpError(403, 'Closing an encounter is available to provider accounts.');
+    const vid = id(req.params.id, { field: 'encounter' });
     const visit = loadVisit(db, vid);
-    if (!visit) throw new HttpError(404, 'الكشف غير موجود.');
-    if (!providerScopeOf(req.user).includes(Number(visit.provider_id))) throw new HttpError(404, 'الكشف غير موجود.');
+    if (!visit) throw new HttpError(404, 'Encounter not found.');
+    if (!providerScopeOf(req.user).includes(Number(visit.provider_id))) throw new HttpError(404, 'Encounter not found.');
     q.run(db, "UPDATE visits SET status = 'closed', updated_at = ? WHERE id = ?", nowIso(), vid);
     audit(db, req.user.id, 'visit.closed', 'visit', vid, { visit_no: visit.visit_no });
-    setFlash(db, req, `تم إقفال الكشف ${visit.visit_no}.`);
+    setFlash(db, req, `Encounter ${visit.visit_no} closed.`);
     res.redirect(303, `/visits/${vid}`);
   });
 
-  // ===== باتش تقديم المطالبات =====
+  // ===== Claim submission batch =====
   r.get('/batches', requirePerm('visits', 'view'), (req, res) => {
-    if (req.user.role !== 'provider') throw new HttpError(403, 'باتش المطالبات متاح لحساب مقدم الخدمة.');
+    if (req.user.role !== 'provider') throw new HttpError(403, 'Claim batches are available to provider accounts.');
     const scope = providerScopeOf(req.user);
     const m = scope.map(() => '?').join(',');
     const pending = q.all(db, `
@@ -231,24 +231,24 @@ export default function visitRoutes(db) {
       WHERE c.batch_id IS NOT NULL AND c.provider_id IN (${m})
       ORDER BY c.batch_id DESC, c.batch_position ASC`, ...scope);
     res.render('visits/batches', {
-      title: 'باتش المطالبات', pending, batches, batchClaims, CLAIM_STATUS,
+      title: 'Claim batches', pending, batches, batchClaims, CLAIM_STATUS,
     });
   });
 
   r.post('/batches', requirePerm('visits', 'create'), (req, res) => {
-    if (req.user.role !== 'provider') throw new HttpError(403, 'باتش المطالبات متاح لحساب مقدم الخدمة.');
+    if (req.user.role !== 'provider') throw new HttpError(403, 'Claim batches are available to provider accounts.');
     const scope = providerScopeOf(req.user);
     const raw = req.body.claim_ids;
     const claimIds = [...new Set((Array.isArray(raw) ? raw : [raw])
       .flatMap((v) => String(v == null ? '' : v).split(','))
       .map(Number)
       .filter((n) => Number.isInteger(n) && n > 0))];
-    if (!claimIds.length) throw new HttpError(400, 'اختار خدمة واحدة على الأقل للباتش.');
+    if (!claimIds.length) throw new HttpError(400, 'Select at least one service for the batch.');
     const marks = claimIds.map(() => '?').join(',');
     const claims = q.all(db, `SELECT * FROM claims WHERE id IN (${marks}) AND provider_id IN (${scope.map(() => '?').join(',')})
                               AND batch_id IS NULL AND status IN ('received','calculated')
                               ORDER BY id ASC`, ...claimIds, ...scope);
-    if (!claims.length) throw new HttpError(400, 'الخدمات المختارة مش متاحة للباتش (ممكن تكون اتقدّمت قبل كده).');
+    if (!claims.length) throw new HttpError(400, 'The selected services are not available for a batch (they may already have been submitted).');
     const note = String(req.body.note || '').trim().slice(0, 300) || null;
 
     const created = tx(db, () => {
@@ -263,22 +263,22 @@ export default function visitRoutes(db) {
       audit(db, req.user.id, 'claims.batch_submitted', 'claim_batch', ins.lastId,
         { batch_no: batchNo, claims: claims.map((c) => c.claim_no) });
       notifyRole(db, 'claims', {
-        title: `باتش مطالبات جديد ${batchNo}`,
-        body: `${claims.length} خدمة اتقدّمت من ${q.get(db, 'SELECT name FROM providers WHERE id = ?', req.user.provider_id)?.name || 'مقدم خدمة'}.`,
+        title: `New claim batch ${batchNo}`,
+        body: `${claims.length} service(s) submitted by ${q.get(db, 'SELECT name FROM providers WHERE id = ?', req.user.provider_id)?.name || 'the provider'}.`,
         link: '/claims',
       });
       return { id: ins.lastId, batchNo, count: claims.length };
     });
 
-    setFlash(db, req, `تم تقديم الباتش ${created.batchNo} — ${created.count} خدمة بأرقام إنفويس مرتبة.`);
+    setFlash(db, req, `Batch ${created.batchNo} submitted — ${created.count} service(s) with sequential invoice numbers.`);
     res.redirect(303, '/batches');
   });
 
-  // ===== روابط الأكواد: كود الخدمة وكود الكشف =====
+  // ===== Code links: service code and encounter code =====
   r.get('/v/:code', (req, res) => {
     const visit = q.get(db, 'SELECT * FROM visits WHERE visit_no = ?', String(req.params.code || '').trim());
-    if (!visit) throw new HttpError(404, 'كود الكشف غير موجود.');
-    if (!canSeeVisit(req.user, visit)) throw new HttpError(404, 'كود الكشف غير موجود.');
+    if (!visit) throw new HttpError(404, 'Encounter code not found.');
+    if (!canSeeVisit(req.user, visit)) throw new HttpError(404, 'Encounter code not found.');
     res.redirect(303, `/visits/${visit.id}`);
   });
 
@@ -287,17 +287,17 @@ export default function visitRoutes(db) {
     const row = q.get(db, `SELECT ar.*, c.id AS claim_id FROM approval_requests ar
                            LEFT JOIN claims c ON c.approval_request_id = ar.id
                            WHERE ar.service_code = ? OR ar.request_no = ?`, code, code);
-    if (!row) throw new HttpError(404, 'كود الخدمة غير موجود.');
+    if (!row) throw new HttpError(404, 'Service code not found.');
     const visit = row.visit_id ? q.get(db, 'SELECT * FROM visits WHERE id = ?', row.visit_id) : null;
-    if (visit && !canSeeVisit(req.user, visit)) throw new HttpError(404, 'كود الخدمة غير موجود.');
+    if (visit && !canSeeVisit(req.user, visit)) throw new HttpError(404, 'Service code not found.');
     const role = req.user.role;
     if (role === 'member') {
-      if (Number(row.member_id) !== Number(req.user.id)) throw new HttpError(404, 'كود الخدمة غير موجود.');
+    if (Number(row.member_id) !== Number(req.user.id)) throw new HttpError(404, 'Service code not found.');
       return res.redirect(303, `/member/requests/${row.id}`);
     }
     if (role === 'provider') {
       const scope = providerScopeOf(req.user);
-      if (!scope.includes(Number(row.provider_id))) throw new HttpError(404, 'كود الخدمة غير موجود.');
+    if (!scope.includes(Number(row.provider_id))) throw new HttpError(404, 'Service code not found.');
       return res.redirect(303, `/portal/requests/${row.id}`);
     }
     if (role === 'claims' && row.claim_id) return res.redirect(303, `/claims/${row.claim_id}`);
@@ -307,7 +307,7 @@ export default function visitRoutes(db) {
   return r;
 }
 
-// المشتركون المتاحون لمقدم الخدمة (نفس قواعد بوابة مقدم الخدمة)
+// Members available to the provider (the same rules as the provider portal)
 function membersFor(db, provider) {
   if (provider.type === 'doctor') {
     return q.all(db, `SELECT DISTINCT u.id, u.full_name, u.employee_no

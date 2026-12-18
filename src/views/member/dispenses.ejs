@@ -1,25 +1,25 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>صرفاتي</h1>
-    <p class="muted">كل صرف دواء من أي صيدلية في الشبكة: الأدوية، تحمّلك اللي دفعته، والمطالبة المرتبطة.</p>
+    <h1>My dispenses</h1>
+    <p class="muted">Every dispense from any pharmacy in the network: the drugs, your share, and the linked claim.</p>
   </div>
-  <a class="btn btn-outline" href="/drugs">كتالوج الأدوية</a>
+  <a class="btn btn-outline" href="/drugs">Drug catalog</a>
 </div>
 
 <div class="grid cols-3">
-  <div class="stat"><div class="label">عدد الصرفات</div><div class="value"><%= totals.total || 0 %></div></div>
-  <div class="stat"><div class="label">إجمالي تحمّلي</div><div class="value sm num"><%= formatEGP(totals.share || 0) %></div></div>
-  <div class="stat"><div class="label">إجمالي سعر الجمهور</div><div class="value sm num"><%= formatEGP(totals.public_total || 0) %></div></div>
+  <div class="stat"><div class="label">Dispenses</div><div class="value"><%= totals.total || 0 %></div></div>
+  <div class="stat"><div class="label">My total share</div><div class="value sm num"><%= formatEGP(totals.share || 0) %></div></div>
+  <div class="stat"><div class="label">Total public price</div><div class="value sm num"><%= formatEGP(totals.public_total || 0) %></div></div>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">لسه مفيش صرف أدوية على حسابك.</div>
+    <div class="empty">No dispenses on your account yet.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>كود الصرف</th><th>الأدوية</th><th>الصيدلية</th><th>سعر الجمهور</th><th>تحمّلي</th><th>المطالبة</th><th>الموافقة</th><th>التاريخ</th></tr></thead>
+      <thead><tr><th>Dispense no.</th><th>Drugs</th><th>Pharmacy</th><th>Public price</th><th>My share</th><th>Claim</th><th>Approval</th><th>Date</th></tr></thead>
       <tbody>
         <% rows.forEach((d) => { %>
         <tr>

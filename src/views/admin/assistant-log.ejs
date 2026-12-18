@@ -1,59 +1,59 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>سجل محادثات المساعدين</h1>
-    <p class="muted">كل محادثة بين مساعد حساب ومساعد حساب تاني: مين سأل، عن أي كشف، الرد اللي اتبعت، والروشتة لو اتكتبت. المحرك الحالي: <%= engine === 'llm' ? 'LLM' : 'منطق داخلي' %>.</p>
+    <h1>Assistant transcripts</h1>
+    <p class="muted">Every conversation between one account's assistant and another's: who asked, about which encounter, the reply sent, and the prescription if written. Current engine: <%= engine === 'llm' ? 'LLM' : 'rule-based' %>.</p>
   </div>
-  <a class="btn btn-outline" href="/admin">رجوع للإدارة</a>
+  <a class="btn btn-outline" href="/admin">Back to administration</a>
 </div>
 
 <div class="grid cols-4" style="margin-bottom:1rem">
-  <div class="card stat"><span class="muted small">كل المحادثات</span><strong class="num"><%= stats.total %></strong></div>
-  <div class="card stat"><span class="muted small">بانتظار الرد</span><strong class="num"><%= stats.pending %></strong></div>
-  <div class="card stat"><span class="muted small">تم الرد</span><strong class="num"><%= stats.answered %></strong></div>
-  <div class="card stat"><span class="muted small">روشتات مكتوبة</span><strong class="num"><%= stats.prescribed %></strong></div>
+  <div class="card stat"><span class="muted small">All conversations</span><strong class="num"><%= stats.total %></strong></div>
+  <div class="card stat"><span class="muted small">Awaiting reply</span><strong class="num"><%= stats.pending %></strong></div>
+  <div class="card stat"><span class="muted small">Answered</span><strong class="num"><%= stats.answered %></strong></div>
+  <div class="card stat"><span class="muted small">Prescriptions written</span><strong class="num"><%= stats.prescribed %></strong></div>
 </div>
 
 <div class="card">
   <div class="section-title">
-    <h2>المحادثات</h2>
+    <h2>Conversations</h2>
     <form method="get" action="/admin/assistant-log" class="inline-form">
       <select name="status" onchange="this.form.submit()">
-        <option value="" <%= !status ? 'selected' : '' %>>كل الحالات</option>
-        <option value="pending" <%= status === 'pending' ? 'selected' : '' %>>بانتظار الرد</option>
-        <option value="answered" <%= status === 'answered' ? 'selected' : '' %>>تم الرد</option>
-        <option value="refused" <%= status === 'refused' ? 'selected' : '' %>>مرفوض</option>
+        <option value="" <%= !status ? 'selected' : '' %>>All statuses</option>
+        <option value="pending" <%= status === 'pending' ? 'selected' : '' %>>Awaiting reply</option>
+        <option value="answered" <%= status === 'answered' ? 'selected' : '' %>>Answered</option>
+        <option value="refused" <%= status === 'refused' ? 'selected' : '' %>>Refused</option>
       </select>
     </form>
   </div>
 
   <% if (!exchanges.length) { %>
-  <p class="muted">مفيش محادثات مسجلة لحد دلوقتي.</p>
+  <p class="muted">No conversations recorded yet.</p>
   <% } else { %>
   <div class="conv-list">
     <% exchanges.forEach((e) => { %>
     <article class="conv">
       <header class="conv-head">
-        <strong>#<%= e.id %> — كشف <span dir="ltr"><%= e.visit_no %></span></strong>
+        <strong>#<%= e.id %> — encounter <span dir="ltr"><%= e.visit_no %></span></strong>
         <span class="muted small"><%= e.provider_name || '' %> · <%= e.visit_date %> · <%= formatDateTime(e.created_at) %></span>
-        <span class="badge <%= e.status === 'answered' ? 'ok' : e.status === 'refused' ? 'danger' : 'info' %>"><%= e.status === 'answered' ? 'تم الرد' : e.status === 'refused' ? 'الرد مرفوض' : 'بانتظار الرد' %></span>
-        <span class="muted small">محرك: <%= e.engine || '—' %></span>
+        <span class="badge <%= e.status === 'answered' ? 'ok' : e.status === 'refused' ? 'danger' : 'info' %>"><%= e.status === 'answered' ? 'Answered' : e.status === 'refused' ? 'Reply refused' : 'Awaiting reply' %></span>
+        <span class="muted small">Engine: <%= e.engine || '—' %></span>
       </header>
       <div class="conv-step">
-        <span class="step-label">١. مساعد المشترك <%= e.from_name %> سأل</span>
+        <span class="step-label">1. Member assistant <%= e.from_name %> asked</span>
         <div class="msg msg-user"><div class="msg-bubble"><%= e.question %></div></div>
       </div>
       <div class="conv-step">
-        <span class="step-label">٢. مساعد الدكتور <%= e.to_name || '—' %> رد</span>
-        <div class="msg msg-assistant"><div class="msg-bubble" style="white-space:pre-line"><%= e.response_text || 'لسه مفيش رد' %></div></div>
+        <span class="step-label">2. Doctor assistant <%= e.to_name || '—' %> replied</span>
+        <div class="msg msg-assistant"><div class="msg-bubble" style="white-space:pre-line"><%= e.response_text || 'No reply yet' %></div></div>
       </div>
       <% if (e.drug_note) { %>
       <div class="conv-step">
-        <span class="step-label">٣. الدكتور كتب روشتة من نفس المحادثة</span>
+        <span class="step-label">3. The doctor wrote a prescription from this conversation</span>
         <div class="msg msg-peer"><div class="msg-bubble"><%= e.drug_note %><% if (e.prescribed_service_name) { %> — <%= e.prescribed_service_name %><% } %></div></div>
       </div>
       <% } %>
-      <div class="muted small"><a href="/v/<%= e.visit_no %>">افتح الكشف <span dir="ltr"><%= e.visit_no %></span></a></div>
+      <div class="muted small"><a href="/v/<%= e.visit_no %>">Open encounter <span dir="ltr"><%= e.visit_no %></span></a></div>
     </article>
     <% }) %>
   </div>

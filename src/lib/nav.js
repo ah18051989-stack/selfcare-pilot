@@ -4,54 +4,54 @@ import { can } from './perms.js';
 
 const countOf = (db, sql, ...params) => Number(q.get(db, sql, ...params)?.c || 0);
 
-// بنود القائمة الجانبية حسب صلاحية الحساب
+// Sidebar items by account permission
 export function buildNav(db, user, currentPath = '') {
   if (!user) return [];
   const unread = unreadCount(db, user.id);
-  const bell = { label: 'الإشعارات', href: '/notifications', icon: 'bell', badge: unread || null };
-  const assistant = { label: 'مساعدك', href: '/assistant', icon: 'spark' };
+  const bell = { label: 'Notifications', href: '/notifications', icon: 'bell', badge: unread || null };
+  const assistant = { label: 'Assistant', href: '/assistant', icon: 'spark' };
   const groups = [];
 
   if (user.role === 'member') {
     groups.push({
-      title: 'بوابة المشترك',
+      title: 'Member Portal',
       items: [
-        { label: 'طلباتي', href: '/member', icon: 'home', exact: true },
-        { label: 'موافقاتي المسبقة', href: '/preauth', icon: 'shield', sub: true },
-        { label: 'كل طلباتي', href: '/member/requests', icon: 'clipboard', sub: true },
-        { label: 'طلب موافقة جديد', href: '/member/requests/new', icon: 'plus' },
-        { label: 'كشوفي', href: '/visits', icon: 'clipboard' },
-        { label: 'مطالباتي', href: '/member/claims', icon: 'wallet' },
-        { label: 'صرفاتي', href: '/member/dispenses', icon: 'pill' },
-        { label: 'كتالوج الأدوية', href: '/drugs', icon: 'list' },
-        { label: 'الوثائق', href: '/documents', icon: 'doc' },
-        { label: 'كتالوج الخدمات', href: '/catalog', icon: 'list' },
+        { label: 'My Requests', href: '/member', icon: 'home', exact: true },
+        { label: 'My Pre-Approvals', href: '/preauth', icon: 'shield', sub: true },
+        { label: 'All My Requests', href: '/member/requests', icon: 'clipboard', sub: true },
+        { label: 'New Approval Request', href: '/member/requests/new', icon: 'plus' },
+        { label: 'My Encounters', href: '/visits', icon: 'clipboard' },
+        { label: 'My Claims', href: '/member/claims', icon: 'wallet' },
+        { label: 'My Dispenses', href: '/member/dispenses', icon: 'pill' },
+        { label: 'Drug Catalog', href: '/drugs', icon: 'list' },
+        { label: 'Documents', href: '/documents', icon: 'doc' },
+        { label: 'Service Catalog', href: '/catalog', icon: 'list' },
       ],
     });
   } else if (user.role === 'approvals') {
     const open = countOf(db, "SELECT COUNT(*) AS c FROM approval_requests WHERE status IN ('pending','documents_requested')");
     groups.push({
-      title: 'قسم الموافقات',
+      title: 'Approvals',
       items: [
-        { label: 'الموافقات', href: '/approvals', icon: 'clipboard', exact: true, badge: open || null },
-        { label: 'الموافقات المسبقة', href: '/preauth', icon: 'shield', sub: true },
-        { label: 'الكشوف الإلكترونية', href: '/visits', icon: 'clipboard' },
-        { label: 'الوثائق', href: '/documents', icon: 'doc' },
-        { label: 'كتالوج الخدمات', href: '/catalog', icon: 'list' },
+        { label: 'Approvals', href: '/approvals', icon: 'clipboard', exact: true, badge: open || null },
+        { label: 'Pre-Approvals', href: '/preauth', icon: 'shield', sub: true },
+        { label: 'Encounters', href: '/visits', icon: 'clipboard' },
+        { label: 'Documents', href: '/documents', icon: 'doc' },
+        { label: 'Service Catalog', href: '/catalog', icon: 'list' },
       ],
     });
   } else if (user.role === 'claims') {
     const pending = countOf(db, "SELECT COUNT(*) AS c FROM claims WHERE status IN ('received','calculated','partially_paid')");
     groups.push({
-      title: 'قسم الكليمز',
+      title: 'Claims',
       items: [
-        { label: 'الكليمز', href: '/claims', icon: 'wallet', exact: true, badge: pending || null },
-        { label: 'الكشوف الإلكترونية', href: '/visits', icon: 'clipboard' },
-        { label: 'صرف الأدوية', href: '/dispense', icon: 'pill' },
-        { label: 'كتالوج الأدوية', href: '/drugs', icon: 'list' },
-        { label: 'الدفع', href: '/payments', icon: 'cash' },
-        { label: 'الوثائق', href: '/documents', icon: 'doc' },
-        { label: 'كتالوج الخدمات', href: '/catalog', icon: 'list' },
+        { label: 'Claims', href: '/claims', icon: 'wallet', exact: true, badge: pending || null },
+        { label: 'Encounters', href: '/visits', icon: 'clipboard' },
+        { label: 'Dispensing', href: '/dispense', icon: 'pill' },
+        { label: 'Drug Catalog', href: '/drugs', icon: 'list' },
+        { label: 'Payments', href: '/payments', icon: 'cash' },
+        { label: 'Documents', href: '/documents', icon: 'doc' },
+        { label: 'Service Catalog', href: '/catalog', icon: 'list' },
       ],
     });
   } else if (user.role === 'provider') {
@@ -59,18 +59,18 @@ export function buildNav(db, user, currentPath = '') {
     if (providerRow && providerRow.type === 'pharmacy') {
       const pendingRx = countOf(db, 'SELECT COUNT(*) AS c FROM dispenses WHERE pharmacy_id = ?', user.provider_id);
       groups.push({
-        title: 'بوابة الصيدلية',
+        title: 'Pharmacy Portal',
         items: [
-          { label: 'نظرة عامة', href: '/portal', icon: 'home', exact: true },
-          { label: 'الصرف', href: '/dispense', icon: 'pill', badge: pendingRx || null },
-          { label: 'صرف جديد', href: '/dispense/new', icon: 'plus' },
-          { label: 'كتالوج الأدوية', href: '/drugs', icon: 'list' },
-          { label: 'المطالبات', href: '/portal/claims', icon: 'wallet' },
-          { label: 'الدفعات', href: '/portal/payments', icon: 'cash' },
-          { label: 'الوثائق', href: '/documents', icon: 'doc' },
+          { label: 'Overview', href: '/portal', icon: 'home', exact: true },
+          { label: 'Dispenses', href: '/dispense', icon: 'pill', badge: pendingRx || null },
+          { label: 'New Dispense', href: '/dispense/new', icon: 'plus' },
+          { label: 'Drug Catalog', href: '/drugs', icon: 'list' },
+          { label: 'Claims', href: '/portal/claims', icon: 'wallet' },
+          { label: 'Payments', href: '/portal/payments', icon: 'cash' },
+          { label: 'Documents', href: '/documents', icon: 'doc' },
         ],
       });
-      groups.push({ title: 'الحساب', items: [assistant, bell] });
+      groups.push({ title: 'Account', items: [assistant, bell] });
       return groups;
     }
     const scope = [Number(user.provider_id)];
@@ -80,66 +80,66 @@ export function buildNav(db, user, currentPath = '') {
     const open = countOf(db, `SELECT COUNT(*) AS c FROM approval_requests WHERE status IN ('pending','documents_requested') AND provider_id IN (${marks})`, ...ids);
     const claimsOpen = countOf(db, `SELECT COUNT(*) AS c FROM claims WHERE status IN ('received','calculated','partially_paid') AND provider_id IN (${marks})`, ...ids);
     groups.push({
-      title: 'بوابة مقدم الخدمة',
+      title: 'Provider Portal',
       items: [
-        { label: 'نظرة عامة', href: '/portal', icon: 'home', exact: true },
-        { label: 'طلبات الموافقة', href: '/portal/requests', icon: 'clipboard', badge: open || null },
-        { label: 'الموافقات المسبقة', href: '/preauth', icon: 'shield', sub: true },
-        { label: 'طلب موافقة جديد', href: '/portal/requests/new', icon: 'plus' },
-        { label: 'الكشوف الإلكترونية', href: '/visits', icon: 'clipboard' },
-        { label: 'كشف إلكتروني جديد', href: '/visits/new', icon: 'plus' },
-        { label: 'باتش المطالبات', href: '/batches', icon: 'upload' },
-        { label: 'المطالبات', href: '/portal/claims', icon: 'wallet', badge: claimsOpen || null },
-        { label: 'قائمة الأسعار', href: '/portal/prices', icon: 'tag' },
-        { label: 'الدفعات', href: '/portal/payments', icon: 'cash' },
-        { label: 'الوثائق', href: '/documents', icon: 'doc' },
+        { label: 'Overview', href: '/portal', icon: 'home', exact: true },
+        { label: 'Approval Requests', href: '/portal/requests', icon: 'clipboard', badge: open || null },
+        { label: 'Pre-Approvals', href: '/preauth', icon: 'shield', sub: true },
+        { label: 'New Approval Request', href: '/portal/requests/new', icon: 'plus' },
+        { label: 'Encounters', href: '/visits', icon: 'clipboard' },
+        { label: 'New Encounter', href: '/visits/new', icon: 'plus' },
+        { label: 'Claim Batch', href: '/batches', icon: 'upload' },
+        { label: 'Claims', href: '/portal/claims', icon: 'wallet', badge: claimsOpen || null },
+        { label: 'Price List', href: '/portal/prices', icon: 'tag' },
+        { label: 'Payments', href: '/portal/payments', icon: 'cash' },
+        { label: 'Documents', href: '/documents', icon: 'doc' },
       ],
     });
   } else if (user.role === 'admin') {
     const open = countOf(db, "SELECT COUNT(*) AS c FROM approval_requests WHERE status IN ('pending','documents_requested')");
     groups.push({
-      title: 'الإدارة',
+      title: 'Administration',
       items: [
-        { label: 'نظرة عامة', href: '/admin', icon: 'home', exact: true, badge: open || null },
-        { label: 'الموافقات', href: '/approvals', icon: 'clipboard' },
-        { label: 'الموافقات المسبقة', href: '/preauth', icon: 'shield', sub: true },
-        { label: 'الكشوف الإلكترونية', href: '/visits', icon: 'clipboard' },
-        { label: 'صرف الأدوية', href: '/dispense', icon: 'pill' },
-        { label: 'كتالوج الأدوية', href: '/drugs', icon: 'list' },
-        { label: 'المستخدمون والصلاحيات', href: '/admin/users', icon: 'users' },
-        { label: 'الوثائق', href: '/documents', icon: 'doc' },
-        { label: 'سجل الحركات', href: '/admin/audit', icon: 'chart' },
-        { label: 'سجل محادثات المساعدين', href: '/admin/assistant-log', icon: 'spark' },
+        { label: 'Overview', href: '/admin', icon: 'home', exact: true, badge: open || null },
+        { label: 'Approvals', href: '/approvals', icon: 'clipboard' },
+        { label: 'Pre-Approvals', href: '/preauth', icon: 'shield', sub: true },
+        { label: 'Encounters', href: '/visits', icon: 'clipboard' },
+        { label: 'Dispensing', href: '/dispense', icon: 'pill' },
+        { label: 'Drug Catalog', href: '/drugs', icon: 'list' },
+        { label: 'Users & Permissions', href: '/admin/users', icon: 'users' },
+        { label: 'Documents', href: '/documents', icon: 'doc' },
+        { label: 'Audit Log', href: '/admin/audit', icon: 'chart' },
+        { label: 'Assistant Transcripts', href: '/admin/assistant-log', icon: 'spark' },
       ],
     });
     groups.push({
-      title: 'الشبكة والتسعير',
+      title: 'Network & Pricing',
       items: [
-        { label: 'الشبكة الطبية', href: '/admin/providers', icon: 'building' },
-        { label: 'قوائم الأسعار', href: '/admin/prices', icon: 'tag' },
-        { label: 'كتالوج الخدمات', href: '/admin/services', icon: 'list' },
-        { label: 'الدفع', href: '/payments', icon: 'cash' },
+        { label: 'Network Providers', href: '/admin/providers', icon: 'building' },
+        { label: 'Price Lists', href: '/admin/prices', icon: 'tag' },
+        { label: 'Service Catalog', href: '/admin/services', icon: 'list' },
+        { label: 'Payments', href: '/payments', icon: 'cash' },
       ],
     });
   }
 
-  // مجموعة الإدارة والشبكة لأي حساب عنده صلاحية عليها (مش للمشترك/مقدم الخدمة العاديين)
+  // Admin and network group for any account with permission (not for members/or regular providers)
   if (!['member', 'provider'].includes(user.role)) {
     groups.push({
-      title: 'الإدارة والشبكة',
+      title: 'Administration & Network',
       items: [
-        { label: 'نظرة عامة', href: '/admin', icon: 'home', exact: true },
-        { label: 'الشبكة الطبية', href: '/admin/providers', icon: 'building' },
-        { label: 'قوائم الأسعار', href: '/admin/prices', icon: 'tag' },
-        { label: 'كتالوج الخدمات', href: '/admin/services', icon: 'list' },
-        { label: 'المستخدمون والصلاحيات', href: '/admin/users', icon: 'users' },
-        { label: 'سجل الحركات', href: '/admin/audit', icon: 'chart' },
-        { label: 'سجل محادثات المساعدين', href: '/admin/assistant-log', icon: 'spark' },
+        { label: 'Overview', href: '/admin', icon: 'home', exact: true },
+        { label: 'Network Providers', href: '/admin/providers', icon: 'building' },
+        { label: 'Price Lists', href: '/admin/prices', icon: 'tag' },
+        { label: 'Service Catalog', href: '/admin/services', icon: 'list' },
+        { label: 'Users & Permissions', href: '/admin/users', icon: 'users' },
+        { label: 'Audit Log', href: '/admin/audit', icon: 'chart' },
+        { label: 'Assistant Transcripts', href: '/admin/assistant-log', icon: 'spark' },
       ],
     });
   }
 
-  // كل بند واخد الوحدة والصلاحية المطلوبة، وأي بند مش مسموح بيتشال
+  // Each item carries its module and required permission; disallowed items are dropped
   const HREF_PERM = {
     '/member': ['requests', 'view'],
     '/member/requests/new': ['requests', 'create'],
@@ -188,7 +188,7 @@ export function buildNav(db, user, currentPath = '') {
   }
   const kept = groups.filter((g) => g.items.length);
 
-  if (groups.length) groups.push({ title: 'حسابي', items: [assistant, bell] });
+  if (groups.length) groups.push({ title: 'My Account', items: [assistant, bell] });
 
   const isActive = (item) => {
     if (!currentPath) return false;

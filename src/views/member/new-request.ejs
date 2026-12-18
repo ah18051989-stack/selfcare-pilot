@@ -1,17 +1,17 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>طلب موافقة جديد</h1>
-    <p class="muted">اختار الخدمة ومقدم الخدمة، واكتب التوصية الطبية والمبلغ التقديري.</p>
+    <h1>New approval request</h1>
+    <p class="muted">Choose the service and provider, then enter the medical recommendation and estimated amount.</p>
   </div>
-  <a class="btn btn-outline" href="/member">رجوع</a>
+  <a class="btn btn-outline" href="/member">Back</a>
 </div>
 
 <% if (preAuths && preAuths.length) { %>
 <div class="flash flash-ok" style="margin-bottom:1rem">
-  عندك موافقة مسبقة سارية بتغطي:
-  <% preAuths.forEach((a, i) => { %><%= i ? ' — ' : '' %><strong><%= a.service_names %></strong> (حتى <%= a.valid_to %>، متبقي <%= Math.max(0, a.quantity_limit - a.quantity_used) %> من <%= a.quantity_limit %>)<% }) %>.
-  لو طلبت خدمة من دول، الطلب بيتوافق فورًا وبيتخصم من الموافقة.
+  You have an active pre-approval covering:
+  <% preAuths.forEach((a, i) => { %><%= i ? ' — ' : '' %><strong><%= a.service_names %></strong> (until <%= a.valid_to %>, <%= Math.max(0, a.quantity_limit - a.quantity_used) %> of <%= a.quantity_limit %> remaining)<% }) %>.
+  Requests for these services are approved instantly and deducted from the pre-approval.
 </div>
 <% } %>
 <div class="card">
@@ -20,9 +20,9 @@
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
       <label>
-        <span>نوع الخدمة</span>
+        <span>Service</span>
         <select name="service_id" id="service_id" required>
-          <option value="">— اختار —</option>
+          <option value="">— Select —</option>
           <% services.forEach((s) => { %>
             <option value="<%= s.id %>"
               data-price="<%= formatEGP(s.contract_price_piasters) %>"
@@ -37,9 +37,9 @@
         <small class="hint" id="service-hint"></small>
       </label>
       <label>
-        <span>مقدم الخدمة</span>
+        <span>Provider</span>
         <select name="provider_id" id="provider_id" required>
-          <option value="">— اختار —</option>
+          <option value="">— Select —</option>
           <% providers.forEach((p) => { %>
             <option value="<%= p.id %>" <%= String(form.provider_id || '') === String(p.id) ? 'selected' : '' %>>
               <%= label(p) %><%= p.city ? ' — ' + p.city : '' %>
@@ -49,21 +49,21 @@
         <small class="hint" id="provider-hint"></small>
       </label>
       <label>
-        <span>المبلغ التقديري (ج.م)</span>
+        <span>Estimated amount (EGP)</span>
         <input type="text" name="estimated_amount" dir="ltr" inputmode="decimal" placeholder="1200.00"
                value="<%= form.estimated_amount || '' %>" required>
-        <small class="hint">لو المبلغ أكبر من سعر قائمة مقدم الخدمة، بيتحسب على سعر القائمة.</small>
+        <small class="hint">If the amount exceeds the provider price list, the list price is used.</small>
       </label>
     </div>
     <label>
-      <span>التوصية الطبية</span>
+      <span>Medical recommendation</span>
       <textarea name="medical_recommendation" maxlength="1000" required
-        placeholder="اكتب الشكوى والتشخيص المبدئي وطلب الطبيب..."><%= form.medical_recommendation || '' %></textarea>
-      <small class="hint">الحد الأقصى 1000 حرف. الطلب بيتبعت لقسم الموافقات مباشرة.</small>
+        placeholder="Complaint, initial diagnosis and doctor request..."><%= form.medical_recommendation || '' %></textarea>
+      <small class="hint">Up to 1000 characters. The request goes to Approvals immediately.</small>
     </label>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit">إرسال الطلب</button>
-      <a class="btn btn-outline" href="/member">إلغاء</a>
+      <button class="btn btn-primary" type="submit">Submit request</button>
+      <a class="btn btn-outline" href="/member">Cancel</a>
     </div>
   </form>
 </div>

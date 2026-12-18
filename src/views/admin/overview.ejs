@@ -9,34 +9,34 @@
 %>
 <div class="page-head">
   <div>
-    <h1>لوحة المؤشرات</h1>
-    <p class="muted">صورة سريعة على الاستهلاك والموافقات والمطالبات والسداد، وعلى الشبكة الطبية والتسعير.</p>
+    <h1>Dashboard</h1>
+    <p class="muted">A quick picture of utilisation, approvals, claims and payments, plus the provider network and pricing.</p>
   </div>
   <div class="actions-row">
-    <% if (can('network', 'view')) { %><a class="btn btn-outline" href="/admin/providers">الشبكة الطبية</a><% } %>
-    <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices">قوائم الأسعار</a><% } %>
+    <% if (can('network', 'view')) { %><a class="btn btn-outline" href="/admin/providers">Network providers</a><% } %>
+    <% if (can('prices', 'view')) { %><a class="btn btn-outline" href="/admin/prices">Price lists</a><% } %>
   </div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">طلبات مفتوحة</div><div class="value"><%= stats.open_requests || 0 %></div></div>
-  <div class="stat"><div class="label">نسبة الموافقة</div><div class="value"><%= approvalRate %>%</div></div>
-  <div class="stat"><div class="label">متوسط وقت القرار</div><div class="value sm"><%= decisions.avg_hours ? decisions.avg_hours + ' ساعة' : '—' %></div></div>
-  <div class="stat"><div class="label">مطالبات مفتوحة</div><div class="value"><%= stats.open_claims || 0 %></div></div>
+  <div class="stat"><div class="label">Open requests</div><div class="value"><%= stats.open_requests || 0 %></div></div>
+  <div class="stat"><div class="label">Approval rate</div><div class="value"><%= approvalRate %>%</div></div>
+  <div class="stat"><div class="label">Average decision time</div><div class="value sm"><%= decisions.avg_hours ? decisions.avg_hours + ' h' : '—' %></div></div>
+  <div class="stat"><div class="label">Open claims</div><div class="value"><%= stats.open_claims || 0 %></div></div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">إجمالي صافي المستحق</div><div class="value sm num"><%= formatEGP(stats.billed || 0) %></div></div>
-  <div class="stat"><div class="label">إجمالي المسدّد</div><div class="value sm num"><%= formatEGP(stats.paid_out || 0) %></div></div>
-  <div class="stat"><div class="label">مقدمو خدمة / أطباء</div><div class="value"><%= stats.providers || 0 %> / <%= stats.doctors || 0 %></div></div>
-  <div class="stat"><div class="label">وثائق مطلوبة</div><div class="value"><%= docStats.requested || 0 %></div></div>
+  <div class="stat"><div class="label">Total net payable</div><div class="value sm num"><%= formatEGP(stats.billed || 0) %></div></div>
+  <div class="stat"><div class="label">Total paid out</div><div class="value sm num"><%= formatEGP(stats.paid_out || 0) %></div></div>
+  <div class="stat"><div class="label">Providers / doctors</div><div class="value"><%= stats.providers || 0 %> / <%= stats.doctors || 0 %></div></div>
+  <div class="stat"><div class="label">Documents requested</div><div class="value"><%= docStats.requested || 0 %></div></div>
 </div>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>صافي المستحق شهريًا</h2>
+    <h2>Net payable by month</h2>
     <% if (!monthly.length) { %>
-      <div class="empty">مفيش مطالبات لسه.</div>
+      <div class="empty">No claims yet.</div>
     <% } else { %>
     <div class="bars">
       <% monthly.forEach((m) => { %>
@@ -47,14 +47,14 @@
       </div>
       <% }) %>
     </div>
-    <p class="hint">المبلغ = صافي المستحق لمقدمي الخدمة بعد الخصم والمصاريف الإدارية وتحمل المريض.</p>
+    <p class="hint">Amount = net payable to providers after discount, admin fee and patient share.</p>
     <% } %>
   </div>
 
   <div class="card">
-    <h2>الاستهلاك حسب التصنيف</h2>
+    <h2>Utilisation by category</h2>
     <% if (!byCategory.length) { %>
-      <div class="empty">مفيش بيانات لسه.</div>
+      <div class="empty">No data yet.</div>
     <% } else { %>
     <div class="bars">
       <% byCategory.forEach((c) => { %>
@@ -71,9 +71,9 @@
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>أعلى مقدمي الخدمة بالمستحقات</h2>
+    <h2>Top providers by dues</h2>
     <% if (!topProviders.length) { %>
-      <div class="empty">مفيش مطالبات لسه.</div>
+      <div class="empty">No claims yet.</div>
     <% } else { %>
     <div class="bars">
       <% topProviders.forEach((p) => { %>
@@ -84,59 +84,59 @@
       </div>
       <% }) %>
     </div>
-    <p class="hint">المسدّد منهم: <span class="num"><%= formatEGP(topProviders.reduce((s, p) => s + Number(p.paid), 0)) %></span></p>
+    <p class="hint">Paid to them: <span class="num"><%= formatEGP(topProviders.reduce((s, p) => s + Number(p.paid), 0)) %></span></p>
     <% } %>
   </div>
 
   <div class="card">
-    <h2>حالة الموافقات والمستندات</h2>
-    <p class="bars-group-title">الطلبات</p>
+    <h2>Approvals and documents status</h2>
+    <p class="bars-group-title">Requests</p>
     <div class="bars">
       <div class="bar-row">
-        <span class="bar-label">طلبات مفتوحة</span>
+        <span class="bar-label">Open requests</span>
         <span class="bar-track"><span class="bar-fill warn" style="width:<%= (Number(decisions.open_count || 0) / totalReqs * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= decisions.open_count || 0 %></span>
       </div>
       <div class="bar-row">
-        <span class="bar-label">معتمدة</span>
+        <span class="bar-label">Approved</span>
         <span class="bar-track"><span class="bar-fill" style="width:<%= (Number(decisions.approved || 0) / totalReqs * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= decisions.approved || 0 %></span>
       </div>
       <div class="bar-row">
-        <span class="bar-label">مرفوضة</span>
+        <span class="bar-label">Rejected</span>
         <span class="bar-track"><span class="bar-fill bad" style="width:<%= (Number(decisions.rejected || 0) / totalReqs * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= decisions.rejected || 0 %></span>
       </div>
     </div>
-    <p class="bars-group-title">الوثائق</p>
+    <p class="bars-group-title">Documents</p>
     <div class="bars">
       <div class="bar-row">
-        <span class="bar-label">وثائق مطلوبة</span>
+        <span class="bar-label">Documents requested</span>
         <span class="bar-track"><span class="bar-fill warn" style="width:<%= (Number(docStats.requested || 0) / Math.max(1, Number(docStats.total || 0)) * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= docStats.requested || 0 %></span>
       </div>
       <div class="bar-row">
-        <span class="bar-label">وثائق مستلمة</span>
+        <span class="bar-label">Documents received</span>
         <span class="bar-track"><span class="bar-fill alt" style="width:<%= (Number(docStats.received || 0) / Math.max(1, Number(docStats.total || 0)) * 100).toFixed(1) %>%"></span></span>
         <span class="bar-value num"><%= docStats.received || 0 %></span>
       </div>
     </div>
-    <div class="form-actions"><a class="btn btn-outline btn-sm" href="/documents">الوثائق</a></div>
+    <div class="form-actions"><a class="btn btn-outline btn-sm" href="/documents">Documents</a></div>
   </div>
 </div>
 
 <div class="grid cols-2">
   <div class="card">
     <div class="section-title">
-      <h2>أحدث الطلبات</h2>
-      <% if (can('users', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/users">المستخدمون</a><% } %>
+    <h2>Latest requests</h2>
+    <% if (can('users', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/users">Users</a><% } %>
     </div>
     <% if (!recentRequests.length) { %>
-      <div class="empty">مفيش طلبات لسه.</div>
+      <div class="empty">No requests yet.</div>
     <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>الطلب</th><th>المشترك</th><th>الخدمة</th><th>مقدم الخدمة</th><th>الحالة</th></tr></thead>
+        <thead><tr><th>Request</th><th>Member</th><th>Service</th><th>Provider</th><th>Status</th></tr></thead>
         <tbody>
           <% recentRequests.forEach((r) => { %>
           <tr>
@@ -144,7 +144,7 @@
             <td><%= r.member_name %></td>
             <td><%= r.service_name %></td>
             <td><%= r.provider_name %></td>
-            <td><span class="badge <%= tone(r.status) %>"><%= r.status === 'pending' ? 'قيد المراجعة' : r.status === 'approved' ? 'موافقة' : r.status === 'rejected' ? 'مرفوض' : 'مطلوب مستندات' %></span></td>
+            <td><span class="badge <%= tone(r.status) %>"><%= r.status === 'pending' ? 'Under review' : r.status === 'approved' ? 'Approved' : r.status === 'rejected' ? 'Rejected' : 'Documents requested' %></span></td>
           </tr>
           <% }) %>
         </tbody>
@@ -155,12 +155,12 @@
 
   <div class="card">
     <div class="section-title">
-      <h2>الشبكة الطبية</h2>
-      <% if (can('network', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/providers">إدارة الشبكة</a><% } %>
+      <h2>Network providers</h2>
+      <% if (can('network', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/providers">Manage network</a><% } %>
     </div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>مقدم الخدمة</th><th>النوع</th><th>حسابات</th><th>أسعار</th><th>طلبات</th></tr></thead>
+        <thead><tr><th>Provider</th><th>Type</th><th>Accounts</th><th>Prices</th><th>Requests</th></tr></thead>
         <tbody>
           <% network.forEach((p) => { %>
           <tr>
@@ -179,12 +179,12 @@
 
 <div class="card">
   <div class="section-title">
-    <h2>آخر الحركات</h2>
-    <a class="btn btn-outline btn-sm" href="/admin/audit">السجل الكامل</a>
+    <h2>Latest actions</h2>
+    <a class="btn btn-outline btn-sm" href="/admin/audit">Full log</a>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الوقت</th><th>المستخدم</th><th>الحركة</th><th>الكيان</th></tr></thead>
+      <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Entity</th></tr></thead>
       <tbody>
         <% recentEvents.forEach((e) => { %>
         <tr>

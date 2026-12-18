@@ -3,13 +3,13 @@ import { q } from '../db/index.js';
 import { nowIso } from './dates.js';
 
 export const PREAUTH_KIND = {
-  standard: 'موافقة مسبقة',
-  chronic: 'موافقة مزمنة متكررة',
+  standard: 'Pre-approval',
+  chronic: 'Chronic recurring pre-approval',
 };
 
 export const PREAUTH_STATUS = {
-  active: 'سارية',
-  canceled: 'ملغية',
+  active: 'Active',
+  canceled: 'Cancelled',
 };
 
 export const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -17,7 +17,7 @@ export const todayIso = () => new Date().toISOString().slice(0, 10);
 export const servicesOf = (db, authId) => q.all(db, `SELECT s.* FROM pre_authorization_services ps
   JOIN services s ON s.id = ps.service_id WHERE ps.auth_id = ? ORDER BY s.category, s.name`, authId);
 
-// حالة الموافقة دلوقتي: سارية / منتهية / مستهلكة / ملغية
+// The approval's current state: active / expired / exhausted / cancelled
 export function authState(auth) {
   if (!auth) return 'missing';
   if (auth.status === 'canceled') return 'canceled';
@@ -29,15 +29,15 @@ export function authState(auth) {
 }
 
 export const authStateLabel = (state) => ({
-  active: 'سارية',
-  expired: 'منتهية',
-  exhausted: 'مستهلكة',
-  canceled: 'ملغية',
-  not_started: 'لسه ما بدأتش',
-  missing: 'غير موجودة',
+  active: 'Active',
+  expired: 'Expired',
+  exhausted: 'Exhausted',
+  canceled: 'Cancelled',
+  not_started: 'Not started yet',
+  missing: 'Not found',
 }[state] || state);
 
-// الموافقة السارية اللي تغطي الخدمة دي للمشترك ده (لو مفيش مقدم خدمة محدد، أي مقدم)
+// The active approval covering this service for this member (any provider when none is specified)
 export function findApplicable(db, { memberId, serviceId, providerId, amountPiasters = 0 }) {
   const rows = q.all(db, `SELECT pa.* FROM pre_authorizations pa
     JOIN pre_authorization_services ps ON ps.auth_id = pa.id
@@ -61,7 +61,7 @@ export function consumeAuth(db, auth, amountPiasters = 0, count = 1) {
              WHERE id = ?`, Math.max(1, Number(count) || 1), Number(amountPiasters) || 0, nowIso(), auth.id);
 }
 
-// إنشاء مطالبة مرتبطة بطلب موافقة (مستخدمة في الموافقة اليدوية والموافقة المسبقة والتلقائية)
+// Create the claim linked to an approval request (used by manual, pre-approved and automatic approval)
 export function createClaimForRequest(db, { requestId, memberId, providerId, serviceId, unitPrice, userId = null }) {
   const now = nowIso();
   const ins = q.run(db, `INSERT INTO claims
@@ -73,7 +73,7 @@ export function createClaimForRequest(db, { requestId, memberId, providerId, ser
   return { id: ins.lastId, claimNo };
 }
 
-// خريطة الموافقات السارية: { memberId: { serviceId: authNo } } أو { serviceId: authNo }
+// Active approvals map: { memberId: { serviceId: authNo } } or { serviceId: authNo }
 export function activeAuthMatrix(db, { memberIds = null, providerId = null } = {}) {
   const rows = q.all(db, `SELECT pa.id, pa.auth_no, pa.member_id, ps.service_id, pa.valid_from, pa.valid_to,
                                  pa.quantity_limit, pa.quantity_used, pa.status, pa.provider_id, pa.amount_cap_piasters,

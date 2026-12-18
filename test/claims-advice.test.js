@@ -81,7 +81,7 @@ test('مساعد الكليمز: مطالبة بدون فاتورة → «محت
     const empty = claimPricingBrief(app.db, ins.lastId);
     assert.equal(empty.advice.verdict, 'enter');
     assert.equal(empty.invoice, null);
-    assert.ok(empty.reasons.some((r) => r.text.includes('لسه مفيش رقم فاتورة')));
+  assert.ok(empty.reasons.some((r) => r.text.includes('No invoice number or amount is recorded')));
     assert.ok(empty.reasons.every((r) => r.source && r.text));
 
     // فاتورة أعلى من السعر
@@ -97,8 +97,8 @@ test('مساعد الكليمز: مطالبة بدون فاتورة → «محت
     });
     assert.equal(priced.estimate.netPayable, expected.netPayable);
     assert.equal(priced.estimate.patientShare, expected.patientShare);
-    assert.ok(priced.reasons.some((r) => r.text.includes('أعلى من سعر الخدمة')));
-    assert.ok(pricingAdviceText(priced).includes('[المصدر:'));
+  assert.ok(priced.reasons.some((r) => r.text.includes('is above the service price')));
+  assert.ok(pricingAdviceText(priced).includes('[source:'));
   } finally { await app.close(); }
 });
 
@@ -110,7 +110,7 @@ test('مساعد الكليمز: نفس الخدمة اترفضت قبل كده 
     const hospital = prov(app.db, 'hospital');
     const rejected = q.get(app.db, `SELECT * FROM claims WHERE service_id = ? AND provider_id = ? AND status = 'rejected' LIMIT 1`,
       surg.id, hospital.id);
-    assert.ok(rejected, 'البذور فيها مطالبة عملية مرفوضة');
+  assert.ok(rejected, 'the seed contains a rejected surgery claim');
     const now = new Date().toISOString();
     const reqIns = q.run(app.db, `INSERT INTO approval_requests
       (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
@@ -126,7 +126,7 @@ test('مساعد الكليمز: نفس الخدمة اترفضت قبل كده 
     const brief = claimPricingBrief(app.db, ins.lastId);
     assert.equal(brief.advice.verdict, 'review');
     assert.ok(brief.history.rejections.length >= 1);
-    assert.ok(brief.reasons.some((r) => r.tone === 'warn' && r.text.includes('مرفوضة سابقًا')));
+  assert.ok(brief.reasons.some((r) => r.tone === 'warn' && r.text.includes('were rejected before')));
   } finally { await app.close(); }
 });
 
@@ -135,22 +135,22 @@ test('مساعد الكليمز: تجهيز الدفعة المجمعة بيفص
   try {
     const hospital = prov(app.db, 'hospital');
     const brief = providerBatchBrief(app.db, hospital.id);
-    assert.ok(brief.ready.length >= 1, 'لازم يكون فيه مطالبة محسوبة جاهزة للسداد');
-    assert.ok(brief.excluded.length >= 1, 'لازم يكون فيه مطالبة مستبعدة');
+  assert.ok(brief.ready.length >= 1, 'there must be a calculated claim ready to pay');
+  assert.ok(brief.excluded.length >= 1, 'there must be an excluded claim');
     assert.ok(brief.ready.every((c) => ['calculated', 'partially_paid'].includes(c.status) && c.remaining > 0));
-    assert.ok(brief.excluded.some((c) => c.reason.includes('مرفوضة')));
-    assert.ok(brief.excluded.some((c) => c.reason.includes('مسددة بالكامل')));
+  assert.ok(brief.excluded.some((c) => c.reason.includes('Rejected')));
+  assert.ok(brief.excluded.some((c) => c.reason.includes('Fully paid')));
     assert.ok(brief.excluded.every((c) => c.reason));
     // مقدم خدمة عنده مطالبة بانتظار التسعير
     const lab = q.get(app.db, "SELECT * FROM providers WHERE type = 'lab'");
     const labBrief = providerBatchBrief(app.db, lab.id);
-    assert.ok(labBrief.excluded.some((c) => c.reason.includes('بانتظار التسعير')));
+  assert.ok(labBrief.excluded.some((c) => c.reason.includes('Still awaiting pricing')));
     const total = brief.ready.reduce((s, c) => s + c.remaining, 0);
     assert.equal(brief.total, total);
     const text = batchAdviceText(brief);
-    assert.ok(text.includes('جاهز للسداد'));
-    assert.ok(text.includes('مستبعد وليه'));
-    assert.ok(text.includes('التنفيذ ليك'));
+  assert.ok(text.includes('Ready to pay'));
+  assert.ok(text.includes('Excluded and why'));
+  assert.ok(text.includes('Execution is yours'));
   } finally { await app.close(); }
 });
 
@@ -166,34 +166,34 @@ test('مساعد الكليمز: الشاشات بتعرض الاقتراح، و
 
     const detail = await claimsClient.get(`/claims/${claim.id}`);
     assert.equal(detail.status, 200);
-    assert.ok(detail.text.includes('اقتراح المساعد — مدقّق'));
-    assert.ok(detail.text.includes('الخطوات اللي بنيت عليها الاقتراح'));
-    assert.ok(detail.text.includes('المصدر:'));
+  assert.ok(detail.text.includes('Assistant suggestion — Mudaqqiq'));
+  assert.ok(detail.text.includes('What this suggestion is based on'));
+  assert.ok(detail.text.includes('Source:'));
 
     const pay = await claimsClient.get(`/payments?provider=${hospital.id}`);
     assert.equal(pay.status, 200);
-    assert.ok(pay.text.includes('اقتراح المساعد — مدقّق'));
-    assert.ok(pay.text.includes('مطالبات مستبعدة وليه'));
+  assert.ok(pay.text.includes('Assistant suggestion — Mudaqqiq'));
+  assert.ok(pay.text.includes('Excluded claims and why'));
 
     const assistant = await claimsClient.get('/assistant');
-    assert.ok(assistant.text.includes('اقتراح تسعير مطالبة'));
-    assert.ok(assistant.text.includes('تجهيز دفعة مجمعة'));
+  assert.ok(assistant.text.includes('Suggest claim pricing'));
+  assert.ok(assistant.text.includes('Prepare a batch payment'));
 
     const priced = await claimsClient.post('/assistant/actions/price-advise', { claim_id: String(claim.id) });
     assert.equal(priced.status, 303);
     const thread = await claimsClient.get(priced.location);
-    assert.ok(thread.text.includes('الخطوات اللي بنيت عليها'));
+  assert.ok(thread.text.includes('What I based this on'));
 
     const batch = await claimsClient.post('/assistant/actions/batch-advise', { provider_id: String(hospital.id) });
     assert.equal(batch.status, 303);
     const thread2 = await claimsClient.get(batch.location);
-    assert.ok(thread2.text.includes('مستبعد وليه'));
+  assert.ok(thread2.text.includes('Excluded and why'));
 
     // سؤال بكود المطالبة
     const asked = await claimsClient.post('/assistant/message', { body: `إيه رأيك في ${claim.claim_no}؟` });
     assert.equal(asked.status, 303);
     const after = await claimsClient.get(asked.location);
-    assert.ok(after.text.includes('الاقتراح:'));
+  assert.ok(after.text.includes('Suggestion:'));
 
     const memberClient = new Client(app.base);
     await memberClient.login('member@demo.local');

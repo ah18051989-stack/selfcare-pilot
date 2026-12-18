@@ -64,7 +64,7 @@ export function createApp({ db, config }) {
     res.locals.PERM_MODULES = MODULES;
     res.locals.PERM_LEVEL_LABEL = LEVEL_LABEL;
     res.locals.myPerms = req.user ? permsOf(req.user) : {};
-    // لينكات الكود بتظهر بس لو الحساب يقدر يفتح الصفحة اللي وراها
+    // Code links appear only when the account can open the target page
     res.locals.claimHref = (cid) => (req.user && can(req.user, 'claims', 'view') ? `/claims/${cid}` : null);
     res.locals.authHref = (aid) => (req.user && can(req.user, 'preauth', 'view') && req.user.role !== 'provider'
       ? `/preauth/${aid}` : null);
@@ -82,7 +82,7 @@ export function createApp({ db, config }) {
     res.locals.unread = req.user ? unreadCount(db, req.user.id) : 0;
     res.locals.nav = req.user ? buildNav(db, req.user, req.path) : [];
     res.locals.appVersion = pkg.version;
-    res.locals.title = 'منصة الرعاية الذاتية';
+    res.locals.title = 'SelfCare Platform';
     res.locals.showDemoHint = config.nodeEnv !== 'production';
     res.locals.tone = (status) => TONE[status] || 'info';
     next();
@@ -105,16 +105,16 @@ export function createApp({ db, config }) {
   app.use('/notifications', notificationRoutes(db, config));
 
   app.use((req, res) => {
-    res.status(404).render('error', { title: 'غير موجود', code: 404, message: 'الصفحة اللي بتدوّر عليها مش موجودة.' });
+    res.status(404).render('error', { title: 'Not found', code: 404, message: 'The page you are looking for does not exist..' });
   });
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err instanceof HttpError) {
-      return res.status(err.status).render('error', { title: 'خطأ', code: err.status, message: err.message });
+      return res.status(err.status).render('error', { title: 'Error', code: err.status, message: err.message });
     }
     console.error('[unhandled]', err);
-    res.status(500).render('error', { title: 'خطأ في السيرفر', code: 500, message: 'حصل خطأ غير متوقع. جرّب تاني أو راجع سجل السيرفر.' });
+    res.status(500).render('error', { title: 'Server error', code: 500, message: 'Something went wrong. Try again or check the server log..' });
   });
 
   return app;

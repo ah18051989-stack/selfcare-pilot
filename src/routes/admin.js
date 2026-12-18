@@ -17,7 +17,7 @@ export default function adminRoutes(db) {
   const r = express.Router();
   r.use(requireAuth);
 
-  // ===== نظرة عامة =====
+  // ===== Overview =====
   r.get('/', requirePerm('reports', 'view'), (req, res) => {
     const stats = q.get(db, `SELECT
         (SELECT COUNT(*) FROM users WHERE active = 1) AS users,
@@ -69,14 +69,14 @@ export default function adminRoutes(db) {
                                      (SELECT COUNT(*) FROM price_list_items pl WHERE pl.provider_id = p.id) AS prices
                               FROM providers p ORDER BY p.active DESC, ${PROVIDER_ORDER}, p.name`);
     res.render('admin/overview', {
-      title: 'لوحة المسؤول',
+      title: 'Administration dashboard',
       stats: stats || {}, recentEvents, recentRequests, network,
       monthly, byCategory, topProviders, decisions: decisions || {}, docStats: docStats || {},
       PROVIDER_TYPES, ROLE_LABEL,
     });
   });
 
-  // ===== المستخدمون =====
+  // ===== Users =====
   r.get('/users', requirePerm('users', 'view'), (req, res) => {
     const users = q.all(db, `SELECT u.*, p.name AS provider_name, p.type AS provider_type
                              FROM users u LEFT JOIN providers p ON p.id = u.provider_id
@@ -89,15 +89,15 @@ export default function adminRoutes(db) {
       customPerms: Boolean(u.permissions) && u.role !== 'admin',
     }));
     res.render('admin/users', {
-      title: 'المستخدمون والصلاحيات', users: withPerms, providers, ROLES, ROLE_LABEL, PROVIDER_TYPES,
+      title: 'Users & permissions', users: withPerms, providers, ROLES, ROLE_LABEL, PROVIDER_TYPES,
       PRESETS, MODULES, LEVEL_LABEL,
     });
   });
 
   r.post('/users', requirePerm('users', 'create'), async (req, res) => {
-    const fullName = text(req.body.full_name, { field: 'الاسم', max: 120, min: 3 });
+    const fullName = text(req.body.full_name, { field: 'name', max: 120, min: 3 });
     const mail = emailV(req.body.email);
-    let role = oneOf(req.body.role, ROLES, { field: 'الدور' });
+    let role = oneOf(req.body.role, ROLES, { field: 'role' });
     const presetKey = String(req.body.preset || '').trim();
     const preset = PRESETS.find((p) => p.key === presetKey) || null;
     if (preset) role = preset.role;
@@ -105,12 +105,12 @@ export default function adminRoutes(db) {
     const employeeNo = String(req.body.employee_no || '').trim().slice(0, 30) || null;
     let providerId = null;
     if (role === 'provider') {
-      providerId = id(req.body.provider_id, { field: 'مقدم الخدمة' });
+      providerId = id(req.body.provider_id, { field: 'provider' });
       const provider = q.get(db, 'SELECT id FROM providers WHERE id = ?', providerId);
-      if (!provider) throw new HttpError(400, 'مقدم الخدمة المختار غير موجود.');
+      if (!provider) throw new HttpError(400, 'The selected provider does not exist.');
     }
     if (q.get(db, 'SELECT id FROM users WHERE email = ?', mail)) {
-      throw new HttpError(409, 'البريد الإلكتروني مستخدم بالفعل.');
+      throw new HttpError(409, 'The email address is already in use.');
     }
     const hash = await hashPassword(pass);
     const permsJson = preset ? JSON.stringify(preset.perms) : null;
@@ -118,18 +118,18 @@ export default function adminRoutes(db) {
                            VALUES (?,?,?,?,?,?,?,?)`, mail, hash, fullName, role, employeeNo, providerId, permsJson, nowIso());
     audit(db, req.user.id, 'user.created', 'user', ins.lastId,
       { email: mail, role, providerId, preset: preset ? preset.key : null, permissions: preset ? preset.perms : null });
-    setFlash(db, req, `تم إنشاء المستخدم ${fullName} بدور ${ROLE_LABEL[role]}${preset ? ` بقالب «${preset.label}»` : ''}.`);
+    setFlash(db, req, `User ${fullName} created with role ${ROLE_LABEL[role]}${preset ? ` using the "${preset.label}" preset` : ''}.`);
     res.redirect(303, role === 'provider' ? '/admin/providers' : '/admin/users');
   });
 
-  // ===== صلاحيات الحساب (بالبند) =====
+  // ===== Account permissions (by module) =====
   r.get('/users/:id/permissions', requirePerm('users', 'view'), (req, res) => {
-    const uid = id(req.params.id, { field: 'المستخدم' });
+    const uid = id(req.params.id, { field: 'user' });
     const u = q.get(db, `SELECT u.*, p.name AS provider_name FROM users u
                          LEFT JOIN providers p ON p.id = u.provider_id WHERE u.id = ?`, uid);
-    if (!u) throw new HttpError(404, 'المستخدم غير موجود.');
+    if (!u) throw new HttpError(404, 'User not found.');
     res.render('admin/user-permissions', {
-      title: `صلاحيات ${u.full_name}`,
+      title: `Permissions — ${u.full_name}`,
       target: u, MODULES, LEVELS, LEVEL_LABEL, PRESETS,
       perms: permsOf(u),
       custom: Boolean(u.permissions),
@@ -138,16 +138,16 @@ export default function adminRoutes(db) {
   });
 
   r.post('/users/:id/permissions', requirePerm('users', 'edit'), (req, res) => {
-    const uid = id(req.params.id, { field: 'المستخدم' });
+    const uid = id(req.params.id, { field: 'user' });
     const u = q.get(db, 'SELECT * FROM users WHERE id = ?', uid);
-    if (!u) throw new HttpError(404, 'المستخدم غير موجود.');
-    if (u.role === 'admin') throw new HttpError(409, 'حساب المسؤول عنده كل الصلاحيات دايمًا ومينفعش يتقفل.');
+    if (!u) throw new HttpError(404, 'User not found.');
+    if (u.role === 'admin') throw new HttpError(409, 'The administrator account always has every permission and cannot be limited.');
 
     const before = permsOf(u);
     if (String(req.body.reset) === '1') {
       q.run(db, 'UPDATE users SET permissions = NULL WHERE id = ?', uid);
       audit(db, req.user.id, 'user.permissions_reset', 'user', uid, { before });
-      setFlash(db, req, `تم رجوع صلاحيات ${u.full_name} لصلاحيات الدور الافتراضية.`);
+      setFlash(db, req, `${u.full_name}'s permissions were reset to the role defaults.`);
       return res.redirect(303, `/admin/users/${uid}/permissions`);
     }
 
@@ -159,45 +159,45 @@ export default function adminRoutes(db) {
     const json = JSON.stringify(chosen);
     q.run(db, 'UPDATE users SET permissions = ? WHERE id = ?', json, uid);
     audit(db, req.user.id, 'user.permissions_changed', 'user', uid, { before, after: chosen });
-    setFlash(db, req, `تم تحديث صلاحيات ${u.full_name} (${Object.keys(chosen).length} وحدة) — بتتطبق على طول من غير ما يخرج من الحساب.`);
+    setFlash(db, req, `${u.full_name}'s permissions updated (${Object.keys(chosen).length} modules) — they apply immediately without a new sign-in.`);
     res.redirect(303, `/admin/users/${uid}/permissions`);
   });
 
   r.post('/users/:id/toggle', requirePerm('users', 'edit'), (req, res) => {
-    const uid = id(req.params.id, { field: 'المستخدم' });
-    if (uid === req.user.id) throw new HttpError(400, 'مش ممكن توقف حسابك انت.');
+    const uid = id(req.params.id, { field: 'user' });
+    if (uid === req.user.id) throw new HttpError(400, 'You cannot deactivate your own account.');
     const u = q.get(db, 'SELECT * FROM users WHERE id = ?', uid);
-    if (!u) throw new HttpError(404, 'المستخدم غير موجود.');
+    if (!u) throw new HttpError(404, 'User not found.');
     if (u.role === 'admin' && req.user.role !== 'admin') {
-      throw new HttpError(403, 'حساب المسؤول مينفعش يتوقف إلا من مسؤول تاني.');
+      throw new HttpError(403, 'The administrator account can only be deactivated by another administrator.');
     }
     if (u.role === 'admin' && u.active) {
       const activeAdmins = Number(q.get(db, "SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND active = 1")?.c || 0);
-      if (activeAdmins <= 1) throw new HttpError(409, 'ده آخر حساب مسؤول شغال — مينفعش يتوقف.');
+      if (activeAdmins <= 1) throw new HttpError(409, 'This is the last active administrator account — it cannot be deactivated.');
     }
     q.run(db, 'UPDATE users SET active = ? WHERE id = ?', u.active ? 0 : 1, uid);
     audit(db, req.user.id, u.active ? 'user.disabled' : 'user.enabled', 'user', uid, null);
-    setFlash(db, req, `تم ${u.active ? 'إيقاف' : 'تشغيل'} حساب ${u.full_name}.`);
+    setFlash(db, req, `Account ${u.full_name} ${u.active ? 'deactivated' : 'activated'}.`);
     res.redirect(303, '/admin/users');
   });
 
   r.post('/users/:id/password', requirePerm('users', 'edit'), async (req, res) => {
-    const uid = id(req.params.id, { field: 'المستخدم' });
+    const uid = id(req.params.id, { field: 'user' });
     const pass = passwordV(req.body.password);
     const u = q.get(db, 'SELECT * FROM users WHERE id = ?', uid);
-    if (!u) throw new HttpError(404, 'المستخدم غير موجود.');
+    if (!u) throw new HttpError(404, 'User not found.');
     if (u.role === 'admin' && req.user.role !== 'admin' && uid !== req.user.id) {
-      throw new HttpError(403, 'كلمة مرور حساب المسؤول مينفعش تتغير إلا من مسؤول تاني.');
+      throw new HttpError(403, 'The administrator password can only be changed by another administrator.');
     }
     const hash = await hashPassword(pass);
     q.run(db, 'UPDATE users SET password_hash = ? WHERE id = ?', hash, uid);
     const revoked = q.run(db, 'DELETE FROM sessions WHERE user_id = ?', uid);
     audit(db, req.user.id, 'user.password_changed', 'user', uid, { sessionsRevoked: revoked.changes });
-    setFlash(db, req, `تم تغيير كلمة مرور ${u.full_name} وسحب ${revoked.changes} جلسة مفتوحة. الكلمة الجديدة بتنفع من الدخول الجاي.`);
+    setFlash(db, req, `Password changed for ${u.full_name} and ${revoked.changes} open session(s) revoked. The new password works from the next sign-in.`);
     res.redirect(303, '/admin/users');
   });
 
-  // ===== الشبكة الطبية =====
+  // ===== Medical network =====
   r.get('/providers', requirePerm('network', 'view'), (req, res) => {
     const providers = q.all(db, `SELECT p.*, parent.name AS parent_name,
         (SELECT COUNT(*) FROM users u WHERE u.provider_id = p.id) AS accounts,
@@ -211,71 +211,71 @@ export default function adminRoutes(db) {
                                 WHERE u.role = 'provider' ORDER BY p.name`);
     const parents = q.all(db, `SELECT * FROM providers WHERE active = 1 AND type IN (${PARENT_TYPES.map(() => '?').join(',')}) ORDER BY name`, ...PARENT_TYPES);
     res.render('admin/providers', {
-      title: 'الشبكة الطبية',
+      title: 'Network providers',
       providers, accounts, parents,
       PROVIDER_TYPES, PARENT_TYPES,
     });
   });
 
   r.post('/providers', requirePerm('network', 'create'), (req, res) => {
-    const name = text(req.body.name, { field: 'اسم مقدم الخدمة', max: 120, min: 3 });
-    const type = oneOf(req.body.type, Object.keys(PROVIDER_TYPES), { field: 'النوع' });
+    const name = text(req.body.name, { field: 'provider name', max: 120, min: 3 });
+    const type = oneOf(req.body.type, Object.keys(PROVIDER_TYPES), { field: 'type' });
     const city = String(req.body.city || '').trim().slice(0, 60) || null;
     const specialty = String(req.body.specialty || '').trim().slice(0, 80) || null;
     const phone = String(req.body.phone || '').trim().slice(0, 30) || null;
     let parentId = null;
     if (type === 'doctor') {
-      parentId = id(req.body.parent_id, { field: 'المستشفى/العيادة التابع لها' });
+      parentId = id(req.body.parent_id, { field: 'parent hospital/clinic' });
       const parent = q.get(db, `SELECT * FROM providers WHERE id = ? AND type IN (${PARENT_TYPES.map(() => '?').join(',')})`, parentId, ...PARENT_TYPES);
-      if (!parent) throw new HttpError(400, 'الطبيب لازم يكون تابع لمستشفى أو عيادة من الشبكة.');
-      if (!specialty) throw new HttpError(400, 'اكتب تخصص الطبيب.');
+      if (!parent) throw new HttpError(400, 'A doctor must belong to a hospital or clinic in the network.');
+      if (!specialty) throw new HttpError(400, 'Enter the doctor specialty.');
     }
     const ins = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, phone, created_at)
                            VALUES (?,?,?,?,?,?,?)`, name, type, city, parentId, specialty, phone, nowIso());
     audit(db, req.user.id, 'provider.created', 'provider', ins.lastId, { name, type, parentId });
-    setFlash(db, req, `تم إضافة ${name} للشبكة الطبية.`);
+    setFlash(db, req, `${name} added to the medical network.`);
     res.redirect(303, `/admin/prices?provider=${ins.lastId}`);
   });
 
   r.post('/providers/:id/toggle', requirePerm('network', 'edit'), (req, res) => {
-    const pid = id(req.params.id, { field: 'مقدم الخدمة' });
+    const pid = id(req.params.id, { field: 'provider' });
     const p = q.get(db, 'SELECT * FROM providers WHERE id = ?', pid);
-    if (!p) throw new HttpError(404, 'مقدم الخدمة غير موجود.');
+    if (!p) throw new HttpError(404, 'Provider not found.');
     q.run(db, 'UPDATE providers SET active = ? WHERE id = ?', p.active ? 0 : 1, pid);
     audit(db, req.user.id, p.active ? 'provider.disabled' : 'provider.enabled', 'provider', pid, null);
-    setFlash(db, req, `تم ${p.active ? 'إيقاف' : 'تشغيل'} ${p.name}.`);
+    setFlash(db, req, `${p.name} ${p.active ? 'deactivated' : 'activated'}.`);
     res.redirect(303, '/admin/providers');
   });
 
-  // إنشاء حساب دخول لمقدم خدمة من صفحة الشبكة
+  // Create a provider sign-in account from the network screen
   r.post('/providers/:id/account', requirePerm('network', 'edit'), async (req, res) => {
-    const pid = id(req.params.id, { field: 'مقدم الخدمة' });
+    const pid = id(req.params.id, { field: 'provider' });
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', pid);
-    if (!provider) throw new HttpError(404, 'مقدم الخدمة غير موجود.');
-    const fullName = text(req.body.full_name, { field: 'الاسم', max: 120, min: 3 });
+    if (!provider) throw new HttpError(404, 'Provider not found.');
+    const fullName = text(req.body.full_name, { field: 'name', max: 120, min: 3 });
     const mail = emailV(req.body.email);
     const pass = passwordV(req.body.password);
-    if (q.get(db, 'SELECT id FROM users WHERE email = ?', mail)) throw new HttpError(409, 'البريد الإلكتروني مستخدم بالفعل.');
+    if (q.get(db, 'SELECT id FROM users WHERE email = ?', mail)) throw new HttpError(409, 'The email address is already in use.');
     const hash = await hashPassword(pass);
     const ins = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, provider_id, created_at)
                            VALUES (?,?,?,'provider',?,?)`, mail, hash, fullName, pid, nowIso());
     audit(db, req.user.id, 'provider.account_created', 'user', ins.lastId, { email: mail, providerId: pid });
-    setFlash(db, req, `تم إنشاء حساب دخول لـ ${provider.name} (${mail}).`);
+    setFlash(db, req, `Sign-in account created for ${provider.name} (${mail}).`);
     res.redirect(303, '/admin/providers');
   });
 
-  // ===== قوائم الأسعار =====
+  // ===== Price lists =====
   r.get('/prices', requirePerm('prices', 'view'), (req, res) => {
     const providers = q.all(db, `SELECT * FROM providers ORDER BY active DESC, ${PROVIDER_ORDER}, name`);
     if (!providers.length) {
-      return res.render('admin/prices', { title: 'قوائم الأسعار', providers, provider: null, rows: [], PROVIDER_TYPES });
+      return res.render('admin/prices', { title: 'Price lists', providers, provider: null, rows: [], PROVIDER_TYPES });
     }
     const wanted = Number(req.query.provider);
     const provider = providers.find((p) => Number(p.id) === wanted) || providers[0];
     const parent = provider.parent_id ? providers.find((p) => Number(p.id) === Number(provider.parent_id)) : null;
     const rows = priceListFor(db, provider.id);
     res.render('admin/prices', {
-      title: 'قوائم الأسعار',
+      title: 'Price lists',
       providers, provider, parent, rows,
       PROVIDER_TYPES,
       networkBrief: providerNetworkBrief(db, provider.id),
@@ -284,14 +284,14 @@ export default function adminRoutes(db) {
   });
 
   r.post('/prices', requirePerm('prices', 'create'), (req, res) => {
-    const providerId = id(req.body.provider_id, { field: 'مقدم الخدمة' });
-    const serviceId = id(req.body.service_id, { field: 'الخدمة' });
+    const providerId = id(req.body.provider_id, { field: 'provider' });
+    const serviceId = id(req.body.service_id, { field: 'service' });
     const price = parseAmountToPiasters(req.body.price);
-    if (!price) throw new HttpError(400, 'السعر غير صحيح (مثال: 1200 أو 1200.50).');
+    if (!price) throw new HttpError(400, 'The price is not valid (for example 1200 or 1200.50).');
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', providerId);
-    if (!provider) throw new HttpError(404, 'مقدم الخدمة غير موجود.');
+    if (!provider) throw new HttpError(404, 'Provider not found.');
     const service = q.get(db, 'SELECT * FROM services WHERE id = ?', serviceId);
-    if (!service) throw new HttpError(404, 'الخدمة غير موجودة.');
+    if (!service) throw new HttpError(404, 'Service not found.');
     const note = String(req.body.note || '').trim().slice(0, 200) || null;
     q.run(db, `INSERT INTO price_list_items (provider_id, service_id, price_piasters, note, active, updated_by, updated_at)
                VALUES (?,?,?,?,1,?,?)
@@ -303,42 +303,42 @@ export default function adminRoutes(db) {
                  updated_at = excluded.updated_at`,
     providerId, serviceId, price, note, req.user.id, nowIso());
     audit(db, req.user.id, 'price.updated', 'provider', providerId, { serviceId, price });
-    setFlash(db, req, `تم تحديث سعر «${service.name}» عند ${provider.name}.`);
+    setFlash(db, req, `Price of "${service.name}" at ${provider.name} updated.`);
     res.redirect(303, `/admin/prices?provider=${providerId}`);
   });
 
   r.post('/prices/:id/delete', requirePerm('prices', 'edit'), (req, res) => {
-    const itemId = id(req.params.id, { field: 'بند السعر' });
+    const itemId = id(req.params.id, { field: 'price entry' });
     const item = q.get(db, 'SELECT * FROM price_list_items WHERE id = ?', itemId);
-    if (!item) throw new HttpError(404, 'بند السعر غير موجود.');
+    if (!item) throw new HttpError(404, 'Price entry not found.');
     q.run(db, 'DELETE FROM price_list_items WHERE id = ?', itemId);
     audit(db, req.user.id, 'price.removed', 'provider', item.provider_id, { serviceId: item.service_id });
-    setFlash(db, req, 'تم حذف السعر الخاص، والخدمة رجعت لسعر التعاقد العام.');
+    setFlash(db, req, 'The provider price was removed and the service is back at the general contract price.');
     res.redirect(303, `/admin/prices?provider=${item.provider_id}`);
   });
 
-  // ===== الخدمات =====
+  // ===== Services =====
   r.get('/services', requirePerm('catalog', 'view'), (req, res) => {
     const services = q.all(db, `SELECT s.*, (SELECT COUNT(*) FROM price_list_items pl WHERE pl.service_id = s.id AND pl.active = 1) AS providers_count
                                 FROM services s ORDER BY s.active DESC, s.category, s.name`);
-    res.render('admin/services', { title: 'الخدمات وأسعار التعاقد', services });
+    res.render('admin/services', { title: 'Services and contract prices', services });
   });
 
   r.post('/services', requirePerm('catalog', 'create'), (req, res) => {
-    const code = text(req.body.code, { field: 'كود الخدمة', max: 20, min: 2 }).toUpperCase();
-    if (!/^[A-Z0-9-]+$/.test(code)) throw new HttpError(400, 'كود الخدمة لازم حروف إنجليزية/أرقام/شرطة فقط.');
-    const name = text(req.body.name, { field: 'اسم الخدمة', max: 120, min: 3 });
-    const category = text(req.body.category, { field: 'التصنيف', max: 60, min: 2 });
+    const code = text(req.body.code, { field: 'service code', max: 20, min: 2 }).toUpperCase();
+    if (!/^[A-Z0-9-]+$/.test(code)) throw new HttpError(400, 'The service code may only contain letters, digits and dashes.');
+    const name = text(req.body.name, { field: 'service name', max: 120, min: 3 });
+    const category = text(req.body.category, { field: 'category', max: 60, min: 2 });
     const price = parseAmountToPiasters(req.body.contract_price);
-    if (!price) throw new HttpError(400, 'سعر التعاقد غير صحيح.');
+    if (!price) throw new HttpError(400, 'The contract price is not valid.');
     const shareBps = parsePercentToBps(req.body.patient_share_pct);
-    if (shareBps === null) throw new HttpError(400, 'نسبة تحمل المريض لازم رقم من 0 إلى 100.');
+    if (shareBps === null) throw new HttpError(400, 'The patient share must be a number from 0 to 100.');
     const adminBps = parsePercentToBps(req.body.admin_fee_pct);
-    if (adminBps === null) throw new HttpError(400, 'نسبة المصاريف الإدارية لازم رقم من 0 إلى 100.');
+    if (adminBps === null) throw new HttpError(400, 'The admin fee rate must be a number from 0 to 100.');
     const capRaw = String(req.body.patient_share_cap || '').trim();
     const cap = capRaw ? parseAmountToPiasters(capRaw) : null;
-    if (capRaw && !cap) throw new HttpError(400, 'سقف التحمل غير صحيح (سيبه فاضي لو مفيش سقف).');
-    if (q.get(db, 'SELECT id FROM services WHERE code = ?', code)) throw new HttpError(409, 'كود الخدمة مستخدم بالفعل.');
+    if (capRaw && !cap) throw new HttpError(400, 'The share cap is not valid (leave it empty if there is no cap).');
+    if (q.get(db, 'SELECT id FROM services WHERE code = ?', code)) throw new HttpError(409, 'The service code is already in use.');
 
     const description = String(req.body.description || '').trim().slice(0, 300) || null;
     const unit = String(req.body.unit || '').trim().slice(0, 40) || null;
@@ -347,7 +347,7 @@ export default function adminRoutes(db) {
     let annualLimit = null;
     if (limitRaw) {
       const n = Number(limitRaw);
-      if (!Number.isInteger(n) || n <= 0 || n > 365) throw new HttpError(400, 'الحد السنوي لازم رقم صحيح من 1 إلى 365 (أو سيبه فاضي).');
+      if (!Number.isInteger(n) || n <= 0 || n > 365) throw new HttpError(400, 'The annual limit must be a whole number from 1 to 365 (leave it empty if there is no limit).');
       annualLimit = n;
     }
 
@@ -357,15 +357,15 @@ export default function adminRoutes(db) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     code, name, category, description, unit, requiresPreapproval, annualLimit, price, shareBps, cap, adminBps);
     audit(db, req.user.id, 'service.created', 'service', ins.lastId, { code, name, price, shareBps, cap, adminBps });
-    setFlash(db, req, `تم إضافة الخدمة ${name}.`);
+    setFlash(db, req, `Service ${name} added.`);
     res.redirect(303, '/admin/services');
   });
 
-  // تعديل بيانات الكتالوج (وصف/وحدة/موافقة مسبقة/حد سنوي)
+  // Edit catalog data (description/unit/pre-approval/annual limit)
   r.post('/services/:id/catalog', requirePerm('catalog', 'edit'), (req, res) => {
-    const sid = id(req.params.id, { field: 'الخدمة' });
+    const sid = id(req.params.id, { field: 'service' });
     const service = q.get(db, 'SELECT * FROM services WHERE id = ?', sid);
-    if (!service) throw new HttpError(404, 'الخدمة غير موجودة.');
+    if (!service) throw new HttpError(404, 'Service not found.');
     const description = String(req.body.description || '').trim().slice(0, 300) || null;
     const unit = String(req.body.unit || '').trim().slice(0, 40) || null;
     const requiresPreapproval = String(req.body.requires_preapproval || '') === '1' ? 1 : 0;
@@ -373,35 +373,35 @@ export default function adminRoutes(db) {
     let annualLimit = null;
     if (limitRaw) {
       const n = Number(limitRaw);
-      if (!Number.isInteger(n) || n <= 0 || n > 365) throw new HttpError(400, 'الحد السنوي لازم رقم صحيح من 1 إلى 365 (أو سيبه فاضي).');
+      if (!Number.isInteger(n) || n <= 0 || n > 365) throw new HttpError(400, 'The annual limit must be a whole number from 1 to 365 (leave it empty if there is no limit).');
       annualLimit = n;
     }
     q.run(db, `UPDATE services SET description = ?, unit = ?, requires_preapproval = ?, annual_limit_count = ? WHERE id = ?`,
       description, unit, requiresPreapproval, annualLimit, sid);
     audit(db, req.user.id, 'service.catalog_updated', 'service', sid, { description, unit, requiresPreapproval, annualLimit });
-    setFlash(db, req, `تم تحديث بيانات «${service.name}» في الكتالوج.`);
+    setFlash(db, req, `Catalog entry "${service.name}" updated.`);
     res.redirect(303, '/admin/services');
   });
 
   r.post('/services/:id/toggle', requirePerm('catalog', 'edit'), (req, res) => {
-    const sid = id(req.params.id, { field: 'الخدمة' });
+    const sid = id(req.params.id, { field: 'service' });
     const s = q.get(db, 'SELECT * FROM services WHERE id = ?', sid);
-    if (!s) throw new HttpError(404, 'الخدمة غير موجودة.');
+    if (!s) throw new HttpError(404, 'Service not found.');
     q.run(db, 'UPDATE services SET active = ? WHERE id = ?', s.active ? 0 : 1, sid);
     audit(db, req.user.id, s.active ? 'service.disabled' : 'service.enabled', 'service', sid, null);
-    setFlash(db, req, `تم ${s.active ? 'إيقاف' : 'تشغيل'} الخدمة ${s.name}.`);
+    setFlash(db, req, `Service ${s.name} ${s.active ? 'deactivated' : 'activated'}.`);
     res.redirect(303, '/admin/services');
   });
 
-  // ===== سجل الحركات =====
+  // ===== Audit log =====
   r.get('/audit', requirePerm('reports', 'view'), (req, res) => {
     const events = q.all(db, `SELECT a.*, u.full_name AS actor_name FROM audit_events a
                               LEFT JOIN users u ON u.id = a.actor_id
                               ORDER BY a.id DESC LIMIT 200`);
-    res.render('admin/audit', { title: 'سجل الحركات (مبسط)', events });
+    res.render('admin/audit', { title: 'Audit log (simplified)', events });
   });
 
-  // ===== سجل محادثات المساعدين (مساعد لمساعد) =====
+  // ===== Assistant conversation log (assistant to assistant) =====
   r.get('/assistant-log', requirePerm('reports', 'view'), (req, res) => {
     const status = String(req.query.status || '').trim();
     const exchanges = listExchanges(db, { status, limit: 300 });
@@ -411,7 +411,7 @@ export default function adminRoutes(db) {
         (SELECT COUNT(*) FROM assistant_exchanges WHERE status = 'answered') AS answered,
         (SELECT COUNT(*) FROM assistant_exchanges WHERE status = 'refused') AS refused,
         (SELECT COUNT(*) FROM assistant_exchanges WHERE prescribed_service_id IS NOT NULL) AS prescribed`);
-    res.render('admin/assistant-log', { title: 'سجل محادثات المساعدين', exchanges, status, stats, engine: engineName() });
+    res.render('admin/assistant-log', { title: 'Assistant transcripts', exchanges, status, stats, engine: engineName() });
   });
 
   return r;

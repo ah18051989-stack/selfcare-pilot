@@ -1,10 +1,10 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>كشف إلكتروني جديد</h1>
-    <p class="muted">اكتب الشكوى والتشخيص وخطة العلاج، واختار الخدمات اللي بتطلبها — كل خدمة بتتربط بكود الكشف.</p>
+    <h1>New encounter</h1>
+    <p class="muted">Enter the complaint, diagnosis and treatment plan, then choose the services requested — every service is linked to the encounter code.</p>
   </div>
-  <a class="btn btn-outline" href="/visits">رجوع</a>
+  <a class="btn btn-outline" href="/visits">Back</a>
 </div>
 
 <div class="grid cols-2">
@@ -13,40 +13,40 @@
     <form method="post" action="/visits" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="form-grid">
-        <label><span>المشترك</span>
+        <label><span>Member</span>
           <select name="member_id" required>
-            <option value="">— اختار —</option>
+            <option value="">— Select —</option>
             <% members.forEach((m) => { %>
             <option value="<%= m.id %>" <%= String(form.member_id || '') === String(m.id) ? 'selected' : '' %>>
               <%= m.full_name %><%= m.employee_no ? ' — ' + m.employee_no : '' %>
             </option>
             <% }) %>
           </select>
-          <% if (provider.type === 'doctor') { %><small class="hint">بتظهر مشتركيك بس (اللي ليهم طلب أو مطالبة أو موعد عندك).</small><% } %>
+          <% if (provider.type === 'doctor') { %><small class="hint">Only your own members appear (those with a request, claim or appointment with you).</small><% } %>
         </label>
-        <label><span>تاريخ الكشف</span>
+        <label><span>Encounter date</span>
           <input type="date" name="visit_date" dir="ltr" required value="<%= form.visit_date || today %>">
         </label>
       </div>
 
-      <label><span>الشكوى</span>
-        <input name="complaint" maxlength="500" data-dictate value="<%= form.complaint || '' %>" placeholder="مثال: صداع متكرر من أسبوعين">
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="complaint" hidden>🎤 اكتب بالصوت</button>
+      <label><span>Complaint</span>
+        <input name="complaint" maxlength="500" data-dictate value="<%= form.complaint || '' %>" placeholder="e.g. Recurring headache for two weeks">
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="complaint" hidden>🎤 Dictate</button>
       </label>
 
-      <label><span>التشخيص</span>
-        <textarea name="diagnosis" maxlength="900" data-dictate placeholder="التشخيص المبدئي…"><%= form.diagnosis || '' %></textarea>
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="diagnosis" hidden>🎤 اكتب بالصوت</button>
+      <label><span>Diagnosis</span>
+        <textarea name="diagnosis" maxlength="900" data-dictate placeholder="Initial diagnosis…"><%= form.diagnosis || '' %></textarea>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="diagnosis" hidden>🎤 Dictate</button>
       </label>
 
-      <label><span>خطة العلاج / الأوامر الطبية</span>
-        <textarea name="plan" maxlength="1200" data-dictate placeholder="العلاج والأوامر: أدوية، أشعة، تحاليل، متابعة…"><%= form.plan || '' %></textarea>
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="plan" hidden>🎤 اكتب بالصوت</button>
-        <small class="hint">زرار المايك بيكتب بالصوت لو المتصفح بيدعم Web Speech API، ولو مش مدعوم بتكتب عادي.</small>
+      <label><span>Treatment plan / medical orders</span>
+        <textarea name="plan" maxlength="1200" data-dictate placeholder="Treatment and orders: drugs, imaging, labs, follow-up…"><%= form.plan || '' %></textarea>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="plan" hidden>🎤 Dictate</button>
+        <small class="hint">The mic button dictates when the browser supports the Web Speech API; otherwise type as usual.</small>
       </label>
 
       <div>
-        <span class="label">الخدمات المطلوبة على الكشف</span>
+        <span class="label">Services requested on this encounter</span>
         <div class="check-grid">
           <% services.forEach((s) => { %>
           <label class="check">
@@ -56,24 +56,24 @@
           </label>
           <% }) %>
         </div>
-        <small class="hint">تقدر تفتح الكشف من غير خدمات وتضيفها بعدين من صفحة الكشف.</small>
+        <small class="hint">You can open the encounter without services and add them later from the encounter page.</small>
       </div>
 
       <div class="form-actions">
-        <button class="btn btn-primary" type="submit">فتح الكشف</button>
-        <a class="btn btn-outline" href="/visits">إلغاء</a>
+        <button class="btn btn-primary" type="submit">Open encounter</button>
+        <a class="btn btn-outline" href="/visits">Cancel</a>
       </div>
     </form>
   </div>
 
   <div class="card">
-    <h2>إزاي بتشتغل المنظومة</h2>
+    <h2>How it works</h2>
     <ol class="steps">
-      <li>الكشف بياخد كود واحد زي <span class="num">VIS-2026-0001</span>.</li>
-      <li>كل خدمة بتتحط على الكشف بتاخد كود خدمة زي <span class="num">SVC-2026-0001</span> وبتتربط بالكشف.</li>
-      <li>الخدمة اللي مش محتاجة موافقة أو متغطية بموافقة مسبقة بتتوافق فورًا وبتتولّد مطالبة، وغيرها بيروح لقسم الموافقات.</li>
-      <li>مقدم الخدمة بيقدّم المطالبات في باتش، وكل خدمة بتاخد رقم إنفويس حسب ترتيبها في الباتش.</li>
-      <li>الكليمز بتعرض كود الكشف + كود الخدمة + رقم الإنفويس، وكلهم بيفتحوا صفحاتهم.</li>
+      <li>The encounter gets a single code such as <span class="num">VIS-2026-0001</span>.</li>
+      <li>Every service added to the encounter gets a service code such as <span class="num">SVC-2026-0001</span> and is linked to the encounter.</li>
+      <li>A service that needs no approval, or is covered by a pre-approval, is approved instantly and creates a claim; anything else goes to Approvals.</li>
+      <li>The provider submits claims in a batch, and each service gets an invoice number by its position in the batch.</li>
+      <li>Claims show the encounter code, service code and invoice number, and each opens its own page.</li>
     </ol>
   </div>
 </div>
@@ -91,13 +91,13 @@
         rec.lang = 'ar-EG';
         rec.interimResults = false;
         rec.maxAlternatives = 1;
-        btn.textContent = '🎙️ بيتكلم…';
+        btn.textContent = '🎙️ Listening…';
         rec.onresult = function (e) {
           var said = e.results[0][0].transcript;
           field.value = (field.value ? field.value + ' ' : '') + said;
         };
-        rec.onerror = function () { btn.textContent = '🎤 اكتب بالصوت'; };
-        rec.onend = function () { btn.textContent = '🎤 اكتب بالصوت'; };
+        rec.onerror = function () { btn.textContent = '🎤 Dictate'; };
+        rec.onend = function () { btn.textContent = '🎤 Dictate'; };
         rec.start();
       });
     });

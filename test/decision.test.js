@@ -68,12 +68,12 @@ test('مساعد الموافقات: الطلب اللي فيه مستند مط�
     const hospital = prov(app.db, 'hospital');
     const req = q.get(app.db, `SELECT * FROM approval_requests WHERE member_id = ? AND service_id = ? AND provider_id = ?
                                AND status = 'pending' ORDER BY id LIMIT 1`, member.id, mri.id, hospital.id);
-    assert.ok(req, 'لازم يكون فيه طلب رنين معلّق على المستشفى في البذور');
+  assert.ok(req, 'the seed must contain a pending MRI request at the hospital');
 
     const brief = decisionBrief(app.db, req.id);
     assert.equal(brief.advice.verdict, 'request_documents');
     assert.ok(brief.docs.pending.length >= 1);
-    assert.ok(brief.reasons.some((r) => r.source === 'الوثائق' && r.text.includes('لسه مطلوب')));
+  assert.ok(brief.reasons.some((r) => r.source === 'Documents' && r.text.includes('A document is still required')));
     // كل سبب لازم يكون جنبه مصدر
     assert.ok(brief.reasons.every((r) => r.source && r.text));
     // سعر الطلب = قائمة أسعار المستشفى
@@ -81,9 +81,9 @@ test('مساعد الموافقات: الطلب اللي فيه مستند مط�
     assert.equal(brief.price.delta, 0);
 
     const text = adviceText(brief);
-    assert.ok(text.includes('الخطوات اللي بنيت عليها'));
-    assert.ok(text.includes('[المصدر:'));
-    assert.ok(text.includes('القرار النهائي ليك'));
+  assert.ok(text.includes('What I based this on'));
+  assert.ok(text.includes('[source:'));
+  assert.ok(text.includes('The final decision is yours'));
   } finally { await app.close(); }
 });
 
@@ -103,17 +103,17 @@ test('مساعد الموافقات: موافقة مسبقة سارية بتظه
     const brief = decisionBrief(app.db, ins.lastId);
     // فيه طلب تاني على نفس الخدمة لسه مفتوح في آخر 30 يوم → المساعد بيرفع علم مراجعة
     assert.equal(brief.advice.verdict, 'review');
-    assert.ok(brief.duplicate, 'لازم يلاقي الطلب المكرر');
-    assert.ok(brief.reasons.some((r) => r.text.includes('آخر 30 يوم')));
+  assert.ok(brief.duplicate, 'it must find the duplicate request');
+  assert.ok(brief.reasons.some((r) => r.text.includes('in the last 30 days')));
 
     // بعد ما الطلب القديم يتقرر (مرفوض)، الاقتراح بيرجع موافقة بموجب الموافقة المسبقة
     q.run(app.db, "UPDATE approval_requests SET status = 'rejected' WHERE service_id = ? AND id <> ?", physio.id, ins.lastId);
     const after = decisionBrief(app.db, ins.lastId);
     assert.equal(after.advice.verdict, 'approve');
-    assert.ok(after.usableAuth, 'لازم يلاقي موافقة مسبقة سارية');
+  assert.ok(after.usableAuth, 'it must find an active pre-approval');
     assert.match(after.usableAuth.auth_no, /^PA-\d{4}-\d{4}$/);
     assert.ok(after.reasons[0].text.includes(after.usableAuth.auth_no));
-    assert.equal(after.reasons[0].source, `الموافقة المسبقة ${after.usableAuth.auth_no}`);
+  assert.equal(after.reasons[0].source, `Pre-approval ${after.usableAuth.auth_no}`);
     assert.ok(after.auths.length >= 1);
   } finally { await app.close(); }
 });
@@ -136,7 +136,7 @@ test('مساعد الموافقات: تجاوز الحد السنوي بيرفع
     assert.ok(brief.usage.used > brief.usage.limit);
     assert.equal(brief.usage.overLimit, true);
     assert.equal(brief.advice.verdict, 'review');
-    assert.ok(brief.reasons.some((r) => r.tone === 'bad' && r.text.includes('مرة مسموحين سنويًا')));
+  assert.ok(brief.reasons.some((r) => r.tone === 'bad' && r.text.includes('uses allowed per year')));
   } finally { await app.close(); }
 });
 
@@ -153,26 +153,26 @@ test('مساعد الموافقات: الشاشة بتعرض الاقتراح ب
     await approvals.login('approvals@demo.local');
     const page = await approvals.get(`/approvals/${req.id}`);
     assert.equal(page.status, 200);
-    assert.ok(page.text.includes('اقتراح المساعد — حكيم'));
-    assert.ok(page.text.includes('الخطوات اللي بنيت عليها الاقتراح'));
-    assert.ok(page.text.includes('المصدر:'));
-    assert.ok(page.text.includes('القرار النهائي ليك'));
+  assert.ok(page.text.includes('Assistant suggestion — Hakim'));
+  assert.ok(page.text.includes('What this suggestion is based on'));
+  assert.ok(page.text.includes('Source:'));
+  assert.ok(page.text.includes('The final decision is yours'));
 
     // الاقتراح من المحادثة
     const assistant = await approvals.get('/assistant');
     assert.equal(assistant.status, 200);
-    assert.ok(assistant.text.includes('اقتراح قرار على طلب'));
+  assert.ok(assistant.text.includes('Suggest a decision on a request'));
     const made = await approvals.post('/assistant/actions/advise', { request_id: String(req.id) });
     assert.equal(made.status, 303);
     const thread = await approvals.get(made.location);
-    assert.ok(thread.text.includes('الخطوات اللي بنيت عليها'));
-    assert.ok(thread.text.includes('القرار النهائي ليك'));
+  assert.ok(thread.text.includes('What I based this on'));
+  assert.ok(thread.text.includes('The final decision is yours'));
 
     // سؤال بالرقم في المحادثة
     const asked = await approvals.post('/assistant/message', { body: `رأيك في ${req.request_no}؟` });
     assert.equal(asked.status, 303);
     const after = await approvals.get(asked.location);
-    assert.ok(after.text.includes('الاقتراح:'));
+  assert.ok(after.text.includes('Suggestion:'));
 
     // المشترك مايقدرش يستخدم مساعد الموافقات
     const memberClient = new Client(app.base);

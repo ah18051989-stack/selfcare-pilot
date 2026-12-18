@@ -12,16 +12,16 @@ import { decisionBrief } from '../lib/decision.js';
 import { id, oneOf, HttpError } from '../lib/validate.js';
 
 const STATUS_LABEL = {
-  pending: 'قيد المراجعة',
-  approved: 'تمت الموافقة',
-  rejected: 'مرفوض',
-  documents_requested: 'مطلوب مستندات',
+  pending: 'Under review',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  documents_requested: 'Documents requested',
 };
 
 const DECISION = {
-  approve: { status: 'approved', label: 'موافقة' },
-  reject: { status: 'rejected', label: 'رفض' },
-  request_documents: { status: 'documents_requested', label: 'طلب مستندات' },
+  approve: { status: 'approved', label: 'Approve' },
+  reject: { status: 'rejected', label: 'Reject' },
+  request_documents: { status: 'documents_requested', label: 'Request documents' },
 };
 
 const loadRequest = (db, rid) => q.get(db, `
@@ -71,14 +71,14 @@ export default function approvalsRoutes(db) {
         SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
       FROM approval_requests`);
-    res.render('approvals/list', { title: 'الموافقات', rows, tab, counts: counts || {}, STATUS_LABEL,
+    res.render('approvals/list', { title: 'Approvals', rows, tab, counts: counts || {}, STATUS_LABEL,
       tabLinks: { requests: '/approvals', preauth: '/preauth' }, activeTab: 'requests' });
   });
 
   r.get('/:id', (req, res) => {
-    const rid = id(req.params.id, { field: 'الطلب' });
+    const rid = id(req.params.id, { field: 'request' });
     const row = loadRequest(db, rid);
-    if (!row) throw new HttpError(404, 'الطلب غير موجود.');
+    if (!row) throw new HttpError(404, 'Request not found.');
     const estimate = computeClaim({
       invoicePiasters: row.estimated_amount_piasters,
       contractPricePiasters: row.contract_price_piasters,
@@ -86,7 +86,7 @@ export default function approvalsRoutes(db) {
       patientShareCapPiasters: row.patient_share_cap_piasters,
       adminFeeBps: row.admin_fee_bps,
     });
-    // منين جه السعر: قائمة أسعار المقدم نفسه، ولا المستشفى التابع لها، ولا سعر التعاقد العام
+    // Where the price came from: the provider's own price list, its parent hospital, or the general contract price
     const priceSource = row.unit_price_piasters
       ? effectivePrice(db, row.provider_id, row.service_id, row.contract_price_piasters).source
       : 'contract';
@@ -101,19 +101,19 @@ export default function approvalsRoutes(db) {
   });
 
   r.post('/:id/decide', requirePerm('requests', 'edit'), (req, res) => {
-    const rid = id(req.params.id, { field: 'الطلب' });
-    const action = oneOf(req.body.action, Object.keys(DECISION), { field: 'القرار' });
+    const rid = id(req.params.id, { field: 'request' });
+    const action = oneOf(req.body.action, Object.keys(DECISION), { field: 'decision' });
     const decision = DECISION[action];
     const reason = String(req.body.reason || '').trim();
     if ((action === 'reject' || action === 'request_documents') && reason.length < 3) {
-      throw new HttpError(400, action === 'reject' ? 'لازم تكتب سبب الرفض.' : 'اكتب المستندات المطلوبة.');
+      throw new HttpError(400, action === 'reject' ? 'A rejection reason is required.' : 'List the required documents.');
     }
-    if (reason.length > 1000) throw new HttpError(400, 'السبب أطول من اللازم.');
+    if (reason.length > 1000) throw new HttpError(400, 'The reason is too long.');
 
     const row = loadRequest(db, rid);
-    if (!row) throw new HttpError(404, 'الطلب غير موجود.');
+    if (!row) throw new HttpError(404, 'Request not found.');
     if (!['pending', 'documents_requested'].includes(row.status)) {
-      throw new HttpError(409, `الطلب ${row.request_no} اتقرر خلاص (${STATUS_LABEL[row.status]}).`);
+      throw new HttpError(409, `Request ${row.request_no} is already decided (${STATUS_LABEL[row.status]}).`);
     }
 
     const result = tx(db, () => {
@@ -121,7 +121,7 @@ export default function approvalsRoutes(db) {
           SET status = ?, decided_by = ?, decided_at = ?, decision_reason = ?, updated_at = ?
           WHERE id = ? AND status IN ('pending','documents_requested')`,
       decision.status, req.user.id, nowIso(), reason || null, nowIso(), rid);
-      if (upd.changes === 0) throw new HttpError(409, 'الطلب اتعدّل من حد تاني. رجّع الصفحة وحدّث.');
+      if (upd.changes === 0) throw new HttpError(409, 'The request was changed by someone else. Go back and refresh.');
 
       let claimNo = null;
       if (action === 'approve') {
@@ -134,29 +134,29 @@ export default function approvalsRoutes(db) {
         q.run(db, 'UPDATE claims SET claim_no = ? WHERE id = ?', claimNo, ins.lastId);
         audit(db, req.user.id, 'claim.created', 'claim', ins.lastId, { claim_no: claimNo, request_no: row.request_no });
         notifyRole(db, 'claims', {
-          title: 'مطالبة جديدة من موافقة',
-          body: `المطالبة ${claimNo} وصلت من الطلب ${row.request_no} — ${row.service_name} / ${row.provider_name}.`,
+          title: 'New claim from an approval',
+          body: `Claim ${claimNo} arrived from request ${row.request_no} — ${row.service_name} / ${row.provider_name}.`,
           link: `/claims/${ins.lastId}`,
         });
         notifyProvider(db, row.provider_id, {
-          title: `تمت الموافقة على طلب ${row.request_no}`,
-          body: `${row.service_name} — تمت الموافقة، واتولّدت المطالبة ${claimNo}.`,
+          title: `Request ${row.request_no} approved`,
+          body: `${row.service_name} — approved, and claim ${claimNo} was created.`,
           link: '/portal/claims',
         });
       } else {
         notifyProvider(db, row.provider_id, {
-          title: `تحديث على طلب ${row.request_no}`,
-          body: action === 'reject' ? `الطلب اترفض: ${reason}` : `مطلوب مستندات إضافية: ${reason}`,
+          title: `Update on request ${row.request_no}`,
+          body: action === 'reject' ? `The request was rejected: ${reason}` : `Additional documents required: ${reason}`,
           link: `/portal/requests/${rid}`,
         });
       }
 
       audit(db, req.user.id, `request.${decision.status}`, 'approval_request', rid, { action, reason });
       notify(db, row.member_id, {
-        title: action === 'approve' ? `تمت الموافقة على طلبك ${row.request_no}`
-          : action === 'reject' ? `تم رفض طلبك ${row.request_no}` : `مطلوب مستندات للطلب ${row.request_no}`,
+        title: action === 'approve' ? `Your request ${row.request_no} was approved`
+          : action === 'reject' ? `Your request ${row.request_no} was rejected` : `Documents required for request ${row.request_no}`,
         body: action === 'approve'
-          ? `الخدمة: ${row.service_name} — مقدم الخدمة: ${row.provider_name}.${reason ? ' ملاحظات: ' + reason : ''}`
+          ? `Service: ${row.service_name} — provider: ${row.provider_name}.${reason ? ' Notes: ' + reason : ''}`
           : reason,
         link: `/member/requests/${rid}`,
       });
@@ -164,8 +164,8 @@ export default function approvalsRoutes(db) {
     });
 
     setFlash(db, req, action === 'approve'
-      ? `تمت الموافقة على ${row.request_no}${result.claimNo ? ` وتم إنشاء المطالبة ${result.claimNo}` : ''}.`
-      : `تم تحديث الطلب ${row.request_no} (${decision.label}).`);
+      ? `Approved ${row.request_no}${result.claimNo ? ` and created claim ${result.claimNo}` : ''}.`
+      : `Request ${row.request_no} updated (${decision.label}).`);
     res.redirect(303, `/approvals/${rid}`);
   });
 

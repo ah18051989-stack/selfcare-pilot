@@ -1,31 +1,31 @@
-// ===== وحدات المنظومة وصلاحياتها =====
-// كل وحدة ليها 3 مستويات: عرض، إنشاء، تعديل (التعديل بيشمل اللي قبله)
+// ===== Platform modules and permissions =====
+// Every module has 3 levels: view, create, edit (edit includes the previous level)
 export const MODULES = [
-  { key: 'network', label: 'الشبكة الطبية', home: '/admin/providers' },
-  { key: 'prices', label: 'قوائم الأسعار', home: '/admin/prices' },
-  { key: 'catalog', label: 'كتالوج الخدمات والأدوية', home: '/catalog' },
-  { key: 'requests', label: 'طلبات الموافقة', home: '/approvals' },
-  { key: 'preauth', label: 'الموافقات المسبقة', home: '/preauth' },
-  { key: 'visits', label: 'الكشوف الإلكترونية', home: '/visits' },
-  { key: 'claims', label: 'الكليمز', home: '/claims' },
-  { key: 'payments', label: 'الدفع', home: '/payments' },
-  { key: 'documents', label: 'الوثائق', home: '/documents' },
-  { key: 'users', label: 'المستخدمون والصلاحيات', home: '/admin/users' },
-  { key: 'reports', label: 'التقارير ولوحة المؤشرات', home: '/admin' },
-  { key: 'pharmacy', label: 'الصيدليات والصرف', home: '/dispense' },
+  { key: 'network', label: 'Network Providers', home: '/admin/providers' },
+  { key: 'prices', label: 'Price Lists', home: '/admin/prices' },
+  { key: 'catalog', label: 'Services & Drugs Catalog', home: '/catalog' },
+  { key: 'requests', label: 'Approval Requests', home: '/approvals' },
+  { key: 'preauth', label: 'Pre-Approvals', home: '/preauth' },
+  { key: 'visits', label: 'Encounters', home: '/visits' },
+  { key: 'claims', label: 'Claims', home: '/claims' },
+  { key: 'payments', label: 'Payments', home: '/payments' },
+  { key: 'documents', label: 'Documents', home: '/documents' },
+  { key: 'users', label: 'Users & Permissions', home: '/admin/users' },
+  { key: 'reports', label: 'Reports & Dashboard', home: '/admin' },
+  { key: 'pharmacy', label: 'Pharmacies & Dispensing', home: '/dispense' },
 ];
 
 export const LEVELS = { none: 0, view: 1, create: 2, edit: 3 };
 export const LEVEL_LABEL = {
-  none: 'مفيش وصول',
-  view: 'عرض بس',
-  create: 'عرض وإنشاء',
-  edit: 'عرض وإنشاء وتعديل',
+  none: 'No access',
+  view: 'View only',
+  create: 'View & create',
+  edit: 'View, create & edit',
 };
 
 export const ALL_PERMS = Object.fromEntries(MODULES.map((m) => [m.key, 'edit']));
 
-// الصلاحيات الافتراضية لكل دور (لو الحساب مالوش صلاحيات مخصصة)
+// Default permissions per role (when the account has no custom permissions)
 export const ROLE_DEFAULTS = {
   admin: ALL_PERMS,
   approvals: {
@@ -43,35 +43,35 @@ export const ROLE_DEFAULTS = {
   },
 };
 
-// قوالب جاهزة للعرض في شاشة المستخدمين
+// Presets offered on the users screen
 export const PRESETS = [
   {
     key: 'network_staff',
-    label: 'موظف شبكة طبية',
+    label: 'Network officer',
     role: 'approvals',
     perms: { network: 'edit', prices: 'edit', catalog: 'edit' },
   },
   {
     key: 'preauth_doctor',
-    label: 'دكتور موافقات مسبقة',
+    label: 'Pre-approvals doctor',
     role: 'approvals',
     perms: { preauth: 'edit' },
   },
   {
     key: 'approvals_reception',
-    label: 'استقبال موافقات',
+    label: 'Approvals desk',
     role: 'approvals',
     perms: { requests: 'view' },
   },
   {
     key: 'pharmacist',
-    label: 'صيدلي (صرف بس)',
+    label: 'Pharmacist (dispense only)',
     role: 'provider',
     perms: { pharmacy: 'create' },
   },
   {
     key: 'claims_officer',
-    label: 'موظف كليمز ودفع',
+    label: 'Claims & payments officer',
     role: 'claims',
     perms: { claims: 'edit', payments: 'edit', documents: 'create', visits: 'view' },
   },
@@ -91,7 +91,7 @@ export const parsePerms = (raw) => {
   } catch { return null; }
 };
 
-// الصلاحيات الفعلية: admin دايمًا كل حاجة، وغيره المخصصة أو الافتراضية لدوره
+// Effective permissions: admin always everything; others get custom or role defaults
 export function permsOf(user) {
   if (!user) return {};
   if (user.role === 'admin') return { ...ALL_PERMS };
@@ -109,14 +109,14 @@ export function requirePerm(moduleKey, action = 'view') {
     if (!req.user) return res.redirect(302, `/login?next=${encodeURIComponent(req.originalUrl || '/')}`);
     if (!can(req.user, moduleKey, action)) {
       return res.status(403).render('error', {
-        title: 'غير مسموح', code: 403, message: 'الصفحة دي مش ضمن صلاحيات حسابك.',
+        title: 'Not allowed', code: 403, message: 'This page is not within your account permissions..',
       });
     }
     return next();
   };
 }
 
-// الصفحة الرئيسية لكل دور والوحدة اللي بتحكمها
+// Home page per role and the module that controls it
 const ROLE_HOME_MODULE = {
   admin: ['/admin', 'reports'],
   approvals: ['/approvals', 'requests'],
@@ -125,7 +125,7 @@ const ROLE_HOME_MODULE = {
   provider: ['/portal', null],
 };
 
-// أول صفحة مسموح بيها الحساب (بعد الدخول أو لما الصفحة الأصلية مش مسموحة)
+// First page the account is allowed (after sign-in or when the original page is not allowed)
 export function homeFor(user, fallback = '/') {
   if (!user) return '/login';
   const perms = permsOf(user);

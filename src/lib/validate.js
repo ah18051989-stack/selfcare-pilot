@@ -5,41 +5,41 @@ export class HttpError extends Error {
 export function text(value, { field, required = true, max = 1000, min = 0 } = {}) {
   const s = String(value ?? '').trim();
   if (!s) {
-    if (required) throw new HttpError(400, `الحقل «${field}» مطلوب.`);
+    if (required) throw new HttpError(400, `The field "${field}" is required.`);
     return '';
   }
-  if (s.length < min) throw new HttpError(400, `الحقل «${field}» قصير جدًا.`);
-  if (s.length > max) throw new HttpError(400, `الحقل «${field}» أطول من ${max} حرف.`);
+  if (s.length < min) throw new HttpError(400, `The field "${field}" is too short.`);
+  if (s.length > max) throw new HttpError(400, `The field "${field}" is longer than ${max} characters.`);
   return s;
 }
 
-export function id(value, { field = 'المعرّف' } = {}) {
+export function id(value, { field = 'ID' } = {}) {
   const n = Number(value);
-  if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, `${field} غير صحيح.`);
+  if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, `${field} is not valid.`);
   return n;
 }
 
 export function oneOf(value, allowed, { field }) {
   const s = String(value ?? '');
-  if (!allowed.includes(s)) throw new HttpError(400, `القيمة المختارة في «${field}» غير مسموحة.`);
+  if (!allowed.includes(s)) throw new HttpError(400, `The selected value for "${field}" is not allowed.`);
   return s;
 }
 
 export function email(value) {
   const s = String(value ?? '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) throw new HttpError(400, 'البريد الإلكتروني غير صحيح.');
-  if (s.length > 190) throw new HttpError(400, 'البريد الإلكتروني طويل جدًا.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) throw new HttpError(400, 'The email address is not valid.');
+  if (s.length > 190) throw new HttpError(400, 'The email address is too long.');
   return s;
 }
 
-// مسار رجوع داخلي بس (منع open redirect)
+// Internal return path only (prevents open redirect)
 export function safeBack(value, fallback = '/') {
   const s = String(value || '').trim();
   if (s.startsWith('/') && !s.startsWith('//') && !s.includes('\\')) return s;
   return fallback;
 }
 
-// JSON آمن للطباعة جوه <script type="application/json"> (منع كسر الوسم)
+// Safe JSON for printing inside <script type="application/json"> (prevents tag break-out)
 export const jsonForScript = (value) => JSON.stringify(value)
   .replace(/</g, '\\u003c')
   .replace(/>/g, '\\u003e')
@@ -49,7 +49,7 @@ export const jsonForScript = (value) => JSON.stringify(value)
 
 export function password(value) {
   const s = String(value ?? '');
-  if (s.length < 8) throw new HttpError(400, 'كلمة المرور لازم 8 أحرف على الأقل.');
-  if (s.length > 200) throw new HttpError(400, 'كلمة المرور طويلة جدًا.');
+  if (s.length < 8) throw new HttpError(400, 'The password must be at least 8 characters.');
+  if (s.length > 200) throw new HttpError(400, 'The password is too long.');
   return s;
 }

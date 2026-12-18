@@ -64,28 +64,28 @@ test('مساعد الشبكة: قاموس البذور سليم، وبيكشف �
   const app = await boot();
   try {
     const clean = dictionaryBrief(app.db);
-    assert.equal(clean.issues.length, 0, 'قاموس البذور المفروض يبقى سليم');
+  assert.equal(clean.issues.length, 0, 'the seed dictionary should be clean');
     assert.equal(clean.advice.tone, 'ok');
 
     const now = new Date().toISOString();
     q.run(app.db, `INSERT INTO services (code, name, category, description, unit, requires_preapproval,
                    annual_limit_count, contract_price_piasters, patient_share_bps, patient_share_cap_piasters,
                    admin_fee_bps, active) VALUES (?,?,?,?,?,0,NULL,?,?,NULL,500,1)`,
-    'LAB-XYZ', 'أشعة مقطعية تجريبية', 'أشعة', 'خدمة اختبار', 'فحص', 100000, 1000);
+    'LAB-XYZ', 'Demo CT scan', 'Imaging', 'Test service', 'Scan', 100000, 1000);
     q.run(app.db, `INSERT INTO services (code, name, category, description, unit, requires_preapproval,
                    annual_limit_count, contract_price_piasters, patient_share_bps, patient_share_cap_piasters,
                    admin_fee_bps, active) VALUES (?,?,?,?,?,0,NULL,?,?,NULL,500,1)`,
-    'LAB-CBC-2', 'صورة دم كاملة (CBC)', 'تحاليل', 'مكررة بالغلط', 'تحليل', 15000, 1000);
+    'LAB-CBC-2', 'Complete Blood Count (CBC)', 'Labs', 'Duplicated by mistake', 'Test', 15000, 1000);
 
     const brief = dictionaryBrief(app.db);
-    assert.ok(brief.counts.codeMismatch >= 1, 'لازم يمسك الكود المش مطابق للتصنيف');
-    assert.ok(brief.counts.duplicates >= 2, 'لازم يمسك الاسم المكرر');
+  assert.ok(brief.counts.codeMismatch >= 1, 'it must catch the code that does not match its category');
+  assert.ok(brief.counts.duplicates >= 2, 'it must catch the duplicate name');
     assert.ok(brief.issues.some((i) => i.type === 'code_mismatch' && i.message.includes('LAB')));
     assert.ok(brief.issues.some((i) => i.type === 'duplicate_name'));
     assert.ok(brief.issues.every((i) => i.source && i.message));
     const text = dictionaryText(brief);
-    assert.ok(text.includes('[المصدر:'));
-    assert.equal(normalizeName('صورة دم كاملة (CBC)'), normalizeName('صورة دم كاملة - CBC'));
+  assert.ok(text.includes('[source:'));
+  assert.equal(normalizeName('Complete Blood Count (CBC)'), normalizeName('Complete Blood Count - CBC'));
   } finally { await app.close(); }
 });
 
@@ -94,21 +94,21 @@ test('مساعد الشبكة: مقارنة الأسعار بتحسب الأقل
   try {
     const cbc = q.get(app.db, "SELECT * FROM services WHERE code = 'LAB-CBC'");
     const brief = serviceComparison(app.db, cbc.id);
-    assert.equal(brief.min.price, 14000, 'أرخص سعر لصورة الدم هو سعر المعمل');
-    assert.equal(brief.min.provider.name, 'معمل النور للتحاليل');
+  assert.equal(brief.min.price, 14000, 'the cheapest price for a blood count is the lab price');
+  assert.equal(brief.min.provider.name, 'Al-Nour Lab');
     assert.equal(brief.max.price, 16000);
     assert.equal(brief.spread, 2000);
-    assert.ok(brief.rows.some((r) => r.provider.name === 'صيدليات النيل — فرع المعادي' && r.source === 'contract'));
+  assert.ok(brief.rows.some((r) => r.provider.name === 'Nile Pharmacies — Maadi branch' && r.source === 'contract'));
     assert.ok(brief.reasons.every((r) => r.source && r.text));
 
     const lab = q.get(app.db, "SELECT * FROM providers WHERE type = 'lab'");
     const pos = providerPosition(brief, lab.id);
     assert.equal(pos.cheaper, 0);
-    assert.ok(pos.text.includes('أرخص سعر'));
+  assert.ok(pos.text.includes('Lowest price'));
 
     const text = comparisonText(brief, lab.id);
-    assert.ok(text.includes('مكان مقدم الخدمة المختار'));
-    assert.ok(text.includes('[المصدر:'));
+  assert.ok(text.includes('Where the selected provider sits'));
+  assert.ok(text.includes('[source:'));
   } finally { await app.close(); }
 });
 
@@ -117,16 +117,16 @@ test('مساعد الشبكة: مراجعة أسعار مقدم بتفصل ال�
   try {
     const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
     const hospitalBrief = providerNetworkBrief(app.db, hospital.id);
-    assert.ok(hospitalBrief.comparisons.length >= 5, 'المستشفى عنده أسعار خاصة لمعظم الخدمات');
+  assert.ok(hospitalBrief.comparisons.length >= 5, 'the hospital has own prices for most services');
     assert.equal(hospitalBrief.gaps.length, 0);
     assert.ok(hospitalBrief.comparisons.every((c) => c.position.row.hasOwnPrice));
 
     const pharmacy = q.get(app.db, "SELECT * FROM providers WHERE type = 'pharmacy'");
     const pharmacyBrief = providerNetworkBrief(app.db, pharmacy.id);
-    assert.ok(pharmacyBrief.gaps.length >= 5, 'الصيدلية مالهاش أسعار خاصة');
+  assert.ok(pharmacyBrief.gaps.length >= 5, 'the pharmacy has no own prices');
     assert.ok(pharmacyBrief.gaps.every((g) => g.min && g.min.provider));
-    assert.ok(pharmacyBrief.reasons.some((r) => r.text.includes('من غير سعر خاص')));
-    assert.ok(providerNetworkText(pharmacyBrief).includes('[المصدر:'));
+  assert.ok(pharmacyBrief.reasons.some((r) => r.text.includes('have no own price')));
+  assert.ok(providerNetworkText(pharmacyBrief).includes('[source:'));
   } finally { await app.close(); }
 });
 
@@ -138,34 +138,34 @@ test('مساعد الشبكة: الشاشات والمحادثة، والمشت�
 
     const catalog = await admin.get('/catalog');
     assert.equal(catalog.status, 200);
-    assert.ok(catalog.text.includes('مساعد الشبكة — القاموس الطبي'));
+  assert.ok(catalog.text.includes('Network assistant — service dictionary'));
 
     const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
     const prices = await admin.get(`/admin/prices?provider=${hospital.id}`);
     assert.equal(prices.status, 200);
-    assert.ok(prices.text.includes('مساعد الشبكة — مقارنة الأسعار'));
-    assert.ok(prices.text.includes('المصدر:'));
+  assert.ok(prices.text.includes('Network assistant — price comparison'));
+  assert.ok(prices.text.includes('Source:'));
 
     const assistant = await admin.get('/assistant');
-    assert.ok(assistant.text.includes('تدقيق القاموس الطبي'));
-    assert.ok(assistant.text.includes('مقارنة أسعار خدمة'));
-    assert.ok(assistant.text.includes('مراجعة أسعار مقدم خدمة'));
+  assert.ok(assistant.text.includes('Audit the service dictionary'));
+  assert.ok(assistant.text.includes('Compare service prices'));
+  assert.ok(assistant.text.includes("Review a provider's prices"));
 
     const dict = await admin.post('/assistant/actions/dictionary-advise', {});
     assert.equal(dict.status, 303);
-    assert.ok((await admin.get(dict.location)).text.includes('القاموس'));
+  assert.ok((await admin.get(dict.location)).text.includes('dictionary'));
 
     const cbc = q.get(app.db, "SELECT * FROM services WHERE code = 'LAB-CBC'");
     const cmp = await admin.post('/assistant/actions/price-compare', { service_id: String(cbc.id) });
     assert.equal(cmp.status, 303);
-    assert.ok((await admin.get(cmp.location)).text.includes('أقل سعر'));
+  assert.ok((await admin.get(cmp.location)).text.toLowerCase().includes('lowest price'));
 
     const prov = await admin.post('/assistant/actions/provider-network', { provider_id: String(hospital.id) });
     assert.equal(prov.status, 303);
 
-    const asked = await admin.post('/assistant/message', { body: 'قارن لي RAD-MRI' });
+    const asked = await admin.post('/assistant/message', { body: 'compare RAD-MRI' });
     assert.equal(asked.status, 303);
-    assert.ok((await admin.get(asked.location)).text.includes('أعلى سعر'));
+  assert.ok((await admin.get(asked.location)).text.toLowerCase().includes('highest price'));
 
     const member = new Client(app.base);
     await member.login('member@demo.local');

@@ -5,7 +5,7 @@ import { requirePerm } from '../lib/perms.js';
 import { effectivePrice } from '../lib/pricing.js';
 import { dictionaryBrief } from '../lib/network-advice.js';
 
-// كتالوج الخدمات: عرض موحّد لكل الحسابات، وبيظهر سعر مقدم الخدمة لو الحساب لمقدم خدمة
+// Service catalog: one shared view for every account, showing the provider price when the account is a provider
 export default function catalogRoutes(db) {
   const r = express.Router();
   r.use(requireAuth);
@@ -35,7 +35,7 @@ export default function catalogRoutes(db) {
         (SELECT COUNT(*) FROM price_list_items WHERE active = 1) AS prices
       FROM services WHERE active = 1`);
     res.render('catalog/index', {
-      title: 'كتالوج الخدمات',
+      title: 'Service catalog',
       rows, categories, totals: totals || {},
       dictionary: dictionaryBrief(db),
       search, category, isProvider,

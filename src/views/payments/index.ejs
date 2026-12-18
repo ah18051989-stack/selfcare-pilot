@@ -1,39 +1,39 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>الدفع</h1>
-    <p class="muted">سداد مستحقات مقدمي الخدمة: دفعة واحدة تقدر تسدد بيها كل المطالبات المحسوبة لمقدم خدمة، أو سداد مطالبة لوحدها من شاشتها.</p>
+    <h1>Payments</h1>
+    <p class="muted">Settle provider dues in one batch payment that covers every calculated claim for a provider, or settle a single claim from its own screen.</p>
   </div>
-  <% if (can('claims', 'view')) { %><a class="btn btn-outline" href="/claims">الكليمز</a><% } %>
+  <% if (can('claims', 'view')) { %><a class="btn btn-outline" href="/claims">Claims</a><% } %>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">إجمالي المسدّد</div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
-  <div class="stat"><div class="label">عدد الدفعات المسجلة</div><div class="value"><%= totals.payments_count || 0 %></div></div>
-  <div class="stat"><div class="label">دفعات مجمّعة</div><div class="value"><%= batches.length %></div></div>
-  <div class="stat"><div class="label">مقدمون عليهم مستحقات</div><div class="value"><%= dueByProvider.length %></div></div>
+  <div class="stat"><div class="label">Total Paid</div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
+  <div class="stat"><div class="label">Count Payments recorded</div><div class="value"><%= totals.payments_count || 0 %></div></div>
+  <div class="stat"><div class="label">Batch payments</div><div class="value"><%= batches.length %></div></div>
+  <div class="stat"><div class="label">Providers with dues</div><div class="value"><%= dueByProvider.length %></div></div>
 </div>
 
 <% if (canPay) { %>
 <div class="card">
-  <h2>تسجيل دفعة</h2>
+  <h2>Record payment</h2>
   <form method="get" action="/payments" class="actions-row" style="margin-bottom:.8rem">
     <label style="flex:1;max-width:380px">
-      <span>مقدم الخدمة</span>
+      <span>Provider</span>
       <select name="provider" onchange="this.form.submit()">
-        <option value="">— اختار مقدم خدمة —</option>
+        <option value="">— Select provider —</option>
         <% providers.forEach((p) => { %>
           <option value="<%= p.id %>" <%= Number(p.id) === Number(providerId) ? 'selected' : '' %>><%= p.name %></option>
         <% }) %>
       </select>
     </label>
-    <noscript><button class="btn btn-outline" type="submit">عرض</button></noscript>
+    <noscript><button class="btn btn-outline" type="submit">View</button></noscript>
   </form>
 
   <% if (batchBrief) { %>
   <div class="card advice-card" style="margin-top:.8rem">
     <div class="section-title">
-      <h2>اقتراح المساعد — مدقّق</h2>
+      <h2>Assistant suggestion — Mudaqqiq</h2>
       <span class="badge <%= batchBrief.advice.tone %>"><%= batchBrief.advice.label %></span>
     </div>
     <p class="advice-headline"><%= batchBrief.advice.headline %></p>
@@ -43,17 +43,17 @@
         <span class="advice-num"><%= i + 1 %></span>
         <span class="advice-body">
           <span class="advice-text"><%= r.text %></span>
-          <span class="chip advice-source">المصدر: <%= r.source %></span>
+          <span class="chip advice-source">Source: <%= r.source %></span>
         </span>
       </li>
       <% }) %>
     </ol>
 
     <% if (batchBrief.excluded.length) { %>
-    <h3 class="advice-subtitle">مطالبات مستبعدة وليه</h3>
+    <h3 class="advice-subtitle">Excluded claims and why</h3>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>المطالبة</th><th>الخدمة</th><th>المشترك</th><th>المتبقي</th><th>سبب الاستبعاد</th></tr></thead>
+        <thead><tr><th>Claim</th><th>Service</th><th>Member</th><th>Remaining</th><th>Exclusion reason</th></tr></thead>
         <tbody>
           <% batchBrief.excluded.slice(0, 12).forEach((c) => { %>
           <tr>
@@ -67,28 +67,28 @@
         </tbody>
       </table>
     </div>
-    <% if (batchBrief.excluded.length > 12) { %><p class="hint">و<%= batchBrief.excluded.length - 12 %> مطالبة كمان مستبعدة.</p><% } %>
+    <% if (batchBrief.excluded.length > 12) { %><p class="hint">and <%= batchBrief.excluded.length - 12 %> more claims excluded.</p><% } %>
     <% } %>
 
-    <p class="hint advice-next"><%= batchBrief.advice.nextStep %> التنفيذ ليك — المساعد بيجهّز القائمة بس.</p>
+    <p class="hint advice-next"><%= batchBrief.advice.nextStep %> Execution is yours — the assistant only prepares.</p>
   </div>
   <% } %>
 
   <% if (!providerId) { %>
-    <div class="empty">اختار مقدم خدمة عشان تشوف المطالبات المستحقة وتسجّل الدفعة.</div>
+    <div class="empty">Select a provider to see due claims and record payments.</div>
   <% } else if (!openClaims.length) { %>
-    <div class="empty">مفيش مطالبات مستحقة لمقدم الخدمة ده.</div>
+    <div class="empty">No claims due for this provider.</div>
   <% } else { %>
   <form method="post" action="/payments/batch" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="hidden" name="provider_id" value="<%= providerId %>">
     <div class="table-wrap">
       <table>
-        <thead><tr><th></th><th>المطالبة</th><th>المشترك</th><th>الخدمة</th><th>صافي المستحق</th><th>المسدّد</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+        <thead><tr><th></th><th>Claim</th><th>Member</th><th>Service</th><th>Net payable</th><th>Paid</th><th>Remaining</th><th>Status</th></tr></thead>
         <tbody>
           <% openClaims.forEach((c) => { %>
           <tr>
-            <td><input type="checkbox" name="claim_ids" value="<%= c.id %>" checked aria-label="اختيار المطالبة"></td>
+            <td><input type="checkbox" name="claim_ids" value="<%= c.id %>" checked aria-label="Select Claim"></td>
             <td class="num"><a href="/claims/<%= c.id %>"><%= c.claim_no %></a></td>
             <td><%= c.member_name %></td>
             <td><%= c.service_name %></td>
@@ -102,16 +102,16 @@
       </table>
     </div>
     <div class="form-grid">
-      <label><span>طريقة السداد</span>
+      <label><span>Payment method</span>
         <select name="method" required>
           <% Object.entries(METHODS).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %>
         </select>
       </label>
-      <label><span>المرجع (رقم التحويل/الشيك)</span><input name="reference" dir="ltr" maxlength="100" placeholder="TRF-12345"></label>
-      <label><span>ملاحظات</span><input name="note" maxlength="300" placeholder="دفعة شهر ديسمبر"></label>
+      <label><span>Reference (transfer reference / cheque no.)</span><input name="reference" dir="ltr" maxlength="100" placeholder="TRF-12345"></label>
+      <label><span>Notes</span><input name="note" maxlength="300" placeholder="December batch"></label>
     </div>
-    <div class="form-actions"><button class="btn btn-primary" type="submit">تسجيل الدفعة على المطالبات المختارة</button></div>
-    <p class="hint">كل مطالبة بتتسدد بكامل المتبقي عليها، والدفعة بتظهر في سجل مقدم الخدمة وفي سجل المشترك.</p>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Record payment on selected claims</button></div>
+    <p class="hint">Each claim is settled in full; the remaining balance and the payment appear in the provider history and on the member account.</p>
   </form>
   <% } %>
 </div>
@@ -119,20 +119,20 @@
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>المستحقات حسب مقدم الخدمة</h2>
+    <h2>Dues by Provider</h2>
     <% if (!dueByProvider.length) { %>
-      <div class="empty">مفيش مستحقات مفتوحة.</div>
+      <div class="empty">No open dues.</div>
     <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>مقدم الخدمة</th><th>مطالبات</th><th>المستحق</th><th></th></tr></thead>
+        <thead><tr><th>Provider</th><th>claims</th><th>due</th><th></th></tr></thead>
         <tbody>
           <% dueByProvider.forEach((d) => { %>
           <tr>
             <td><%= d.name %></td>
             <td class="num"><%= d.claims_count %></td>
             <td class="num"><%= formatEGP(d.due) %></td>
-            <td><a class="btn btn-outline btn-sm" href="/payments?provider=<%= d.id %>">سداد</a></td>
+            <td><a class="btn btn-outline btn-sm" href="/payments?provider=<%= d.id %>">payment</a></td>
           </tr>
           <% }) %>
         </tbody>
@@ -142,13 +142,13 @@
   </div>
 
   <div class="card">
-    <h2>الدفعات المجمّعة</h2>
+    <h2>Payments batched</h2>
     <% if (!batches.length) { %>
-      <div class="empty">مفيش دفعات مجمّعة لسه.</div>
+      <div class="empty">No batch payments yet.</div>
     <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>الدفعة</th><th>مقدم الخدمة</th><th>مطالبات</th><th>الإجمالي</th><th>التاريخ</th></tr></thead>
+        <thead><tr><th>Payment</th><th>Provider</th><th>Claims</th><th>Total</th><th>Date</th></tr></thead>
         <tbody>
           <% batches.forEach((b) => { %>
           <tr>
@@ -167,13 +167,13 @@
 </div>
 
 <div class="card">
-  <h2>آخر حركات السداد</h2>
+  <h2>Latest payments</h2>
   <% if (!payments.length) { %>
-    <div class="empty">مفيش حركات سداد مسجّلة.</div>
+    <div class="empty">No payments recorded.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>التاريخ</th><th>المطالبة</th><th>مقدم الخدمة</th><th>المبلغ</th><th>الطريقة</th><th>المرجع</th><th>الدفعة</th></tr></thead>
+      <thead><tr><th>Date</th><th>Claim</th><th>Provider</th><th>Amount</th><th>Method</th><th>Reference</th><th>Payment</th></tr></thead>
       <tbody>
         <% payments.forEach((p) => { %>
         <tr>
@@ -183,7 +183,7 @@
           <td class="num"><%= formatEGP(p.amount_piasters) %></td>
           <td><%= METHODS[p.method] || p.method %></td>
           <td class="num"><%= p.reference || '—' %></td>
-          <td class="num"><%= p.batch_no || 'سداد فردي' %></td>
+          <td class="num"><%= p.batch_no || 'Single payment' %></td>
         </tr>
         <% }) %>
       </tbody>

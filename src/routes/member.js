@@ -13,10 +13,10 @@ import { text, id, HttpError } from '../lib/validate.js';
 import { nextServiceCode } from '../lib/codes.js';
 
 const STATUS_LABEL = {
-  pending: 'قيد المراجعة',
-  approved: 'تمت الموافقة',
-  rejected: 'مرفوض',
-  documents_requested: 'مطلوب مستندات',
+  pending: 'Under review',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  documents_requested: 'Documents requested',
 };
 
 export default function memberRoutes(db) {
@@ -45,7 +45,7 @@ export default function memberRoutes(db) {
         COALESCE(SUM(c.patient_share_piasters), 0) AS my_share,
         COALESCE(SUM(c.paid_piasters), 0) AS paid
       FROM claims c WHERE c.member_id = ?`, req.user.id);
-    const auths = q.all(db, `SELECT pa.*, p.name AS provider_name, GROUP_CONCAT(s.name, '، ' ORDER BY s.name) AS service_names
+    const auths = q.all(db, `SELECT pa.*, p.name AS provider_name, GROUP_CONCAT(s.name, ', ' ORDER BY s.name) AS service_names
                              FROM pre_authorizations pa
                              LEFT JOIN providers p ON p.id = pa.provider_id
                              LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
@@ -58,7 +58,7 @@ export default function memberRoutes(db) {
                                     LEFT JOIN services s ON s.id = a.service_id
                                     WHERE a.member_id = ? ORDER BY a.scheduled_at DESC LIMIT 10`, req.user.id);
     res.render('member/dashboard', {
-      title: 'طلباتي',
+      title: 'My requests',
       stats: stats || {},
       totals: totals || {},
       requests,
@@ -72,7 +72,7 @@ export default function memberRoutes(db) {
   });
 
   const myAuths = (memberId) => q.all(db, `SELECT pa.*, p.name AS provider_name,
-                                                 GROUP_CONCAT(s.name, '، ' ORDER BY s.name) AS service_names
+                                                 GROUP_CONCAT(s.name, ', ' ORDER BY s.name) AS service_names
                                           FROM pre_authorizations pa
                                           LEFT JOIN providers p ON p.id = pa.provider_id
                                           LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
@@ -89,7 +89,7 @@ export default function memberRoutes(db) {
     return { services, providers, matrix: priceMatrix(db), label: providerLabel };
   };
 
-  // قائمة الطلبات: نفس المسار اللي الفورم بيبعت عليه (كان بيرجع 404 لو اتفتح بـ GET)
+  // Request list: the same path the form posts to (used to 404 when opened with GET)
   r.get('/requests', (req, res) => {
     const stats = q.get(db, `SELECT
         SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
@@ -105,13 +105,13 @@ export default function memberRoutes(db) {
       JOIN providers p ON p.id = ar.provider_id
       WHERE ar.member_id = ?
       ORDER BY ar.created_at DESC, ar.id DESC`, req.user.id);
-    res.render('member/requests', { title: 'طلباتي', stats: stats || {}, requests, STATUS_LABEL });
+    res.render('member/requests', { title: 'My requests', stats: stats || {}, requests, STATUS_LABEL });
   });
 
   r.get('/requests/new', (req, res) => {
     const data = formData();
     res.render('member/new-request', {
-      title: 'طلب موافقة جديد',
+      title: 'New approval request',
       ...data,
       preAuths: myAuths(req.user.id),
       error: null,
@@ -121,7 +121,7 @@ export default function memberRoutes(db) {
 
   r.post('/requests', requirePerm('requests', 'create'), (req, res) => {
     const render = (error) => res.status(400).render('member/new-request', {
-      title: 'طلب موافقة جديد',
+      title: 'New approval request',
       ...formData(),
       preAuths: myAuths(req.user.id),
       error,
@@ -130,21 +130,21 @@ export default function memberRoutes(db) {
 
     let serviceId; let providerId; let recommendation; let estimated;
     try {
-      serviceId = id(req.body.service_id, { field: 'نوع الخدمة' });
-      providerId = id(req.body.provider_id, { field: 'مقدم الخدمة' });
-      recommendation = text(req.body.medical_recommendation, { field: 'التوصية الطبية', max: 1000, min: 5 });
+      serviceId = id(req.body.service_id, { field: 'service' });
+      providerId = id(req.body.provider_id, { field: 'provider' });
+      recommendation = text(req.body.medical_recommendation, { field: 'medical recommendation', max: 1000, min: 5 });
       estimated = parseAmountToPiasters(req.body.estimated_amount);
-      if (!estimated) throw new HttpError(400, 'المبلغ التقديري غير صحيح (مثال: 1200 أو 1200.50).');
+      if (!estimated) throw new HttpError(400, 'The estimated amount is not valid (for example 1200 or 1200.50).');
     } catch (err) {
       return render(err.message);
     }
 
     const service = q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', serviceId);
-    if (!service) return render('نوع الخدمة غير متاح.');
+    if (!service) return render('Service is not available.');
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ? AND active = 1', providerId);
-    if (!provider) return render('مقدم الخدمة غير متاح.');
+    if (!provider) return render('Provider is not available.');
 
-    // السعر الفعلي: قائمة أسعار مقدم الخدمة (أو المستشفى التابع لها) وإلا سعر التعاقد
+    // Effective price: the provider price list (or its parent hospital), otherwise the contract price
     const priceInfo = effectivePrice(db, providerId, serviceId, service.contract_price_piasters);
     const estimate = computeClaim({
       invoicePiasters: estimated,
@@ -154,7 +154,7 @@ export default function memberRoutes(db) {
       adminFeeBps: service.admin_fee_bps,
     });
 
-    // موافقة مسبقة سارية تغطي الخدمة دي؟ لو موجودة الطلب بيتوافق فورًا وبيتخصم منها
+    // Is there an active pre-approval covering this service? If so the request is approved instantly and deducted from it
     const preAuth = findApplicable(db, {
       memberId: req.user.id, serviceId, providerId, amountPiasters: estimated,
     });
@@ -171,7 +171,7 @@ export default function memberRoutes(db) {
       estimated, priceInfo.price, estimate.patientShare,
       preAuth ? 'approved' : 'pending',
       preAuth ? now : null,
-      preAuth ? `موافقة مسبقة سارية رقم ${preAuth.auth_no}.` : null,
+      preAuth ? `Active pre-approval no. ${preAuth.auth_no}.` : null,
       preAuth ? preAuth.id : null,
       req.user.id, now, now);
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
@@ -187,35 +187,35 @@ export default function memberRoutes(db) {
         });
         claimNo = claim.claimNo;
         notifyRole(db, 'claims', {
-          title: 'مطالبة جديدة من موافقة مسبقة',
-          body: `المطالبة ${claimNo} من الطلب ${no} — ${service.name} / ${provider.name}.`,
+          title: 'New claim from a pre-approval',
+          body: `Claim ${claimNo} from request ${no} — ${service.name} / ${provider.name}.`,
           link: `/claims/${claim.id}`,
         });
       } else {
         notifyRole(db, 'approvals', {
-          title: 'طلب موافقة جديد',
-          body: `${req.user.full_name} قدّم طلب ${no} — ${service.name} عند ${provider.name}.`,
+          title: 'New approval request',
+          body: `${req.user.full_name} submitted request ${no} — ${service.name} at ${provider.name}.`,
           link: `/approvals/${ins.lastId}`,
         });
       }
       notifyProvider(db, providerId, {
-        title: preAuth ? `طلب معتمد بموافقة مسبقة ${no}` : 'طلب موافقة جديد لمقدم الخدمة',
+        title: preAuth ? `Request approved under pre-approval ${no}` : 'New approval request for the provider',
         body: preAuth
-          ? `طلب ${no} — ${service.name} للمشترك ${req.user.full_name} معتمد بموجب الموافقة ${preAuth.auth_no}.`
-          : `طلب ${no} — ${service.name} للمشترك ${req.user.full_name}. بانتظار قرار قسم الموافقات.`,
+          ? `Request ${no} — ${service.name} for member ${req.user.full_name} approved under pre-approval ${preAuth.auth_no}.`
+          : `Request ${no} — ${service.name} for member ${req.user.full_name}. Awaiting an Approvals decision.`,
         link: `/portal/requests/${ins.lastId}`,
       });
       return { id: ins.lastId, no, claimNo };
     });
 
     setFlash(db, req, created.claimNo
-      ? `تم تسجيل الطلب ${created.no} بموجب الموافقة المسبقة، واتولّدت المطالبة ${created.claimNo}.`
-      : `تم إرسال الطلب ${created.no} للمراجعة.`);
+      ? `Request ${created.no} was recorded under the pre-approval and claim ${created.claimNo} was created.`
+      : `Request ${created.no} was sent for review.`);
     res.redirect(303, `/member/requests/${created.id}`);
   });
 
   r.get('/requests/:id', (req, res) => {
-    const rid = id(req.params.id, { field: 'الطلب' });
+    const rid = id(req.params.id, { field: 'request' });
     const row = q.get(db, `
       SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, s.code AS service_code,
              COALESCE(ar.unit_price_piasters, s.contract_price_piasters) AS contract_price_piasters,
@@ -232,7 +232,7 @@ export default function memberRoutes(db) {
       LEFT JOIN claims c ON c.approval_request_id = ar.id
       LEFT JOIN visits v ON v.id = ar.visit_id
       WHERE ar.id = ? AND ar.member_id = ?`, rid, req.user.id);
-    if (!row) throw new HttpError(404, 'الطلب غير موجود.');
+    if (!row) throw new HttpError(404, 'Request not found.');
     res.render('member/request-detail', {
       title: row.request_no, request: row, STATUS_LABEL,
       docs: docsFor(db, 'request', rid),
@@ -249,7 +249,7 @@ export default function memberRoutes(db) {
       JOIN providers p ON p.id = c.provider_id
       WHERE c.member_id = ?
       ORDER BY c.created_at DESC, c.id DESC`, req.user.id);
-    res.render('member/claims', { title: 'مطالباتي', claims });
+    res.render('member/claims', { title: 'My claims', claims });
   });
 
   return r;

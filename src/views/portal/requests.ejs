@@ -1,33 +1,33 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>طلبات الموافقة</h1>
-    <p class="muted">الطلبات اللي المشتركين قدّموها على <%= provider.name %>، والطلبات اللي إنت/جهتك سجّلتوها. القرار في قسم الموافقات، وإنت بتشوف الحالة أول بأول.</p>
+    <h1>Approval requests</h1>
+    <p class="muted">Requests members submitted to <%= provider.name %>, plus the ones you or your facility recorded. Approvals makes the decision and you see the status as it changes.</p>
   </div>
-  <a class="btn btn-primary" href="/portal/requests/new">+ طلب موافقة جديد</a>
+  <a class="btn btn-primary" href="/portal/requests/new">+ New approval request</a>
 </div>
 
 <%- include('../partials/approvals-tabs') %>
 
 <div class="grid cols-3">
-  <div class="stat"><div class="label">مفتوحة</div><div class="value"><%= counts.open_count || 0 %></div></div>
-  <div class="stat"><div class="label">معتمدة</div><div class="value"><%= counts.approved || 0 %></div></div>
-  <div class="stat"><div class="label">مرفوضة</div><div class="value"><%= counts.rejected || 0 %></div></div>
+  <div class="stat"><div class="label">Open</div><div class="value"><%= counts.open_count || 0 %></div></div>
+  <div class="stat"><div class="label">Approved</div><div class="value"><%= counts.approved || 0 %></div></div>
+  <div class="stat"><div class="label">Rejected</div><div class="value"><%= counts.rejected || 0 %></div></div>
 </div>
 
 <div class="tabs">
-  <a href="/portal/requests?tab=open" class="<%= tab === 'open' ? 'active' : '' %>">مفتوحة</a>
-  <a href="/portal/requests?tab=decided" class="<%= tab === 'decided' ? 'active' : '' %>">تم البت فيها</a>
-  <a href="/portal/requests?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">الكل</a>
+  <a href="/portal/requests?tab=open" class="<%= tab === 'open' ? 'active' : '' %>">Open</a>
+  <a href="/portal/requests?tab=decided" class="<%= tab === 'decided' ? 'active' : '' %>">Decided</a>
+  <a href="/portal/requests?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">All</a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">مفيش طلبات في القسم ده.</div>
+    <div class="empty">No requests in this section.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الطلب</th><th>المشترك</th><th>الخدمة</th><th>الجهة/الطبيب</th><th>المبلغ التقديري</th><th>المطالبة</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead>
+      <thead><tr><th>Request</th><th>Member</th><th>Service</th><th>Facility / doctor</th><th>Estimated amount</th><th>Claim</th><th>Status</th><th>Date</th><th></th></tr></thead>
       <tbody>
         <% rows.forEach((r) => { %>
         <tr>
@@ -39,7 +39,7 @@
           <td class="num"><%= r.claim_no || '—' %></td>
           <td><span class="badge <%= tone(r.status) %>"><%= STATUS_LABEL[r.status] %></span></td>
           <td class="num"><%= formatDate(r.created_at) %></td>
-          <td><a class="btn btn-outline btn-sm" href="/portal/requests/<%= r.id %>">تفاصيل</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/portal/requests/<%= r.id %>">Details</a></td>
         </tr>
         <% }) %>
       </tbody>

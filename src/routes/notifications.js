@@ -10,11 +10,11 @@ export default function notificationRoutes(db) {
 
   r.get('/', (req, res) => {
     const items = q.all(db, 'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 100', req.user.id);
-    res.render('notifications', { title: 'الإشعارات', items });
+    res.render('notifications', { title: 'Notifications', items });
   });
 
   r.post('/:id/read', (req, res) => {
-    const nid = id(req.params.id, { field: 'الإشعار' });
+    const nid = id(req.params.id, { field: 'notification' });
     q.run(db, 'UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL', nowIso(), nid, req.user.id);
     const row = q.get(db, 'SELECT link FROM notifications WHERE id = ? AND user_id = ?', nid, req.user.id);
     res.redirect(303, safeBack(row?.link, '/notifications'));

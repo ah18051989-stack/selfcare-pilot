@@ -1,39 +1,39 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>صلاحيات <span><%= target.full_name %></span></h1>
+    <h1>Permissions — <span><%= target.full_name %></span></h1>
     <p class="muted">
       <%= target.email %> — <%= ROLE_LABEL[target.role] %>
       <% if (target.provider_name) { %> — <%= target.provider_name %><% } %>
-      <% if (custom) { %><span class="badge info">صلاحيات مخصصة</span><% } else { %><span class="badge">صلاحيات الدور الافتراضية</span><% } %>
+      <% if (custom) { %><span class="badge info">Custom permissions</span><% } else { %><span class="badge">Role default permissions</span><% } %>
     </p>
   </div>
-  <a class="btn btn-outline" href="/admin/users">رجوع للمستخدمين</a>
+  <a class="btn btn-outline" href="/admin/users">Back to users</a>
 </div>
 
 <% if (target.role === 'admin') { %>
-<div class="card"><div class="flash flash-ok">حساب المسؤول عنده كل الصلاحيات دايمًا، ومينفعش تتقفل أو تتعدل.</div></div>
+<div class="card"><div class="flash flash-ok">The administrator account always has every permission; it cannot be limited or edited.</div></div>
 <% } else { %>
 
 <div class="card">
-  <h2>قوالب جاهزة</h2>
-  <p class="hint">اختار قالب يملّي الصلاحيات بسرعة، وبعدها عدّل اللي تحبه.</p>
+  <h2>Presets</h2>
+  <p class="hint">Pick a preset to fill the permissions quickly, then adjust what you need.</p>
   <div class="actions-row" style="flex-wrap:wrap">
     <% PRESETS.forEach((p) => { %>
     <button class="btn btn-outline btn-sm preset-btn" type="button"
       data-perms='<%= JSON.stringify(p.perms) %>'><%= p.label %></button>
     <% }) %>
-    <button class="btn btn-ghost btn-sm preset-btn" type="button" data-perms='{}'>تفريغ كل الصلاحيات</button>
+    <button class="btn btn-ghost btn-sm preset-btn" type="button" data-perms='{}'>Clear all permissions</button>
   </div>
 </div>
 
 <form method="post" action="/admin/users/<%= target.id %>/permissions" class="stack">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <div class="card">
-    <h2>الصلاحيات بالبند</h2>
+    <h2>Permissions by module</h2>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>الوحدة</th><th>الصلاحية</th><th>المستوى الحالي</th></tr></thead>
+        <thead><tr><th>Module</th><th>Permission</th><th>Current level</th></tr></thead>
         <tbody>
           <% MODULES.forEach((m) => { %>
           <tr>
@@ -52,9 +52,9 @@
       </table>
     </div>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit">حفظ الصلاحيات</button>
+      <button class="btn btn-primary" type="submit">Save permissions</button>
     </div>
-    <p class="hint">أي تغيير في الصلاحيات بيتسجل في سجل الحركات (مين غيّرها وامتى ومن إيه لإيه)، وبيتم إنهاء جلسات الحساب عشان الصلاحيات الجديدة تتطبق فورًا.</p>
+    <p class="hint">Any permission change is recorded in the audit log (who changed it, when, and from what to what), and the account's sessions are ended so the new permissions apply immediately.</p>
   </div>
 </form>
 
@@ -62,9 +62,9 @@
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <input type="hidden" name="reset" value="1">
   <div class="card">
-    <h2>رجوع للافتراضي</h2>
-    <p class="hint">بيرجّع صلاحيات الحساب لصلاحيات دوره الافتراضية ويمسح التخصيص.</p>
-    <button class="btn btn-outline" type="submit">رجوع لصلاحيات الدور</button>
+    <h2>Revert to default</h2>
+    <p class="hint">Restores the account's role default permissions and clears the customisation.</p>
+    <button class="btn btn-outline" type="submit">Revert to role permissions</button>
   </div>
 </form>
 

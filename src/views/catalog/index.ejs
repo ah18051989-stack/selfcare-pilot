@@ -1,54 +1,54 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>كتالوج الخدمات</h1>
-    <p class="muted">كل الخدمات المعتمدة في لائحة العلاج: التصنيف، سعر التعاقد، نسبة تحمل المريض، وهل محتاجة موافقة مسبقة.</p>
+    <h1>Service catalog</h1>
+    <p class="muted">Every approved service in the benefit schedule: category, contract price, patient share, and whether a pre-approval is required.</p>
   </div>
   <form method="get" action="/catalog" class="search-form">
-    <input type="search" name="q" value="<%= search %>" placeholder="ابحث باسم الخدمة أو الكود…" aria-label="بحث">
+    <input type="search" name="q" value="<%= search %>" placeholder="Search by service name or code…" aria-label="Search">
     <% if (category) { %><input type="hidden" name="category" value="<%= category %>"><% } %>
-    <button class="btn btn-primary btn-sm" type="submit">بحث</button>
+    <button class="btn btn-primary btn-sm" type="submit">Search</button>
   </form>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">خدمات</div><div class="value"><%= totals.services || 0 %></div></div>
-  <div class="stat"><div class="label">تصنيفات</div><div class="value"><%= totals.categories || 0 %></div></div>
-  <div class="stat"><div class="label">أسعار خاصة لمقدمي الخدمة</div><div class="value"><%= totals.prices || 0 %></div></div>
-  <div class="stat"><div class="label">خدمات محتاجة موافقة مسبقة</div><div class="value"><%= rows.filter((r) => r.service.requires_preapproval).length %></div></div>
+  <div class="stat"><div class="label">Services</div><div class="value"><%= totals.services || 0 %></div></div>
+  <div class="stat"><div class="label">Categories</div><div class="value"><%= totals.categories || 0 %></div></div>
+  <div class="stat"><div class="label">Provider-specific prices</div><div class="value"><%= totals.prices || 0 %></div></div>
+  <div class="stat"><div class="label">Services needing pre-approval</div><div class="value"><%= rows.filter((r) => r.service.requires_preapproval).length %></div></div>
 </div>
 
 <% if (dictionary) { %>
 <div class="card advice-card" style="margin-bottom:1rem">
   <div class="section-title">
-    <h2>مساعد الشبكة — القاموس الطبي</h2>
+    <h2>Network assistant — service dictionary</h2>
     <span class="badge <%= dictionary.advice.tone %>"><%= dictionary.advice.label %></span>
   </div>
   <p class="advice-headline"><%= dictionary.advice.headline %></p>
   <% if (dictionary.issues.length) { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الكود</th><th>الخدمة</th><th>الملاحظة</th><th>المصدر</th></tr></thead>
+      <thead><tr><th>Code</th><th>Service</th><th>Finding</th><th>Source</th></tr></thead>
       <tbody>
         <% dictionary.issues.slice(0, 8).forEach((i) => { %>
         <tr>
           <td class="num"><%= i.service.code %></td>
           <td><%= i.service.name %></td>
-          <td><span class="badge <%= i.tone %>"><%= i.type === 'code_mismatch' ? 'كود' : i.type === 'duplicate_name' ? 'اسم مكرر' : i.type === 'no_provider_price' ? 'سعر' : 'ناقص' %></span> <%= i.message %></td>
+          <td><span class="badge <%= i.tone %>"><%= i.type === 'code_mismatch' ? 'Code' : i.type === 'duplicate_name' ? 'Duplicate name' : i.type === 'no_provider_price' ? 'Price' : 'Missing' %></span> <%= i.message %></td>
           <td class="muted small"><%= i.source %></td>
         </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
-  <% if (dictionary.issues.length > 8) { %><p class="hint">و<%= dictionary.issues.length - 8 %> ملاحظة كمان.</p><% } %>
+  <% if (dictionary.issues.length > 8) { %><p class="hint">and <%= dictionary.issues.length - 8 %> more finding(s).</p><% } %>
   <% } %>
   <p class="hint advice-next"><%= dictionary.advice.nextStep %></p>
 </div>
 <% } %>
 
 <div class="tabs">
-  <a href="/catalog<%= search ? '?q=' + encodeURIComponent(search) : '' %>" class="<%= category ? '' : 'active' %>">كل التصنيفات</a>
+  <a href="/catalog<%= search ? '?q=' + encodeURIComponent(search) : '' %>" class="<%= category ? '' : 'active' %>">All categories</a>
   <% categories.forEach((c) => { %>
     <a href="/catalog?category=<%= encodeURIComponent(c.category) %><%= search ? '&q=' + encodeURIComponent(search) : '' %>"
        class="<%= category === c.category ? 'active' : '' %>"><%= c.category %> (<%= c.c %>)</a>
@@ -57,16 +57,16 @@
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">مفيش خدمات مطابقة للبحث.</div>
+    <div class="empty">No services match the search.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th>الكود</th><th>الخدمة</th><th>التصنيف</th><th>الوحدة</th>
-          <th>سعر التعاقد</th>
-          <% if (isProvider) { %><th>سعرك</th><% } %>
-          <th>تحمّل المريض</th><th>سقف التحمل</th><th>موافقة مسبقة</th><th>حد سنوي</th>
+          <th>Code</th><th>Service</th><th>Category</th><th>Unit</th>
+          <th>Contract price</th>
+          <% if (isProvider) { %><th>Your price</th><% } %>
+          <th>Patient share</th><th>Share cap</th><th>Pre-approval</th><th>Annual limit</th>
         </tr>
       </thead>
       <tbody>
@@ -83,8 +83,8 @@
           <% if (isProvider) { %><td class="num"><strong><%= formatEGP(myPrice) %></strong></td><% } %>
           <td><%= formatPct(s.patient_share_bps) %></td>
           <td class="num"><%= s.patient_share_cap_piasters === null ? '—' : formatEGP(s.patient_share_cap_piasters) %></td>
-          <td><span class="badge <%= s.requires_preapproval ? 'warn' : 'ok' %>"><%= s.requires_preapproval ? 'مطلوبة' : 'مش مطلوبة' %></span></td>
-          <td class="num"><%= s.annual_limit_count ? s.annual_limit_count + ' مرة' : '—' %></td>
+          <td><span class="badge <%= s.requires_preapproval ? 'warn' : 'ok' %>"><%= s.requires_preapproval ? 'Required' : 'Not required' %></span></td>
+          <td class="num"><%= s.annual_limit_count ? s.annual_limit_count + ' time(s)' : '—' %></td>
         </tr>
         <% }) %>
       </tbody>

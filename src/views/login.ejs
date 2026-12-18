@@ -4,39 +4,39 @@
     <div class="login-head">
       <span class="brand-mark big">+</span>
       <div>
-        <h1>منصة الرعاية الذاتية</h1>
-        <p class="muted">نسخة تجريبية — الدخول لحسابك</p>
+        <h1>SelfCare Platform</h1>
+        <p class="muted">Pilot — sign in to your account</p>
       </div>
     </div>
     <% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
     <form method="post" action="/login" class="stack">
       <input type="hidden" name="next" value="<%= next %>">
       <label>
-        <span>البريد الإلكتروني</span>
+        <span>Email</span>
         <input type="email" name="email" value="<%= email %>" dir="ltr" required autofocus autocomplete="username">
       </label>
       <label>
-        <span>كلمة المرور</span>
+        <span>Password</span>
         <input type="password" name="password" required autocomplete="current-password">
       </label>
-      <button class="btn btn-primary btn-block" type="submit">دخول</button>
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
     </form>
     <% if (showDemoHint) { %>
     <details class="demo-accounts">
-      <summary>حسابات التجربة (كلمة المرور الداخلية: Pilot@12345)</summary>
+      <summary>Demo accounts (staff password: Pilot@12345)</summary>
       <ul>
-        <li><code>admin@demo.local</code> — مسؤول النظام</li>
-        <li><code>approvals@demo.local</code> — الموافقات</li>
-        <li><code>claims@demo.local</code> — الكليمز</li>
-        <li><code>member@demo.local</code> — مشترك</li>
+        <li><code>admin@demo.local</code> — Administrator</li>
+        <li><code>approvals@demo.local</code> — Approvals</li>
+        <li><code>claims@demo.local</code> — Claims</li>
+        <li><code>member@demo.local</code> — Member</li>
       </ul>
-      <p class="muted small" style="margin-top:.6rem">حسابات مقدمي الخدمة (كلمة المرور: Provider@2026)</p>
+      <p class="muted small" style="margin-top:.6rem">Provider accounts (password: Provider@2026)</p>
       <ul>
-        <li><code>hospital@demo.local</code> — مستشفى النيل التخصصي</li>
-        <li><code>doctor.ortho@demo.local</code> — د. أحمد سمير (عظام)</li>
-        <li><code>doctor.internal@demo.local</code> — د. منى فتحي (باطنة)</li>
+        <li><code>hospital@demo.local</code> — Nile Specialist Hospital</li>
+        <li><code>doctor.ortho@demo.local</code> — Dr. Ahmed Samir (Orthopedics)</li>
+        <li><code>doctor.internal@demo.local</code> — Dr. Mona Fathy (Internal Medicine)</li>
       </ul>
-      <p class="muted small">دي بيانات وهمية للتجربة فقط. غيّر كلمات المرور قبل أي استخدام حقيقي.</p>
+      <p class="muted small">Demo data for the pilot only. Change the passwords before any real use.</p>
     </details>
     <% } %>
   </div>

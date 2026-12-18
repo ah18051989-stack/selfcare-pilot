@@ -10,14 +10,14 @@ import { docsFor } from './documents.js';
 import { claimPricingBrief } from '../lib/claims-advice.js';
 
 const STATUS_LABEL = {
-  received: 'مستلمة (بانتظار التسعير)',
-  calculated: 'محسوبة',
-  partially_paid: 'مسددة جزئيًا',
-  paid: 'مسددة بالكامل',
-  rejected: 'مرفوضة',
+  received: 'Received (awaiting pricing)',
+  calculated: 'Calculated',
+  partially_paid: 'Partially paid',
+  paid: 'Fully paid',
+  rejected: 'Rejected',
 };
 
-const METHODS = { bank_transfer: 'تحويل بنكي', cheque: 'شيك', cash: 'نقدي' };
+const METHODS = { bank_transfer: 'Bank transfer', cheque: 'Cheque', cash: 'Cash' };
 
 const loadClaim = (db, cid) => q.get(db, `
   SELECT c.*, s.name AS service_name, s.code AS service_code,
@@ -75,13 +75,13 @@ export default function claimsRoutes(db) {
         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
         COALESCE(SUM(CASE WHEN status IN ('calculated','partially_paid') THEN net_payable_piasters - paid_piasters ELSE 0 END), 0) AS outstanding
       FROM claims`);
-    res.render('claims/list', { title: 'الكليمز', rows, tab, totals: totals || {}, STATUS_LABEL });
+    res.render('claims/list', { title: 'Claims', rows, tab, totals: totals || {}, STATUS_LABEL });
   });
 
   r.get('/:id', (req, res) => {
-    const cid = id(req.params.id, { field: 'المطالبة' });
+    const cid = id(req.params.id, { field: 'claim' });
     const claim = loadClaim(db, cid);
-    if (!claim) throw new HttpError(404, 'المطالبة غير موجودة.');
+    if (!claim) throw new HttpError(404, 'Claim not found.');
     const payments = q.all(db, `
       SELECT pm.*, u.full_name AS by_name FROM payments pm
       JOIN users u ON u.id = pm.created_by
@@ -97,15 +97,15 @@ export default function claimsRoutes(db) {
   });
 
   r.post('/:id/calculate', requirePerm('claims', 'edit'), (req, res) => {
-    const cid = id(req.params.id, { field: 'المطالبة' });
+    const cid = id(req.params.id, { field: 'claim' });
     const claim = loadClaim(db, cid);
-    if (!claim) throw new HttpError(404, 'المطالبة غير موجودة.');
+    if (!claim) throw new HttpError(404, 'Claim not found.');
     if (!['received', 'calculated'].includes(claim.status) || Number(claim.paid_piasters) > 0) {
-      throw new HttpError(409, 'مش ممكن نعيد حساب مطالبة اتسدد منها أي مبلغ أو اتقفلت.');
+      throw new HttpError(409, 'A claim with payments or closed cannot be recalculated.');
     }
-    const invoiceNo = text(req.body.invoice_no, { field: 'رقم الفاتورة', max: 60 });
+    const invoiceNo = text(req.body.invoice_no, { field: 'invoice number', max: 60 });
     const invoiceAmount = parseAmountToPiasters(req.body.invoice_amount);
-    if (!invoiceAmount) throw new HttpError(400, 'قيمة الفاتورة غير صحيحة (مثال: 1200 أو 1200.50).');
+    if (!invoiceAmount) throw new HttpError(400, 'The invoice amount is not valid (for example 1200 or 1200.50).');
 
     const calc = computeClaim({
       invoicePiasters: invoiceAmount,
@@ -124,85 +124,85 @@ export default function claimsRoutes(db) {
       calc.patientShare, calc.netPayable, req.user.id, nowIso(), nowIso(), cid);
       audit(db, req.user.id, 'claim.calculated', 'claim', cid, { invoiceNo, invoiceAmount, ...calc });
       notifyProvider(db, claim.provider_id, {
-        title: `تم تسعير المطالبة ${claim.claim_no}`,
-        body: `صافي المستحق لمقدم الخدمة ${(calc.netPayable / 100).toFixed(2)} ج.م بعد الخصم والمصاريف الإدارية وتحمل المريض.`,
+        title: `Claim ${claim.claim_no} priced`,
+        body: `Net payable to the provider is ${(calc.netPayable / 100).toFixed(2)} EGP after discount, admin fee and patient share.`,
         link: `/portal/claims/${cid}`,
       });
       notify(db, claim.member_id, {
-        title: `تم حساب مطالبتك ${claim.claim_no}`,
-        body: `قيمة الفاتورة ${(invoiceAmount / 100).toFixed(2)} ج.م، وصافي المستحق لمقدم الخدمة ${(calc.netPayable / 100).toFixed(2)} ج.م. تحمّلك المطلوب دفعه لمقدم الخدمة: ${(calc.patientShare / 100).toFixed(2)} ج.م.`,
+        title: `Your claim ${claim.claim_no} was calculated`,
+        body: `Invoice amount ${(invoiceAmount / 100).toFixed(2)} EGP, and net payable to the provider ${(calc.netPayable / 100).toFixed(2)} EGP. Your share is ${(calc.patientShare / 100).toFixed(2)} EGP.`,
         link: '/member/claims',
       });
     });
 
-    setFlash(db, req, `تم حساب المطالبة ${claim.claim_no}: صافي الوثيقة ${(calc.netPayable / 100).toFixed(2)} ج.م، تحمّل المريض ${(calc.patientShare / 100).toFixed(2)} ج.م.`);
+    setFlash(db, req, `Claim ${claim.claim_no} calculated: net payable ${(calc.netPayable / 100).toFixed(2)} EGP, patient share ${(calc.patientShare / 100).toFixed(2)} EGP.`);
     res.redirect(303, `/claims/${cid}`);
   });
 
   r.post('/:id/pay', requirePerm('claims', 'edit'), (req, res) => {
-    const cid = id(req.params.id, { field: 'المطالبة' });
+    const cid = id(req.params.id, { field: 'claim' });
     const claim = loadClaim(db, cid);
-    if (!claim) throw new HttpError(404, 'المطالبة غير موجودة.');
+    if (!claim) throw new HttpError(404, 'Claim not found.');
     if (!['calculated', 'partially_paid'].includes(claim.status)) {
-      throw new HttpError(409, 'المطالبة مش جاهزة للسداد (لازم تتسعّر الأول، ومش مسموح بعد الرفض أو السداد الكامل).');
+      throw new HttpError(409, 'The claim is not ready for payment (it must be priced first, and is not allowed after rejection or full payment).');
     }
     const remaining = Number(claim.net_payable_piasters) - Number(claim.paid_piasters);
-    if (remaining <= 0) throw new HttpError(409, 'مفيش مبلغ متبقي على المطالبة دي.');
+    if (remaining <= 0) throw new HttpError(409, 'No remaining amount on this claim.');
 
-    const mode = oneOf(req.body.mode, ['full', 'partial'], { field: 'نوع السداد' });
-    const method = oneOf(req.body.method, Object.keys(METHODS), { field: 'طريقة السداد' });
+    const mode = oneOf(req.body.mode, ['full', 'partial'], { field: 'payment type' });
+    const method = oneOf(req.body.method, Object.keys(METHODS), { field: 'payment method' });
     const reference = String(req.body.reference || '').trim().slice(0, 100) || null;
     let amount = remaining;
     if (mode === 'partial') {
       amount = parseAmountToPiasters(req.body.amount);
-      if (!amount) throw new HttpError(400, 'مبلغ السداد الجزئي غير صحيح.');
-      if (amount > remaining) throw new HttpError(400, `المبلغ أكبر من المتبقي (${(remaining / 100).toFixed(2)} ج.م).`);
+      if (!amount) throw new HttpError(400, 'The partial payment amount is not valid.');
+      if (amount > remaining) throw new HttpError(400, `The amount is greater than the remainder (${(remaining / 100).toFixed(2)} EGP).`);
     }
 
     tx(db, () => {
       q.run(db, `INSERT INTO payments (claim_id, amount_piasters, method, reference, note, created_by, created_at)
                  VALUES (?,?,?,?,?,?,?)`,
-      cid, amount, method, reference, mode === 'partial' ? 'سداد جزئي' : 'سداد كامل', req.user.id, nowIso());
+      cid, amount, method, reference, mode === 'partial' ? 'Partial payment' : 'Full payment', req.user.id, nowIso());
       const paid = Number(claim.paid_piasters) + amount;
       const status = paid >= Number(claim.net_payable_piasters) ? 'paid' : 'partially_paid';
       q.run(db, 'UPDATE claims SET paid_piasters = ?, status = ?, updated_at = ? WHERE id = ?', paid, status, nowIso(), cid);
       audit(db, req.user.id, 'claim.payment', 'claim', cid, { amount, method, mode, paid, status });
       notifyProvider(db, claim.provider_id, {
-        title: `سداد على المطالبة ${claim.claim_no}`,
-        body: `تم تسجيل سداد ${(amount / 100).toFixed(2)} ج.م (${METHODS[method]}).`,
+        title: `Payment on claim ${claim.claim_no}`,
+        body: `A payment of ${(amount / 100).toFixed(2)} EGP was recorded (${METHODS[method]}).`,
         link: `/portal/claims/${cid}`,
       });
       notify(db, claim.member_id, {
-        title: `سداد على مطالبتك ${claim.claim_no}`,
-        body: `تم تسجيل سداد ${(amount / 100).toFixed(2)} ج.م (${METHODS[method]}). ${status === 'paid' ? 'المطالبة اتسددت بالكامل.' : `المتبقي ${((remaining - amount) / 100).toFixed(2)} ج.م.`}`,
+        title: `Payment on your claim ${claim.claim_no}`,
+        body: `A payment of ${(amount / 100).toFixed(2)} EGP was recorded (${METHODS[method]}). ${status === 'paid' ? 'The claim is fully paid.' : `Remaining ${(remaining / 100).toFixed(2)} EGP.`}`,
         link: '/member/claims',
       });
     });
 
-    setFlash(db, req, `تم تسجيل سداد ${(amount / 100).toFixed(2)} ج.م على ${claim.claim_no}.`);
+    setFlash(db, req, `Payment of ${(amount / 100).toFixed(2)} EGP recorded on ${claim.claim_no}.`);
     res.redirect(303, `/claims/${cid}`);
   });
 
   r.post('/:id/reject', requirePerm('claims', 'edit'), (req, res) => {
-    const cid = id(req.params.id, { field: 'المطالبة' });
+    const cid = id(req.params.id, { field: 'claim' });
     const claim = loadClaim(db, cid);
-    if (!claim) throw new HttpError(404, 'المطالبة غير موجودة.');
+    if (!claim) throw new HttpError(404, 'Claim not found.');
     if (!['received', 'calculated'].includes(claim.status)) {
-      throw new HttpError(409, 'مش ممكن نرفض مطالبة اتسدد منها مبلغ أو مرفوضة خلاص.');
+      throw new HttpError(409, 'A claim with payments cannot be rejected, or is already rejected.');
     }
-    const reason = text(req.body.reason, { field: 'سبب الرفض', min: 3, max: 1000 });
+    const reason = text(req.body.reason, { field: 'rejection reason', min: 3, max: 1000 });
 
     tx(db, () => {
       q.run(db, `UPDATE claims SET status = 'rejected', rejection_reason = ?, updated_at = ? WHERE id = ?`, reason, nowIso(), cid);
       audit(db, req.user.id, 'claim.rejected', 'claim', cid, { reason });
       notify(db, claim.member_id, {
-        title: `تم رفض مطالبتك ${claim.claim_no}`,
+        title: `Your claim ${claim.claim_no} was rejected`,
         body: reason,
         link: '/member/claims',
       });
     });
 
-    setFlash(db, req, `تم رفض المطالبة ${claim.claim_no}.`);
+    setFlash(db, req, `Claim ${claim.claim_no} rejected.`);
     res.redirect(303, `/claims/${cid}`);
   });
 

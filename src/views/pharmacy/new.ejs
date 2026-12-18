@@ -1,47 +1,47 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>صرف أدوية جديد</h1>
-    <p class="muted">اكتب كود المشترك (الرقم الوظيفي) أو رقمه، واختار الأدوية — والنظام بيحسب تحمّل المشترك وبيخصم من الموافقة المزمنة.</p>
+    <h1>New dispense</h1>
+    <p class="muted">Enter the member (employee no. or ID) and select drugs — the system calculates the member share and deducts from a chronic pre-approval.</p>
   </div>
-  <a class="btn btn-outline" href="/dispense">سجل الصرف</a>
+  <a class="btn btn-outline" href="/dispense">History Dispenses</a>
 </div>
 
 <% if (error) { %><div class="flash flash-bad" style="margin-bottom:1rem"><%= error %></div><% } %>
 
 <div class="card">
-  <h2>١) المشترك</h2>
+  <h2>1) Member</h2>
   <form method="get" action="/dispense/new" class="search-form">
-    <input name="member" value="<%= code %>" placeholder="كود المشترك — مثال: EMP-1001" required>
-    <button class="btn btn-primary" type="submit">بحث</button>
+    <input name="member" value="<%= code %>" placeholder="codeMember — e.g.: EMP-1001" required>
+    <button class="btn btn-primary" type="submit">Search</button>
   </form>
   <% if (member) { %>
   <div class="grid cols-3" style="margin-top:1rem">
-    <div class="stat"><div class="label">المشترك</div><div class="value sm"><%= member.full_name %></div></div>
-    <div class="stat"><div class="label">الرقم الوظيفي</div><div class="value sm num"><%= member.employee_no || '—' %></div></div>
-    <div class="stat"><div class="label">الإيميل</div><div class="value sm num"><%= member.email %></div></div>
+    <div class="stat"><div class="label">Member</div><div class="value sm"><%= member.full_name %></div></div>
+    <div class="stat"><div class="label">No. employee</div><div class="value sm num"><%= member.employee_no || '—' %></div></div>
+    <div class="stat"><div class="label">email</div><div class="value sm num"><%= member.email %></div></div>
   </div>
   <% } %>
 </div>
 
 <% if (member) { %>
 <div class="card">
-  <h2>٢) الموافقات المسبقة السارية</h2>
+  <h2>2) Active pre-approvals</h2>
   <% if (!auths.length) { %>
-    <div class="empty">مفيش موافقة مسبقة سارية للمشترك. الصرف هيتسجل مباشرة بتحمّل المشترك.</div>
+    <div class="empty">No active pre-approval for the member. Dispenses recorded directly with the member shareMember.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الرقم</th><th>النوع</th><th>الخدمات</th><th>المدة</th><th>المتبقي</th><th>السقف المتبقي</th></tr></thead>
+      <thead><tr><th>No.</th><th>Type</th><th>Services</th><th>Validity</th><th>Remaining</th><th>Cap Remaining</th></tr></thead>
       <tbody>
         <% auths.forEach((a) => { %>
         <tr>
-          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info">مزمنة</span><% } %></td>
-          <td><%= a.kind === 'chronic' ? 'موافقة مزمنة متكررة' : 'موافقة مسبقة' %></td>
+          <td class="num"><%= a.auth_no %><% if (a.kind === 'chronic') { %> <span class="badge info">Chronic</span><% } %></td>
+          <td><%= a.kind === 'chronic' ? 'Approval Chronic Recurring' : 'Pre-approval' %></td>
           <td><%= a.service_names %></td>
           <td class="num"><%= a.valid_from %> ← <%= a.valid_to %></td>
-          <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> من <%= a.quantity_limit %></td>
-          <td class="num"><%= a.amount_cap_piasters === null ? 'مفيش سقف' : formatEGP(Math.max(0, a.amount_cap_piasters - a.amount_used_piasters)) %></td>
+          <td class="num"><%= Math.max(0, a.quantity_limit - a.quantity_used) %> of <%= a.quantity_limit %></td>
+          <td class="num"><%= a.amount_cap_piasters === null ? 'No cap' : formatEGP(Math.max(0, a.amount_cap_piasters - a.amount_used_piasters)) %></td>
         </tr>
         <% }) %>
       </tbody>
@@ -51,30 +51,30 @@
 </div>
 
 <div class="card">
-  <h2>٣) الأدوية</h2>
+  <h2>3) Drugs</h2>
   <form method="get" action="/dispense/new" class="search-form">
     <input type="hidden" name="member" value="<%= member.employee_no || member.id %>">
-    <input name="q" value="<%= term %>" placeholder="ابحث بكود الدواء أو الاسم التجاري أو المادة الفعالة">
-    <button class="btn btn-outline" type="submit">بحث</button>
+    <input name="q" value="<%= term %>" placeholder="Search by drug code, trade name or active ingredient">
+    <button class="btn btn-outline" type="submit">Search</button>
   </form>
 
   <form method="post" action="/dispense" class="stack" style="margin-top:1rem">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="hidden" name="member_code" value="<%= member.employee_no || member.id %>">
 
-    <label><span>الموافقة المسبقة (اختياري)</span>
+    <label><span>Approval pre-approvals (Optional)</span>
       <select name="pre_auth_id">
-        <option value="">بدون موافقة — صرف مباشر</option>
+        <option value="">without approval — Direct dispense</option>
         <% auths.forEach((a) => { %>
-        <option value="<%= a.id %>"><%= a.auth_no %> — <%= a.kind === 'chronic' ? 'مزمنة' : 'مسبقة' %> — متبقي <%= Math.max(0, a.quantity_limit - a.quantity_used) %></option>
+        <option value="<%= a.id %>"><%= a.auth_no %> — <%= a.kind === 'chronic' ? 'Chronic' : 'pre-approval' %> — remaining <%= Math.max(0, a.quantity_limit - a.quantity_used) %></option>
         <% }) %>
       </select>
-      <small class="hint">لو اخترت موافقة، بيتم خصم مرة من كميتها وقيمة الصرف من سقفها.</small>
+      <small class="hint">If you pick an approval, one use and its value are deducted Dispenses from its cap.</small>
     </label>
 
     <div class="table-wrap">
       <table>
-        <thead><tr><th></th><th>كود الدواء</th><th>الدواء</th><th>العبوة</th><th>سعر الجمهور</th><th>سعر التعاقد</th><th>تحمّل العبوة</th><th>الجرعة في المرة</th><th>مرات/يوم</th><th>عدد الأيام</th></tr></thead>
+        <thead><tr><th></th><th>Drug code</th><th>Drug</th><th>Pack</th><th>Public price</th><th>Contract price</th><th>Pack share</th><th>Dose per intake</th><th>Times/day</th><th>Days</th></tr></thead>
         <tbody>
           <% drugs.forEach((d) => { %>
           <tr>
@@ -87,7 +87,7 @@
             <td class="num"><%= formatEGP(d.contract_price_piasters) %></td>
             <td class="num"><%= formatEGP(d.unitShare) %></td>
             <td><input class="dose-in" name="dose_<%= d.id %>" value="1" dir="ltr" inputmode="decimal" style="width:4.5rem"
-                 data-drug="<%= d.id %>" data-unit="<%= d.unit_label || 'وحدة' %>" data-capacity="<%= d.pack.capacity %>"
+                 data-drug="<%= d.id %>" data-unit="<%= d.unit_label || 'Unit' %>" data-capacity="<%= d.pack.capacity %>"
                  data-pack="<%= d.packType %>" data-price="<%= d.contract_price_piasters %>" data-public="<%= d.public_price_piasters %>"
                  data-share-bps="<%= d.patient_share_bps %>" data-share-cap="<%= d.patient_share_cap_piasters === null ? '' : d.patient_share_cap_piasters %>"></td>
             <td><input class="times-in" name="times_<%= d.id %>" value="1" dir="ltr" inputmode="numeric" style="width:4rem"></td>
@@ -99,29 +99,29 @@
     </div>
 
     <div class="form-grid">
-      <label><span>ملاحظة على الصرف (اختياري)</span><input name="note" maxlength="300" placeholder="مثال: صرف شهري مع تعليمات الاستخدام"></label>
+      <label><span>Note on Dispenses (Optional)</span><input name="note" maxlength="300" placeholder="e.g.: Monthly dispense with usage instructions"></label>
       <label class="check" style="align-items:center">
         <input type="checkbox" name="confirm_recent" value="1">
-        <span>تأكيد الصرف حتى لو فيه صرف حديث لنفس الدواء</span>
+        <span>Confirm Dispenses even if the same drug was dispensed recently</span>
       </label>
     </div>
 
     <div class="card" style="box-shadow:none;border:1px dashed var(--border,#dbe4e8)">
-      <h2 style="font-size:1rem">تفصيل الصرف قبل التأكيد</h2>
-      <div id="preview" class="table-wrap"><p class="muted">اختار الأدوية واكتب الجرعة والمدة عشان يظهر التفصيل.</p></div>
+      <h2 style="font-size:1rem">Breakdown Dispenses before confirming</h2>
+      <div id="preview" class="table-wrap"><p class="muted">Select Drugs and enter the dose andValidity to show the breakdown.</p></div>
       <div id="preview-total" class="hint"></div>
     </div>
 
-    <div class="form-actions"><button class="btn btn-primary" type="submit">تنفيذ الصرف</button></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Execute Dispenses</button></div>
   </form>
 </div>
 
 <% if (recent.length) { %>
 <div class="card">
-  <h2>آخر صرفات المشترك</h2>
+  <h2>Latest dispenses forMember</h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>كود الصرف</th><th>الأدوية</th><th>الصيدلية</th><th>تحمّله</th><th>التاريخ</th></tr></thead>
+      <thead><tr><th>Dispense no.</th><th>Drugs</th><th>Pharmacy</th><th>member share</th><th>Date</th></tr></thead>
       <tbody>
         <% recent.forEach((d) => { %>
         <tr>
@@ -144,7 +144,7 @@
     var box = document.getElementById('preview');
     var totalBox = document.getElementById('preview-total');
     if (!box) return;
-    function fmt(p) { return (Number(p) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ج.م'; }
+    function fmt(p) { return (Number(p) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' EGP'; }
     function rows() {
       return [].slice.call(document.querySelectorAll('.dose-in')).map(function (dose) {
         var tr = dose.closest('tr');
@@ -176,15 +176,15 @@
     function render() {
       var list = rows();
       if (!list.length) {
-        box.innerHTML = '<p class="muted">اختار الأدوية واكتب الجرعة والمدة عشان يظهر التفصيل.</p>';
+        box.innerHTML = '<p class="muted">Select Drugs and enter the dose andValidity to show the breakdown.</p>';
         totalBox.textContent = '';
         return;
       }
-      var html = '<table><thead><tr><th>الدواء</th><th>الجرعة × المدة</th><th>إجمالي الوحدات</th><th>عدد العبوات</th><th>سعر التعاقد</th><th>تحمّل المشترك</th></tr></thead><tbody>';
+      var html = '<table><thead><tr><th>Drug</th><th>Dose × duration</th><th>Total units</th><th>Packs</th><th>Contract price</th><th>Member share</th></tr></thead><tbody>';
       var totalContract = 0; var totalShare = 0;
       list.forEach(function (r) {
         totalContract += r.contract; totalShare += r.share;
-        html += '<tr><td>' + r.name + '</td><td class="num">' + r.dose + ' ' + r.unit + ' × ' + r.times + '/يوم × ' + r.days + ' يوم</td>'
+        html += '<tr><td>' + r.name + '</td><td class="num">' + r.dose + ' ' + r.unit + ' × ' + r.times + '/day × ' + r.days + ' days</td>'
           + '<td class="num">' + r.totalUnits + ' ' + r.unit + '</td>'
           + '<td class="num">' + r.packs + ' ' + r.pack + '</td>'
           + '<td class="num">' + fmt(r.contract) + '</td>'
@@ -192,8 +192,8 @@
       });
       html += '</tbody></table>';
       box.innerHTML = html;
-      totalBox.textContent = 'الإجمالي: سعر التعاقد ' + fmt(totalContract) + ' — تحمّل المشترك ' + fmt(totalShare)
-        + ' — صافي مطالبة الصيدلية ' + fmt(totalContract - totalShare) + '.';
+      totalBox.textContent = 'Total: contract price ' + fmt(totalContract) + ' — member share ' + fmt(totalShare)
+        + ' — Claim net Pharmacy ' + fmt(totalContract - totalShare) + '.';
     }
     document.addEventListener('input', render);
     document.addEventListener('change', render);

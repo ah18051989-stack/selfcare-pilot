@@ -8,19 +8,19 @@ import { providerScope } from '../lib/pricing.js';
 import { text, id, oneOf, HttpError, safeBack } from '../lib/validate.js';
 
 export const DOC_TYPES = {
-  medical_report: 'تقرير طبي',
-  lab_result: 'نتيجة تحاليل',
-  imaging: 'أشعة',
-  invoice: 'فاتورة',
-  id_card: 'إثبات هوية',
-  other: 'مستند آخر',
+  medical_report: 'Medical report',
+  lab_result: 'Lab result',
+  imaging: 'Imaging',
+  invoice: 'Invoice',
+  id_card: 'ID card',
+  other: 'Other document',
 };
 
 export const DOC_STATUS = {
-  requested: 'مطلوب',
-  received: 'مستلم',
-  accepted: 'مقبول',
-  rejected: 'مرفوض',
+  requested: 'Requested',
+  received: 'Received',
+  accepted: 'Accepted',
+  rejected: 'Rejected',
 };
 
 export const docsFor = (db, entityType, entityId) => q.all(db, `SELECT d.*, u.full_name AS uploader_name, r.full_name AS reviewer_name
@@ -31,7 +31,7 @@ export const docsFor = (db, entityType, entityId) => q.all(db, `SELECT d.*, u.fu
   ORDER BY CASE d.status WHEN 'requested' THEN 0 WHEN 'received' THEN 1 ELSE 2 END, d.created_at DESC, d.id DESC`,
 entityType, entityId);
 
-// بيرجّع الطلب/المطالبة لو الحساب مسموح له يشوفها، وإلا 404
+// Returns the request/claim when the account may see it, otherwise 404
 function loadEntityForUser(db, user, entityType, entityId) {
   if (entityType === 'request') {
     const row = q.get(db, `SELECT ar.*, p.name AS provider_name, m.full_name AS member_name
@@ -105,26 +105,26 @@ export default function documentRoutes(db) {
         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
       FROM documents`);
     res.render('documents/list', {
-      title: 'الوثائق',
+      title: 'Documents',
       rows, counts: counts || {}, status, DOC_TYPES, DOC_STATUS,
       canReview: ['approvals', 'claims', 'admin'].includes(u.role),
     });
   });
 
-  // إضافة مستند (المشترك أو مقدم الخدمة بيرفع مستند على طلب/مطالبة، أو الموافقات بتطلب مستند)
+  // Add a document (a member or provider uploads on a request/claim, or Approvals requests one)
   r.post('/', requirePerm('documents', 'create'), (req, res) => {
-    const entityType = oneOf(req.body.entity_type, ['request', 'claim'], { field: 'نوع الكيان' });
-    const entityId = id(req.body.entity_id, { field: 'رقم الطلب/المطالبة' });
-    const docType = oneOf(req.body.doc_type, Object.keys(DOC_TYPES), { field: 'نوع المستند' });
-    const title = text(req.body.title, { field: 'اسم المستند', max: 140, min: 3 });
+    const entityType = oneOf(req.body.entity_type, ['request', 'claim'], { field: 'entity type' });
+    const entityId = id(req.body.entity_id, { field: 'request/claim number' });
+    const docType = oneOf(req.body.doc_type, Object.keys(DOC_TYPES), { field: 'document type' });
+    const title = text(req.body.title, { field: 'document name', max: 140, min: 3 });
     const reference = String(req.body.reference || '').trim().slice(0, 140) || null;
     const note = String(req.body.note || '').trim().slice(0, 500) || null;
     const asRequest = String(req.body.as_request || '') === '1';
 
     const entity = loadEntityForUser(db, req.user, entityType, entityId);
-    if (!entity) throw new HttpError(404, 'الطلب أو المطالبة غير موجودة.');
+    if (!entity) throw new HttpError(404, 'Request or claim not found.');
     if (asRequest && !['approvals', 'claims', 'admin'].includes(req.user.role)) {
-      throw new HttpError(403, 'طلب المستندات من صلاحيات قسم الموافقات أو الكليمز.');
+      throw new HttpError(403, 'Requesting documents requires the Approvals or Claims permission.');
     }
 
     const status = asRequest ? 'requested' : 'received';
@@ -141,31 +141,31 @@ export default function documentRoutes(db) {
       if (asRequest) {
         if (entityType === 'request') {
           notify(db, entity.member_id, {
-            title: `مطلوب مستند على الطلب ${entity.request_no}`,
+            title: `Document required on request ${entity.request_no}`,
             body: `${DOC_TYPES[docType]}: ${title}${note ? ' — ' + note : ''}`,
             link: `/member/requests/${entity.id}`,
           });
           notifyProvider(db, entity.provider_id, {
-            title: `مستند مطلوب على الطلب ${entity.request_no}`,
+            title: `Document required on request ${entity.request_no}`,
             body: `${DOC_TYPES[docType]}: ${title}`,
             link: `/portal/requests/${entity.id}`,
           });
         } else {
           notify(db, entity.member_id, {
-            title: `مطلوب مستند على المطالبة ${entity.claim_no}`,
+            title: `Document required on claim ${entity.claim_no}`,
             body: `${DOC_TYPES[docType]}: ${title}`,
             link: '/member/claims',
           });
           notifyProvider(db, entity.provider_id, {
-            title: `مستند مطلوب على المطالبة ${entity.claim_no}`,
+            title: `Document required on claim ${entity.claim_no}`,
             body: `${DOC_TYPES[docType]}: ${title}`,
             link: `/portal/claims/${entity.id}`,
           });
         }
       } else {
         notifyRole(db, entityType === 'request' ? 'approvals' : 'claims', {
-          title: `مستند جديد على ${entityType === 'request' ? 'الطلب' : 'المطالبة'} ${entityType === 'request' ? entity.request_no : entity.claim_no}`,
-          body: `${DOC_TYPES[docType]}: ${title} — مرفوع من ${req.user.full_name}`,
+          title: `New document on ${entityType === 'request' ? 'request' : 'claim'} ${entityType === 'request' ? entity.request_no : entity.claim_no}`,
+          body: `${DOC_TYPES[docType]}: ${title} — uploaded by ${req.user.full_name}`,
           link: entityType === 'request' ? `/approvals/${entity.id}` : `/claims/${entity.id}`,
         });
       }
@@ -174,22 +174,22 @@ export default function documentRoutes(db) {
       return row.lastId;
     });
 
-    setFlash(db, req, asRequest ? `تم تسجيل طلب المستند «${title}».` : `تم إضافة المستند «${title}».`);
+    setFlash(db, req, asRequest ? `Document request "${title}" recorded.` : `Document "${title}" added.`);
     res.redirect(303, safeBack(req.body.back, '/documents'));
   });
 
-  // مراجعة مستند: قبول/رفض (الموافقات أو الكليمز)
+  // Review a document: accept/reject (Approvals or Claims)
   r.post('/:id/status', requirePerm('documents', 'edit'), (req, res) => {
     if (!['approvals', 'claims', 'admin'].includes(req.user.role)) {
-      throw new HttpError(403, 'مراجعة المستندات من صلاحيات قسم الموافقات أو الكليمز.');
+      throw new HttpError(403, 'Reviewing documents requires the Approvals or Claims permission.');
     }
-    const did = id(req.params.id, { field: 'المستند' });
-    const status = oneOf(req.body.status, ['received', 'accepted', 'rejected'], { field: 'الحالة' });
+    const did = id(req.params.id, { field: 'document' });
+    const status = oneOf(req.body.status, ['received', 'accepted', 'rejected'], { field: 'status' });
     const note = String(req.body.note || '').trim().slice(0, 500) || null;
     const doc = q.get(db, 'SELECT * FROM documents WHERE id = ?', did);
-    if (!doc) throw new HttpError(404, 'المستند غير موجود.');
+    if (!doc) throw new HttpError(404, 'Document not found.');
     if (doc.status === 'requested') {
-      throw new HttpError(409, 'المستند لسه مطلوب — مايتراجعش قبل ما صاحبه يرفعه.');
+      throw new HttpError(409, 'The document is still requested — it cannot be reviewed before it is uploaded.');
     }
     q.run(db, `UPDATE documents SET status = ?, note = COALESCE(?, note), reviewed_by = ?, reviewed_at = ? WHERE id = ?`,
       status, note, req.user.id, nowIso(), did);
@@ -200,12 +200,12 @@ export default function documentRoutes(db) {
       : q.get(db, 'SELECT c.*, c.claim_no AS no FROM claims c WHERE c.id = ?', doc.entity_id);
     if (entity) {
       notify(db, entity.member_id, {
-        title: `تحديث مستند على ${doc.entity_type === 'request' ? 'الطلب' : 'المطالبة'} ${entity.no}`,
-        body: `${doc.title}: ${status === 'accepted' ? 'تم قبول المستند' : status === 'rejected' ? 'المستند مرفوض' : 'تم استلام المستند'}${note ? ' — ' + note : ''}`,
+        title: `Document update on ${doc.entity_type === 'request' ? 'request' : 'claim'} ${entity.no}`,
+        body: `${doc.title}: ${status === 'accepted' ? 'The document was accepted' : status === 'rejected' ? 'The document was rejected' : 'The document was received'}.`,
         link: doc.entity_type === 'request' ? `/member/requests/${entity.id}` : '/member/claims',
       });
     }
-    setFlash(db, req, `تم تحديث حالة المستند «${doc.title}».`);
+    setFlash(db, req, `Document "${doc.title}" status updated.`);
     res.redirect(303, req.body.back || '/documents');
   });
 

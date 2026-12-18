@@ -245,8 +245,8 @@ test('بوابة مقدم الخدمة: المستشفى بتشوف أطباءه
   const app = await boot();
   try {
     const hospital = q.get(app.db, "SELECT * FROM providers WHERE type = 'hospital'");
-    const ortho = q.get(app.db, "SELECT * FROM providers WHERE name LIKE 'د. أحمد%'");
-    const internal = q.get(app.db, "SELECT * FROM providers WHERE name LIKE 'د. منى%'");
+    const ortho = q.get(app.db, "SELECT * FROM providers WHERE name LIKE 'Dr. Ahmed%'");
+    const internal = q.get(app.db, "SELECT * FROM providers WHERE name LIKE 'Dr. Mona%'");
 
     const hospitalClient = new Client(app.base);
     await hospitalClient.login('hospital@demo.local', PROVIDER_PASSWORD);
@@ -300,7 +300,7 @@ test('دورة كاملة: طلب من المشترك -> موافقة -> مطا�
 
     const approvals = new Client(app.base);
     await approvals.login('approvals@demo.local');
-    const inbox = q.get(app.db, "SELECT COUNT(*) AS c FROM notifications WHERE title = 'طلب موافقة جديد'");
+    const inbox = q.get(app.db, "SELECT COUNT(*) AS c FROM notifications WHERE title = 'New approval request'");
     assert.ok(inbox.c >= 2);
     const pendingList = await approvals.get('/approvals?tab=pending');
     assert.ok(pendingList.text.includes(row.request_no));
@@ -319,7 +319,7 @@ test('دورة كاملة: طلب من المشترك -> موافقة -> مطا�
     assert.ok(claim, 'المطالبة اتولدت');
     assert.equal(claim.status, 'received');
     assert.match(claim.claim_no, /^CLM-\d{4}-\d{4}$/);
-    assert.ok(q.get(app.db, "SELECT COUNT(*) AS c FROM notifications WHERE user_id = (SELECT id FROM users WHERE role='member') AND title LIKE 'تمت الموافقة%'").c >= 1);
+    assert.ok(q.get(app.db, "SELECT COUNT(*) AS c FROM notifications WHERE user_id = (SELECT id FROM users WHERE role='member') AND title LIKE 'Your request %was approved'").c >= 1);
 
     // مينفعش نقرر تاني
     const twice = await approvals.post(`/approvals/${requestId}/decide`, { action: 'reject', reason: 'بعد كده' });
@@ -437,7 +437,7 @@ test('المساعد: بيعمل طلب موافقة حقيقي ويقول ال�
     await member.login('member@demo.local');
     const page = await member.get('/assistant');
     assert.equal(page.status, 200);
-    assert.ok(page.text.includes('مساعدك'));
+    assert.ok(page.text.includes('Your assistant'));
 
     const before = q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c;
     const service = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
@@ -458,13 +458,13 @@ test('المساعد: بيعمل طلب موافقة حقيقي ويقول ال�
 
     const thread = q.get(app.db, "SELECT * FROM assistant_threads WHERE owner_user_id = (SELECT id FROM users WHERE email='member@demo.local') AND kind='self'");
     const lastMsg = q.get(app.db, 'SELECT * FROM assistant_messages WHERE thread_id = ? ORDER BY id DESC LIMIT 1', thread.id);
-    assert.ok(lastMsg.body.includes('المستندات المطلوبة'));
+    assert.ok(lastMsg.body.includes('Required documents'));
     assert.ok(lastMsg.body.includes(created.request_no));
 
-    const asked = await member.post('/assistant/message', { thread_id: String(thread.id), body: 'قواعد الرنين المغناطيسي والمستندات المطلوبة' });
+    const asked = await member.post('/assistant/message', { thread_id: String(thread.id), body: 'rules for RAD-MRI and the required documents' });
     assert.equal(asked.status, 303);
     const rulesMsg = q.get(app.db, 'SELECT * FROM assistant_messages WHERE thread_id = ? ORDER BY id DESC LIMIT 1', thread.id);
-    assert.ok(rulesMsg.body.includes('أشعة') || rulesMsg.body.includes('رنين'));
+    assert.ok(rulesMsg.body.includes('Imaging') || rulesMsg.body.includes('Imaging'));
   } finally { await app.close(); }
 });
 
@@ -504,7 +504,7 @@ test('المساعد: حجز موعد حقيقي وإرسال نتائج لمس�
     const providerThreads = q.all(app.db, "SELECT t.* FROM assistant_threads t JOIN users u ON u.id = t.owner_user_id WHERE u.email = 'hospital@demo.local' AND t.kind = 'peer'");
     assert.equal(providerThreads.length, 1);
     const mirrored = q.all(app.db, 'SELECT * FROM assistant_messages WHERE thread_id = ?', providerThreads[0].id);
-    assert.ok(mirrored.some((m) => m.author === 'peer' && m.body.includes('نتائج')));
+    assert.ok(mirrored.some((m) => m.author === 'peer' && m.body.includes('results')));
     assert.ok(mirrored.some((m) => m.author === 'assistant'));
 
     const provClient = new Client(app.base);
@@ -540,10 +540,10 @@ test('الوثائق: طلب مستند من الموافقات ورفعه من 
     await approvals.get('/documents');
     const requested = await approvals.post('/documents', {
       entity_type: 'request', entity_id: String(reqRow.id), doc_type: 'medical_report',
-      title: 'تقرير الطبيب المعالج', as_request: '1', back: '/documents',
+      title: 'Treating doctor\'s report', as_request: '1', back: '/documents',
     });
     assert.equal(requested.status, 303);
-    const doc = q.get(app.db, "SELECT * FROM documents WHERE title = 'تقرير الطبيب المعالج' ORDER BY id DESC LIMIT 1");
+    const doc = q.get(app.db, "SELECT * FROM documents WHERE title = 'Treating doctor''s report' ORDER BY id DESC LIMIT 1");
     assert.equal(doc.status, 'requested');
 
     const member = new Client(app.base);
@@ -551,7 +551,7 @@ test('الوثائق: طلب مستند من الموافقات ورفعه من 
     await member.get('/documents');
     const uploaded = await member.post('/documents', {
       entity_type: 'request', entity_id: String(reqRow.id), doc_type: 'medical_report',
-      title: 'تقرير الطبيب المعالج', reference: 'DOC-TEST-1', back: '/documents',
+      title: 'Treating doctor\'s report', reference: 'DOC-TEST-1', back: '/documents',
     });
     assert.equal(uploaded.status, 303);
     const uploadedDoc = q.get(app.db, "SELECT * FROM documents WHERE reference = 'DOC-TEST-1'");
@@ -606,7 +606,7 @@ test('مقدم الخدمة: بيعمل طلب موافقة حقيقي بيظه�
     await provider.login('hospital@demo.local', PROVIDER_PASSWORD);
     const form = await provider.get('/portal/requests/new');
     assert.equal(form.status, 200);
-    assert.ok(form.text.includes('قواعد الطلب'));
+    assert.ok(form.text.includes('Request rules'));
 
     const before = q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c;
     const made = await provider.post('/portal/requests', {
@@ -624,7 +624,7 @@ test('مقدم الخدمة: بيعمل طلب موافقة حقيقي بيظه�
     assert.equal(created.source, 'provider');
     assert.equal(created.unit_price_piasters, 360000); // سعر المستشفى مش سعر التعاقد
     assert.equal(created.patient_share_estimate_piasters, 50000); // 20% بسقف 500
-    assert.ok(created.medical_recommendation.includes('ملاحظات مقدم الخدمة'));
+    assert.ok(created.medical_recommendation.includes('Provider note'));
 
     // بيظهر في طابور الموافقات
     const approvals = new Client(app.base);
@@ -632,7 +632,7 @@ test('مقدم الخدمة: بيعمل طلب موافقة حقيقي بيظه�
     const inbox = await approvals.get('/approvals?tab=pending');
     assert.ok(inbox.text.includes(created.request_no));
     const detail = await approvals.get('/approvals/' + created.id);
-    assert.ok(detail.text.includes('مسجّل عن طريق'));
+    assert.ok(detail.text.includes('Submitted by'));
 
     // وبيظهر في حساب المشترك
     const memberClient = new Client(app.base);
@@ -685,7 +685,7 @@ test('مقدم الخدمة: خدمة مش محتاجة موافقة مسبقة 
 test('مقدم الخدمة: الطبيب بيعمل طلبات لمشتركيه بس', async () => {
   const app = await boot();
   try {
-    const doctor = q.get(app.db, "SELECT * FROM providers WHERE type = 'doctor' AND name LIKE 'د. أحمد%'");
+    const doctor = q.get(app.db, "SELECT * FROM providers WHERE type = 'doctor' AND name LIKE 'Dr. Ahmed%'");
     const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
     const service = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
 
@@ -693,7 +693,7 @@ test('مقدم الخدمة: الطبيب بيعمل طلبات لمشتركيه
     await doctorClient.login('doctor.ortho@demo.local', PROVIDER_PASSWORD);
     const form = await doctorClient.get('/portal/requests/new');
     assert.equal(form.status, 200);
-    assert.ok(form.text.includes('مشتركيه'));
+    assert.ok(form.text.includes('their own members'));
 
     // مشترك مرتبط بيه (ليه طلب عنده) — مسموح
     const ok = await doctorClient.post('/portal/requests', {
@@ -747,7 +747,7 @@ test('مقدم الخدمة: تجاوز الحد السنوي بيتسجل كت�
     });
     assert.equal(made.status, 303);
     const created = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
-    assert.ok(created.medical_recommendation.includes('تنبيه النظام'));
+    assert.ok(created.medical_recommendation.includes('[System warning]'));
     assert.equal(created.status, 'pending');
   } finally { await app.close(); }
 });
@@ -787,7 +787,7 @@ test('موافقة مسبقة: بتتصدر من الموافقات وبتظهر
     // القائمة بيفتح
     const list = await approvals.get('/preauth');
     assert.equal(list.status, 200);
-    assert.ok(list.text.includes('الموافقات المسبقة'));
+    assert.ok(list.text.includes('Pre-Approvals'));
 
     // إصدار
     const made = await issueAuth(approvals, { memberId: member.id, serviceIds: [service.id], providerId: clinic.id });
@@ -854,7 +854,7 @@ test('موافقة مسبقة: الطلب المتغطي بيتوافق فورً
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS n FROM approval_requests').n, before + 1);
     assert.equal(req.status, 'approved');
     assert.equal(Number(req.pre_auth_id), auth.id);
-    assert.match(req.decision_reason, /موافقة مسبقة/);
+    assert.match(req.decision_reason, /pre-approval/i);
 
     const claim = q.get(app.db, 'SELECT * FROM claims WHERE approval_request_id = ?', req.id);
     assert.ok(claim, 'لازم تتولّد مطالبة');
@@ -1071,7 +1071,7 @@ test('الكشف الإلكتروني: الطبيب بيفتح كشوف لمشت
   const app = await boot();
   try {
     const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
-    const doctor = q.get(app.db, "SELECT * FROM providers WHERE type = 'doctor' AND name LIKE '%أحمد%' LIMIT 1");
+    const doctor = q.get(app.db, "SELECT * FROM providers WHERE type = 'doctor' AND name LIKE '%Ahmed%' LIMIT 1");
     const service = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
 
     const doc = new Client(app.base);
@@ -1257,7 +1257,7 @@ test('الصيدلية: منع الصرف المكرر لنفس الروشتة �
       drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '10', confirm_recent: '1',
     });
     assert.equal(second.status, 409);
-    assert.ok(second.text.includes('اتصرفت قبل كده'));
+    assert.ok(second.text.includes('already dispensed'));
 
     // موافقة كمية 1 واتصرفت → مرفوضة
     const auth2 = q.get(app.db, 'SELECT * FROM pre_authorizations WHERE id = ?', auth.id);
@@ -1286,7 +1286,7 @@ test('الصيدلية: تنبيه الصرف الحديث لنفس الدواء
       member_code: member.employee_no, drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '5',
     });
     assert.equal(again.status, 409);
-    assert.ok(again.text.includes('اتصرف قبل كده'));
+    assert.ok(again.text.includes('was dispensed before'));
 
     const confirmed = await ph.post('/dispense', {
       member_code: member.employee_no, drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '5',
@@ -1480,7 +1480,7 @@ test('حساب العبوات: قرصين يوميًا 30 يوم = 60 قرص = 2
     const p1 = computePack(concor, { dosePerIntake: 2, timesPerDay: 1, days: 30 });
     assert.equal(p1.totalUnits, 60);
     assert.equal(p1.packs, 2);
-    assert.equal(p1.packType, 'علبة');
+    assert.equal(p1.packType, 'Box');
 
     // 2) قطرة: 1 قطرة × 3 مرات × 10 أيام = 30 قطرة — الزجاجة 5 مل × 20 قطرة/مل = 100 قطرة
     const p2 = computePack(drop, { dosePerIntake: 1, timesPerDay: 3, days: 10 });
@@ -1546,7 +1546,7 @@ test('الصرف بالجرعة: بيتحسب على العبوات الكامل
       confirm_recent: '1',
     });
     assert.equal(refused.status, 409);
-    assert.ok(refused.text.includes('أكبر من المتبقي'));
+    assert.ok(refused.text.includes('greater than what remains'));
   } finally { await app.close(); }
 });
 
@@ -1606,9 +1606,9 @@ test('الجلسات: نفس الحساب على جهازين في نفس الو
 async function visitFixture(app) {
   const { createVisit, addServiceToVisit } = await import('../src/lib/visit.js');
   const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
-  const hospital = q.get(app.db, "SELECT * FROM providers WHERE name LIKE '%مستشفى%' LIMIT 1");
+  const hospital = q.get(app.db, "SELECT * FROM providers WHERE name LIKE '%Hospital%' LIMIT 1");
   const doctor = q.get(app.db, "SELECT * FROM users WHERE email = 'hospital@demo.local'");
-  const lab = q.get(app.db, "SELECT * FROM services WHERE category = 'تحاليل' LIMIT 1");
+  const lab = q.get(app.db, "SELECT * FROM services WHERE category = 'Labs' LIMIT 1");
   const visit = createVisit(app.db, {
     memberId: member.id, providerId: hospital.id, doctorId: doctor.id, visitDate: '2026-12-16',
     complaint: 'صداع مستمر', diagnosis: 'صداع توتري', plan: 'تحاليل صورة دم', userId: doctor.id,
@@ -1703,7 +1703,7 @@ test('صلاحية المحادثة: كود غلط ميتقبلش، وغير ص�
     const log = await admin.get('/admin/assistant-log');
     assert.equal(log.status, 200);
     assert.ok(log.text.includes(visit.visitNo), 'السجل فيه الكشف');
-    assert.ok(log.text.includes('سجل محادثات المساعدين'));
+    assert.ok(log.text.includes('Assistant transcripts'));
   } finally { await app.close(); }
 });
 
@@ -1730,11 +1730,11 @@ test('كشف عرض المساعدين: الرد فيه نتائج تحاليل 
     const out = localAnswer(app.db, {
       viewer: { id: visit.member_id, role: 'member' }, exchange: {}, visit, services: visitServices(app.db, visit.id),
     });
-    assert.ok(out.text.includes('نتائج التحاليل'), 'فيه قسم نتائج تحاليل');
-    assert.ok(out.text.includes('هيموجلوبين'), 'نتيجة صورة الدم مكتوبة');
-    assert.ok(out.text.includes('رنين'), 'فيه أشعة');
-    assert.ok(out.text.includes('كود الخدمة SVC-'), 'أكواد الخدمات ظاهرة');
-    assert.ok(!out.text.includes('مفيش تحاليل أو أشعة'), 'مش بيقول مفيش تحاليل');
+    assert.ok(out.text.includes('Lab results'), 'فيه قسم نتائج تحاليل');
+    assert.ok(out.text.includes('Haemoglobin'), 'نتيجة صورة الدم مكتوبة');
+    assert.ok(out.text.includes('Imaging'), 'فيه أشعة');
+    assert.ok(out.text.includes('service code SVC-'), 'service codes are shown');
+    assert.ok(!out.text.includes('No labs or imaging are recorded'), 'مش بيقول مفيش تحاليل');
   } finally { await app.close(); }
 });
 
@@ -1745,7 +1745,7 @@ test('مسارات فورم المشترك بتفتح بـ GET من غير 404 (
     await member.login('member@demo.local');
     const list = await member.get('/member/requests');
     assert.equal(list.status, 200, '/member/requests لازم يفتح');
-    assert.ok(list.text.includes('طلباتي'));
+    assert.ok(list.text.includes('My requests'));
     assert.ok(list.text.includes('REQ-'));
     const neu = await member.get('/member/requests/new');
     assert.equal(neu.status, 200);
@@ -1762,7 +1762,7 @@ test('إصلاحات جولة الكسر: كود مشترك غلط، عزل رس
       member_code: 'EMP-9999', drug_ids: '1', dose_1: '1', times_1: '1', days_1: '30',
     });
     assert.equal(bad.status, 400);
-    assert.ok(bad.text.includes('كود المشترك'), 'لازم رسالة تقول إن كود المشترك غلط');
+    assert.ok(bad.text.includes('Member code not found'), 'لازم رسالة تقول إن كود المشترك غلط');
 
     // 2) مشترك مايقدرش يبعت رسالة لحساب مشترك تاني من المساعد
     const me = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");

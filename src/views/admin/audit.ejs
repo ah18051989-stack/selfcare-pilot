@@ -1,18 +1,18 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>سجل الحركات (مبسط)</h1>
-    <p class="muted">تسجيل أساسي لآخر 200 حركة. ده مش سجل تدقيق كامل ومش محمي من التعديل.</p>
+    <h1>Audit log (simplified)</h1>
+    <p class="muted">A basic record of the last 200 actions. This is not a complete audit trail and is not tamper-proof.</p>
   </div>
-  <a class="btn btn-outline" href="/admin">رجوع للوحة</a>
+  <a class="btn btn-outline" href="/admin">Back to dashboard</a>
 </div>
 <div class="card">
   <% if (!events.length) { %>
-    <div class="empty">مفيش حركات مسجّلة.</div>
+    <div class="empty">No actions recorded.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الوقت</th><th>المستخدم</th><th>الحركة</th><th>الكيان</th><th>رقم</th></tr></thead>
+      <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Entity</th><th>No.</th></tr></thead>
       <tbody>
         <% events.forEach((e) => { %>
         <tr>

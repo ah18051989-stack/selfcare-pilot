@@ -1,15 +1,15 @@
 <%
-  // تبويبات منصة الموافقات: طلبات الموافقة | الموافقات المسبقة
+  // Approvals platform tabs: approval requests | pre-approvals
   const tabLinks = locals.tabLinks || {};
   const activeTab = locals.activeTab || 'requests';
 %>
 <% if (can('requests', 'view') || can('preauth', 'view')) { %>
 <div class="tabs module-tabs">
   <% if (can('requests', 'view')) { %>
-  <a href="<%= tabLinks.requests || '/approvals' %>" class="<%= activeTab === 'requests' ? 'active' : '' %>">طلبات الموافقة</a>
+  <a href="<%= tabLinks.requests || '/approvals' %>" class="<%= activeTab === 'requests' ? 'active' : '' %>">Approval requests</a>
   <% } %>
   <% if (can('preauth', 'view')) { %>
-  <a href="<%= tabLinks.preauth || '/preauth' %>" class="<%= activeTab === 'preauth' ? 'active' : '' %>">الموافقات المسبقة</a>
+  <a href="<%= tabLinks.preauth || '/preauth' %>" class="<%= activeTab === 'preauth' ? 'active' : '' %>">Pre-Approvals</a>
   <% } %>
 </div>
 <% } %>

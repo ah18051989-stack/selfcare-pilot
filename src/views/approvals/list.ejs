@@ -1,12 +1,12 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>طلبات الموافقة</h1>
-    <p class="muted">راجع التوصية الطبية وقرار التحمل قبل ما توافق أو ترفض أو تطلب مستندات.</p>
+    <h1>Approval requests</h1>
+    <p class="muted">Review the medical recommendation and the share calculation before approving, rejecting or requesting documents.</p>
   </div>
   <% if (can('preauth', 'create')) { %>
   <div class="actions-row">
-    <a class="btn btn-primary" href="/preauth#issue-form">+ إصدار موافقة مسبقة</a>
+    <a class="btn btn-primary" href="/preauth#issue-form">+ Issue pre-approval</a>
   </div>
   <% } %>
 </div>
@@ -14,26 +14,26 @@
 <%- include('../partials/approvals-tabs') %>
 
 <div class="grid cols-3">
-  <div class="stat"><div class="label">مفتوحة (تحتاج قرار)</div><div class="value"><%= counts.open_count || 0 %></div></div>
-  <div class="stat"><div class="label">تمت الموافقة</div><div class="value"><%= counts.approved || 0 %></div></div>
-  <div class="stat"><div class="label">مرفوضة</div><div class="value"><%= counts.rejected || 0 %></div></div>
+  <div class="stat"><div class="label">Open (needs a decision)</div><div class="value"><%= counts.open_count || 0 %></div></div>
+  <div class="stat"><div class="label">Approved</div><div class="value"><%= counts.approved || 0 %></div></div>
+  <div class="stat"><div class="label">Rejected</div><div class="value"><%= counts.rejected || 0 %></div></div>
 </div>
 
 <div class="tabs">
-  <a href="/approvals?tab=pending" class="<%= tab === 'pending' ? 'active' : '' %>">تحتاج قرار</a>
-  <a href="/approvals?tab=decided" class="<%= tab === 'decided' ? 'active' : '' %>">تم البت فيها</a>
-  <a href="/approvals?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">الكل</a>
+  <a href="/approvals?tab=pending" class="<%= tab === 'pending' ? 'active' : '' %>">Needs decision</a>
+  <a href="/approvals?tab=decided" class="<%= tab === 'decided' ? 'active' : '' %>">Decided</a>
+  <a href="/approvals?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">All</a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">مفيش طلبات في القسم ده.</div>
+    <div class="empty">No requests in this section.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>رقم الطلب</th><th>المشترك</th><th>الخدمة</th><th>مقدم الخدمة</th>
-        <th>المبلغ التقديري</th><th>سعر القائمة</th><th>تحمّل المريض التقديري</th><th>الحالة</th><th>التاريخ</th><th></th></tr>
+        <tr><th>Request no.</th><th>Member</th><th>Service</th><th>Provider</th>
+        <th>Estimated amount</th><th>List price</th><th>Estimated patient share</th><th>Status</th><th>Date</th><th></th></tr>
       </thead>
       <tbody>
         <% rows.forEach((r) => { %>
@@ -47,7 +47,7 @@
           <td class="num"><%= formatEGP(r.patient_share_estimate_piasters) %></td>
           <td><span class="badge <%= tone(r.status) %>"><%= STATUS_LABEL[r.status] %></span></td>
           <td class="num"><%= formatDate(r.created_at) %></td>
-          <td><a class="btn <%= r.status === 'pending' || r.status === 'documents_requested' ? 'btn-primary' : 'btn-outline' %> btn-sm" href="/approvals/<%= r.id %>"><%= r.status === 'pending' || r.status === 'documents_requested' ? 'مراجعة' : 'عرض' %></a></td>
+          <td><a class="btn <%= r.status === 'pending' || r.status === 'documents_requested' ? 'btn-primary' : 'btn-outline' %> btn-sm" href="/approvals/<%= r.id %>"><%= r.status === 'pending' || r.status === 'documents_requested' ? 'Review' : 'View' %></a></td>
         </tr>
         <% }) %>
       </tbody>

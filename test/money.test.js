@@ -64,5 +64,5 @@ test('تحويل النسب', () => {
 });
 
 test('تنسيق المبلغ', () => {
-  assert.equal(formatEGP(80000), '800.00\u00A0ج.م');
+  assert.equal(formatEGP(80000), '800.00\u00A0EGP');
 });

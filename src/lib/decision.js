@@ -1,15 +1,15 @@
-// مساعد الموافقات: بيقرا الطلب جنب الموافقات المسبقة السارية، وسعر الخدمة في قائمة
-// مقدم الخدمة، وسجل الطلبات المشابهة، وبيطلّع اقتراح قرار في سطر + الأسباب اللي بنى عليها.
-// القرار النهائي دايمًا للبني آدم — الدالة دي مبتغيّرش أي بيانات.
+// Approvals assistant: reads the request alongside active pre-approvals, the service price on the
+// provider price list and the history of similar requests, then gives a one-line decision suggestion with reasons.
+// The final decision is always the human's — this function never changes any data.
 import { q } from '../db/index.js';
 import { computeClaim, formatEGP, formatPct } from './money.js';
 import { effectivePrice, PRICE_SOURCE_LABEL } from './pricing.js';
 import { authState, authStateLabel } from './preauth.js';
 
 export const ADVICE = {
-  approve: { key: 'approve', label: 'موافقة', tone: 'ok' },
-  request_documents: { key: 'request_documents', label: 'طلب مستندات', tone: 'warn' },
-  review: { key: 'review', label: 'مراجعة يدوية', tone: 'info' },
+  approve: { key: 'approve', label: 'Approve', tone: 'ok' },
+  request_documents: { key: 'request_documents', label: 'Request documents', tone: 'warn' },
+  review: { key: 'review', label: 'Manual review', tone: 'info' },
 };
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -30,7 +30,7 @@ const loadRequest = (db, rid) => q.get(db, `
   LEFT JOIN visits v ON v.id = ar.visit_id
   WHERE ar.id = ?`, rid);
 
-// الموافقات المسبقة السارية للمشترك اللي بتغطي الخدمة دي
+// Active member pre-approvals that cover this service
 function coveringAuths(db, { memberId, serviceId, providerId }) {
   const rows = q.all(db, `
     SELECT pa.*, ps.service_id
@@ -55,13 +55,13 @@ function coveringAuths(db, { memberId, serviceId, providerId }) {
 }
 
 const STATUS_LABEL = {
-  pending: 'قيد المراجعة',
-  approved: 'تمت الموافقة',
-  rejected: 'مرفوض',
-  documents_requested: 'مطلوب مستندات',
+  pending: 'Under review',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  documents_requested: 'Documents requested',
 };
 
-// ===== الملخص الكامل للقرار =====
+// ===== Full decision brief =====
 export function decisionBrief(db, requestId) {
   const request = loadRequest(db, requestId);
   if (!request) return null;
@@ -114,106 +114,106 @@ export function decisionBrief(db, requestId) {
   const priceDelta = Number(request.request_price_piasters) - Number(price.price);
   const estimatedDelta = Number(request.estimated_amount_piasters) - Number(request.request_price_piasters);
 
-  // ===== بناء الأسباب: كل سبب جنبه مصدره =====
+  // ===== Reasons: each one carries its source =====
   const reasons = [];
   if (usableAuth) {
     reasons.push({
-      text: `الخدمة مغطّاة بموافقة مسبقة سارية رقم ${usableAuth.auth_no}، سارية لحد ${usableAuth.valid_to}، ومتبقي فيها ${usableAuth.remaining} من ${usableAuth.quantity_limit} مرة.`,
-      source: `الموافقة المسبقة ${usableAuth.auth_no}`,
+      text: `The service is covered by active pre-approval ${usableAuth.auth_no}, valid until ${usableAuth.valid_to}, with ${usableAuth.remaining} of ${usableAuth.quantity_limit} uses remaining.`,
+      source: `Pre-approval ${usableAuth.auth_no}`,
       tone: 'ok',
     });
   } else if (request.requires_preapproval) {
     reasons.push({
-      text: 'الخدمة محتاجة موافقة مسبقة، والطلب ده هو نفسه طلب الموافقة — مفيش موافقة مسبقة سارية بتغطيها.',
-      source: 'قواعد الخدمة',
+      text: 'The service needs a pre-approval, and this request is that approval request — no active pre-approval covers it.',
+      source: 'Service rules',
       tone: 'info',
     });
   } else {
     reasons.push({
-      text: 'الخدمة مش محتاجة موافقة مسبقة، فالقرار عليها بيتوقف على السعر والتحمّل.',
-      source: 'قواعد الخدمة',
+      text: 'The service needs no pre-approval, so the decision rests on price and share.',
+      source: 'Service rules',
       tone: 'info',
     });
   }
 
   reasons.push({
     text: priceDelta === 0
-      ? `سعر الطلب ${formatEGP(request.request_price_piasters)} مطابق لسعر ${PRICE_SOURCE_LABEL[price.source]}.`
+      ? `The request price ${formatEGP(request.request_price_piasters)} matches the price in ${PRICE_SOURCE_LABEL[price.source]}.`
       : priceDelta > 0
-        ? `سعر الطلب ${formatEGP(request.request_price_piasters)} أعلى من السعر الحالي في ${PRICE_SOURCE_LABEL[price.source]} (${formatEGP(price.price)}) بـ ${formatEGP(priceDelta)}.`
-        : `سعر الطلب ${formatEGP(request.request_price_piasters)} أقل من السعر الحالي في ${PRICE_SOURCE_LABEL[price.source]} (${formatEGP(price.price)}) بـ ${formatEGP(-priceDelta)}.`,
+        ? `The request price ${formatEGP(request.request_price_piasters)} is above the current price in ${PRICE_SOURCE_LABEL[price.source]} (${formatEGP(price.price)}) by ${formatEGP(priceDelta)}.`
+        : `The request price ${formatEGP(request.request_price_piasters)} is below the current price in ${PRICE_SOURCE_LABEL[price.source]} (${formatEGP(price.price)}) by ${formatEGP(-priceDelta)}.`,
     source: PRICE_SOURCE_LABEL[price.source],
     tone: priceDelta === 0 ? 'ok' : priceDelta > 0 ? 'warn' : 'info',
   });
 
   if (estimatedDelta > 0) {
     reasons.push({
-      text: `المبلغ التقديري ${formatEGP(request.estimated_amount_piasters)} أعلى من سعر القائمة بـ ${formatEGP(estimatedDelta)} — الفرق ده بيتخصم وقت التسعير كخصم تعاقد، مش هيتحسب على الوثيقة.`,
-      source: 'حساب التحمّل',
+      text: `The estimated amount ${formatEGP(request.estimated_amount_piasters)} is above the list price by ${formatEGP(estimatedDelta)} — that difference is deducted at pricing as a contract discount and is not charged on the document.`,
+      source: 'Share calculation',
       tone: 'info',
     });
   } else if (estimatedDelta < 0) {
     reasons.push({
-      text: `المبلغ التقديري ${formatEGP(request.estimated_amount_piasters)} أقل من سعر القائمة — المحتسب هيكون المبلغ التقديري نفسه.`,
-      source: 'حساب التحمّل',
+      text: `The estimated amount ${formatEGP(request.estimated_amount_piasters)} is below the list price — the calculated amount will be the estimate itself.`,
+      source: 'Share calculation',
       tone: 'info',
     });
   }
 
   reasons.push({
     text: limit === null
-      ? 'مفيش حد سنوي محدد للخدمة دي.'
-      : `المشترك استخدم ${usedThisYear} من ${limit} مرة مسموحين سنويًا للخدمة دي.`,
-    source: limit === null ? 'قواعد الخدمة' : 'الحد السنوي للخدمة',
+      ? 'No annual limit is set for this service.'
+      : `The member has used ${usedThisYear} of ${limit} uses allowed per year for this service.`,
+    source: limit === null ? 'Service rules' : 'Service annual limit',
     tone: overLimit ? 'bad' : 'ok',
   });
 
   reasons.push({
-    text: `تحمّل المريض التقديري ${formatEGP(estimate.patientShare)}${estimate.capped ? ' (اتقصّ على سقف التحمل)' : ''}، وصافي الوثيقة التقديري ${formatEGP(estimate.netPayable)}.`,
-    source: `نسبة التحمّل ${formatPct(request.patient_share_bps)} ومصاريف إدارية ${formatPct(request.admin_fee_bps)}`,
+    text: `Estimated patient share ${formatEGP(estimate.patientShare)}${estimate.capped ? ' (capped at the share cap)' : ''}, and estimated net payable ${formatEGP(estimate.netPayable)}.`,
+    source: `Share rate ${formatPct(request.patient_share_bps)} and admin fee ${formatPct(request.admin_fee_bps)}`,
     tone: 'info',
   });
 
   if (sameMemberService.length) {
     reasons.push({
-      text: `آخر طلبات المشترك على نفس الخدمة: ${sameMemberService.slice(0, 3)
-        .map((r) => `${r.request_no} (${STATUS_LABEL[r.status] || r.status})`).join('، ')}.`,
-      source: 'سجل الطلبات',
+      text: `The member's latest requests for the same service: ${sameMemberService.slice(0, 3)
+        .map((r) => `${r.request_no} (${STATUS_LABEL[r.status] || r.status})`).join(', ')}.`,
+      source: 'Request history',
       tone: 'info',
     });
   }
 
   if (Number(sameServiceProvider.total) > 1) {
     reasons.push({
-      text: `الخدمة دي عند نفس مقدم الخدمة: ${Number(sameServiceProvider.approved || 0)} موافقة و${Number(sameServiceProvider.rejected || 0)} رفض من ${Number(sameServiceProvider.total)} طلب.`,
-      source: 'سجل الطلبات',
+      text: `This service at the same provider: ${Number(sameServiceProvider.approved || 0)} approved and ${Number(sameServiceProvider.rejected || 0)} rejected out of ${Number(sameServiceProvider.total)} requests.`,
+      source: 'Request history',
       tone: 'info',
     });
   }
 
   if (pendingDocs.length) {
     reasons.push({
-      text: `فيه مستند لسه مطلوب على الطلب: ${pendingDocs.map((d) => d.title).join('، ')}.`,
-      source: 'الوثائق',
+      text: `A document is still required on the request: ${pendingDocs.map((d) => d.title).join(', ')}.`,
+      source: 'Documents',
       tone: 'warn',
     });
   } else if (acceptedDocs.length) {
     reasons.push({
-      text: `المستندات المرفوعة: ${acceptedDocs.slice(0, 3).map((d) => d.title).join('، ')}.`,
-      source: 'الوثائق',
+      text: `Uploaded documents: ${acceptedDocs.slice(0, 3).map((d) => d.title).join(', ')}.`,
+      source: 'Documents',
       tone: 'ok',
     });
   }
 
   if (duplicate) {
     reasons.push({
-      text: `فيه طلب تاني على نفس الخدمة للمشترك في آخر 30 يوم: ${duplicate.request_no} (${STATUS_LABEL[duplicate.status] || duplicate.status}) بتاريخ ${String(duplicate.created_at).slice(0, 10)}.`,
-      source: 'سجل الطلبات',
+      text: `Another request for the same service exists for this member in the last 30 days: ${duplicate.request_no} (${STATUS_LABEL[duplicate.status] || duplicate.status}) on ${String(duplicate.created_at).slice(0, 10)}.`,
+      source: 'Request history',
       tone: 'warn',
     });
   }
 
-  // ===== الاقتراح =====
+  // ===== The suggestion =====
   let verdict = 'approve';
   if (request.status === 'documents_requested' || pendingDocs.length) verdict = 'request_documents';
   else if (overLimit) verdict = 'review';
@@ -221,15 +221,15 @@ export function decisionBrief(db, requestId) {
   else if (priceDelta > 0) verdict = 'review';
 
   const headline = {
-    approve: 'الاقتراح: موافقة — الطلب متوافق مع القواعد والسعر، ومفيش حاجة معلّقة.',
-    request_documents: 'الاقتراح: اطلب المستندات الأول — القرار مش هيكون صح من غيرها.',
-    review: 'الاقتراح: راجع الطلب بنفسك — فيه نقطة محتاجة عينك قبل القرار.',
+    approve: 'Suggestion: approve — the request matches the rules and the price, and nothing is pending.',
+    request_documents: 'Suggestion: request the documents first — the decision cannot be right without them.',
+    review: 'Suggestion: review this yourself — one point needs your eye before deciding.',
   }[verdict];
 
   const nextStep = {
-    approve: 'لو متفق، اختار «موافقة» من فورم القرار تحت — هيتولّد مطالبة تلقائي في الكليمز.',
-    request_documents: 'اكتب اسم المستند المطلوب في خانة السبب واختار «طلب مستندات».',
-    review: 'بص على الأسباب المعلّمة (بالأصفر أو الأحمر) وقرّر.',
+    approve: 'If you agree, choose "Approve" in the decision form below — a claim is created automatically in Claims.',
+    request_documents: 'Name the required document in the reason field and choose "Request documents".',
+    review: 'Look at the flagged reasons (amber or red) and decide.',
   }[verdict];
 
   return {
@@ -268,17 +268,17 @@ export function decisionBrief(db, requestId) {
   };
 }
 
-// نفس الاقتراح بالكلام العادي — بيتكتب في محادثة المساعد وبيظهر في الشاشة
+// The same suggestion in plain words — used in the assistant chat and on screen
 export function adviceText(brief) {
-  if (!brief) return 'مش لاقي الطلب ده.';
+  if (!brief) return 'I cannot find that request.';
   const lines = [];
   lines.push(`${brief.advice.headline}`);
-  lines.push(`الطلب ${brief.request.request_no} — ${brief.service.name} عند ${brief.request.provider_name}، للمشترك ${brief.member.name}${brief.member.employee_no ? ` (${brief.member.employee_no})` : ''}.`);
-  lines.push('الخطوات اللي بنيت عليها:');
+  lines.push(`Request ${brief.request.request_no} — ${brief.service.name} at ${brief.request.provider_name}, for member ${brief.member.name}${brief.member.employee_no ? ` (${brief.member.employee_no})` : ''}.`);
+  lines.push('What I based this on:');
   brief.reasons.forEach((r, i) => {
-    lines.push(`${i + 1}) ${r.text} [المصدر: ${r.source}]`);
+    lines.push(`${i + 1}) ${r.text} [source: ${r.source}]`);
   });
   lines.push(brief.advice.nextStep);
-  lines.push('القرار النهائي ليك — أنا بشرح وبقترح بس.');
+  lines.push('The final decision is yours — I only explain and suggest.');
   return lines.join('\n');
 }

@@ -24,7 +24,7 @@ export default function authRoutes(db, config) {
   r.get('/login', (req, res) => {
     if (req.user) return res.redirect(302, homeFor(req.user, ROLE_HOME[req.user.role]));
     res.render('login', {
-      title: 'تسجيل الدخول',
+      title: 'Sign in',
       error: null,
       email: '',
       next: String(req.query.next || ''),
@@ -40,8 +40,8 @@ export default function authRoutes(db, config) {
     const blockedFor = loginBlocked(key);
     if (blockedFor) {
       return res.status(429).render('login', {
-        title: 'تسجيل الدخول',
-        error: `محاولات كتير فاشلة. جرّب تاني بعد ${blockedFor} دقيقة.`,
+        title: 'Sign in',
+        error: `Too many failed attempts. Try again in ${blockedFor} minute(s).`,
         email, next,
       });
     }
@@ -52,8 +52,8 @@ export default function authRoutes(db, config) {
       recordLoginFail(key);
       audit(db, user ? user.id : null, 'login.failed', 'user', user ? user.id : null, { email });
       return res.status(401).render('login', {
-        title: 'تسجيل الدخول',
-        error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+        title: 'Sign in',
+        error: 'The email address or password is not correct.',
         email, next,
       });
     }

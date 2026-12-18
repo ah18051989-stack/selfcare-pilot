@@ -114,7 +114,7 @@ td.num { display: table-cell; white-space: nowrap; unicode-bidi: isolate; }
 /* ===== الجداول ===== */
 table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 thead th {
-  text-align: right; font-size: .78rem; color: var(--muted); font-weight: 600;
+  text-align: left; font-size: .78rem; color: var(--muted); font-weight: 600;
   border-bottom: 1px solid var(--line); padding: .5rem .55rem; white-space: nowrap;
 }
 tbody td { border-bottom: 1px solid #eef2f4; padding: .6rem .55rem; vertical-align: middle; }
@@ -156,7 +156,7 @@ input, select, textarea {
   background: #fff; color: var(--ink); width: 100%;
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid rgba(15,125,140,.25); border-color: var(--brand-2); }
-input[dir="ltr"], .ltr { direction: ltr; text-align: right; }
+input[dir="ltr"], .ltr { direction: ltr; text-align: left; }
 textarea { min-height: 100px; resize: vertical; }
 .form-grid { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .form-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
@@ -195,7 +195,7 @@ legend { font-weight: 700; font-size: .88rem; padding: 0 .4rem; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; font-weight: 600; }
 .breakdown { width: 100%; }
-.breakdown td:last-child, .breakdown th:last-child { text-align: left; }
+.breakdown td:last-child, .breakdown th:last-child { text-align: right; }
 .breakdown tr.total td { border-top: 2px solid var(--line); font-weight: 800; font-size: 1rem; padding-top: .6rem; }
 .timeline { list-style: none; padding: 0; margin: .4rem 0 0; }
 .timeline li { border-inline-start: 3px solid var(--line); padding: .1rem .9rem .9rem 0; margin-inline-start: .4rem; position: relative; }

@@ -6,16 +6,16 @@ import { findApplicable, consumeAuth, createClaimForRequest } from './preauth.js
 import { notify, notifyRole, audit } from './notify.js';
 import { nextVisitNo, nextServiceCode } from './codes.js';
 
-export const VISIT_STATUS = { open: 'مفتوح', closed: 'مقفول' };
+export const VISIT_STATUS = { open: 'Open', closed: 'Closed' };
 
 export const REQUEST_STATUS = {
-  pending: 'قيد المراجعة',
-  approved: 'تمت الموافقة',
-  rejected: 'مرفوض',
-  documents_requested: 'مطلوب مستندات',
+  pending: 'Under review',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  documents_requested: 'Documents requested',
 };
 
-// ===== إنشاء كشف =====
+// ===== Create an encounter =====
 export function createVisit(db, {
   memberId, providerId, doctorId = null, visitDate, complaint = null,
   diagnosis = null, plan = null, notes = null, userId,
@@ -30,8 +30,8 @@ export function createVisit(db, {
   return { id: ins.lastId, visitNo };
 }
 
-// ===== إضافة خدمة على الكشف =====
-// كل خدمة بتاخد كود خدمة، وبتتحسب بسعر قائمة مقدم الخدمة، وبتستخدم الموافقة المسبقة لو موجودة.
+// ===== Add a service to the encounter =====
+// Every service gets a service code, is priced from the provider price list, and uses a pre-approval when one exists.
 export function addServiceToVisit(db, {
   visit, service, providerId, userId, note = null, source = 'visit',
 }) {
@@ -50,10 +50,10 @@ export function addServiceToVisit(db, {
   const now = nowIso();
   const serviceCode = nextServiceCode(db);
   const recommendation = [
-    visit.diagnosis ? `التشخيص: ${visit.diagnosis}` : null,
-    visit.plan ? `خطة العلاج: ${visit.plan}` : null,
+    visit.diagnosis ? `Diagnosis: ${visit.diagnosis}` : null,
+    visit.plan ? `Treatment plan: ${visit.plan}` : null,
     note,
-  ].filter(Boolean).join('\n') || 'خدمة مطلوبة ضمن الكشف الإلكتروني.';
+  ].filter(Boolean).join('\n') || 'Service requested as part of the encounter.';
 
   const ins = q.run(db, `INSERT INTO approval_requests
     (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
@@ -64,8 +64,8 @@ export function addServiceToVisit(db, {
   visit.member_id, service.id, providerId, recommendation, price.price, price.price, estimate.patientShare,
   autoApprove ? 'approved' : 'pending',
   autoApprove ? now : null,
-  preAuth ? `موافقة مسبقة سارية رقم ${preAuth.auth_no}.`
-    : autoApprove ? 'موافقة تلقائية — الخدمة مش محتاجة موافقة مسبقة.' : null,
+  preAuth ? `Active pre-approval no. ${preAuth.auth_no}.`
+    : autoApprove ? 'Automatic approval — the service needs no pre-approval.' : null,
   userId, source, visit.id, serviceCode, preAuth ? preAuth.id : null, now, now);
 
   const requestNo = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
@@ -82,14 +82,14 @@ export function addServiceToVisit(db, {
 
   const member = q.get(db, 'SELECT * FROM users WHERE id = ?', visit.member_id);
   notify(db, visit.member_id, {
-    title: `خدمة جديدة على كشفك ${visit.visit_no}`,
-    body: `${service.name} — كود الخدمة ${serviceCode}.${autoApprove ? ' تمت الموافقة عليها.' : ' بانتظار قرار الموافقات.'}`,
+    title: `New service on your encounter ${visit.visit_no}`,
+    body: `${service.name} — service code ${serviceCode}.${autoApprove ? ' It was approved.' : ' Awaiting an Approvals decision.'}`,
     link: `/visits/${visit.id}`,
   });
   if (!autoApprove) {
     notifyRole(db, 'approvals', {
-      title: 'خدمة جديدة ضمن كشف إلكتروني',
-      body: `${service.name} للمشترك ${member ? member.full_name : ''} — الكشف ${visit.visit_no} / الخدمة ${serviceCode}.`,
+      title: 'New service within an encounter',
+      body: `${service.name} for member ${member ? member.full_name : ''} — encounter ${visit.visit_no} / service ${serviceCode}.`,
       link: `/approvals/${ins.lastId}`,
     });
   }
@@ -102,7 +102,7 @@ export function addServiceToVisit(db, {
   };
 }
 
-// ===== خدمات الكشف =====
+// ===== Encounter services =====
 export const visitServices = (db, visitId) => q.all(db, `
   SELECT ar.*, s.name AS service_name, s.code AS service_code_ref, s.category,
          p.name AS provider_name,

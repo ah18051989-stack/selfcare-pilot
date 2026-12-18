@@ -7,7 +7,7 @@ import { notify, notifyRole, audit } from './notify.js';
 
 export const nextDispenseNo = (db) => nextCode(db, { table: 'dispenses', column: 'dispense_no', prefix: 'DSP' });
 
-// البحث عن المشترك بكود المشترك (الرقم الوظيفي) أو رقمه أو إيميله
+// Find the member by member code (employee number), phone or email
 export function findMember(db, raw) {
   const code = String(raw || '').trim();
   if (!code) return null;
@@ -16,10 +16,10 @@ export function findMember(db, raw) {
                     LIMIT 1`, code, code, Number(code) || -1);
 }
 
-// الموافقات المسبقة السارية للمشترك (المزمنة أولًا) — عشان الصيدلي يشوف الكمية المتبقية
+// The member's active pre-approvals (chronic first) — so the pharmacist sees the remaining quantity
 export function activeAuths(db, memberId) {
   const rows = q.all(db, `SELECT pa.*, p.name AS provider_name,
-                                 GROUP_CONCAT(s.name, '، ' ORDER BY s.name) AS service_names
+                                 GROUP_CONCAT(s.name, ', ' ORDER BY s.name) AS service_names
                           FROM pre_authorizations pa
                           LEFT JOIN providers p ON p.id = pa.provider_id
                           LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
@@ -30,7 +30,7 @@ export function activeAuths(db, memberId) {
   return rows.map((a) => ({ ...a, state: authState(a) })).filter((a) => a.state === 'active');
 }
 
-// آخر صرف لنفس الدواء لنفس المشترك (تنبيه الصرف الحديث)
+// The last dispense of the same drug for the same member (recent dispense warning)
 export const recentDrugDispense = (db, memberId, drugId, days = 7) => q.get(db, `
   SELECT d.id, d.dispense_no, d.created_at, di.quantity
   FROM dispense_items di
@@ -39,7 +39,7 @@ export const recentDrugDispense = (db, memberId, drugId, days = 7) => q.get(db, 
     AND d.created_at >= datetime('now', ?)
   ORDER BY d.created_at DESC LIMIT 1`, memberId, drugId, `-${Number(days)} days`);
 
-// منع الصرف المكرر لنفس الموافقة/الروشتة في نفس الفترة
+// Prevent a duplicate dispense against the same approval/prescription in the same period
 export const recentAuthDispense = (db, preAuthId, days = 20) => {
   if (!preAuthId) return null;
   return q.get(db, `SELECT * FROM dispenses WHERE pre_auth_id = ?
@@ -47,17 +47,17 @@ export const recentAuthDispense = (db, preAuthId, days = 20) => {
                     ORDER BY created_at DESC LIMIT 1`, preAuthId, `-${Number(days)} days`);
 };
 
-// ===== الصرف =====
+// ===== Dispense =====
 // lines: [{ drug, quantity }]
 export function dispenseDrugs(db, {
   member, pharmacyId, pharmacistId, lines, preAuthId = null, note = null,
 }) {
   if (!lines.length) {
-    const err = new Error('اختار دواء واحد على الأقل.');
+    const err = new Error('Select at least one drug.');
     err.status = 400; throw err;
   }
   const pharmacy = q.get(db, 'SELECT * FROM providers WHERE id = ?', pharmacyId);
-  if (!pharmacy) { const e = new Error('الصيدلية غير موجودة.'); e.status = 404; throw e; }
+  if (!pharmacy) { const e = new Error('Pharmacy not found.'); e.status = 404; throw e; }
 
   const items = lines.map(({ drug, dosePerIntake, timesPerDay, days }) => {
     const pack = computePack(drug, { dosePerIntake, timesPerDay, days });
@@ -68,7 +68,7 @@ export function dispenseDrugs(db, {
       drug, pack,
       quantity: pack.packs,
       publicPrice, contract, share,
-      // نفس معادلة المطالبات: صافي السطر = محتسب − مصاريف إدارية − تحمّل المريض (مصاريف الأدوية صفر)
+      // Same formula as claims: line net = calculated − admin fee − patient share (drug admin fee is zero)
       net: unitNet * pack.packs,
     };
   });
@@ -78,29 +78,29 @@ export function dispenseDrugs(db, {
   const totalShare = items.reduce((s, i) => s + i.share, 0);
   const netPayable = items.reduce((s, i) => s + i.net, 0);
 
-  // الموافقة المسبقة (لو موجودة): لازم تكون سارية، وميكنش اتصرف عليها في الفترة الأخيرة
+  // Pre-approval (when given): it must be active, and not dispensed against recently
   let auth = null;
   const drugService = q.get(db, "SELECT * FROM services WHERE code = 'DRUG-30'");
   if (preAuthId) {
     auth = q.get(db, 'SELECT * FROM pre_authorizations WHERE id = ? AND member_id = ?', preAuthId, member.id);
-    if (!auth) { const e = new Error('الموافقة المسبقة غير موجودة للمشترك ده.'); e.status = 404; throw e; }
-    if (authState(auth) !== 'active') { const e = new Error('الموافقة المسبقة مش سارية.'); e.status = 409; throw e; }
+    if (!auth) { const e = new Error('No pre-approval found for this member.'); e.status = 404; throw e; }
+    if (authState(auth) !== 'active') { const e = new Error('The pre-approval is not active.'); e.status = 409; throw e; }
     if (Number(auth.quantity_used) >= Number(auth.quantity_limit)) {
-      const e = new Error('الموافقة المسبقة استُهلكت بالكامل.'); e.status = 409; throw e;
+      const e = new Error('The pre-approval has been fully used.'); e.status = 409; throw e;
     }
     const neededDispenses = items.reduce((sum, i) => sum + Math.max(1, Math.ceil(i.pack.days / 30)), 0);
     const remaining = Number(auth.quantity_limit) - Number(auth.quantity_used);
     if (neededDispenses > remaining) {
-      const e = new Error(`المدة المطلوبة (${neededDispenses} صرف) أكبر من المتبقي في الموافقة (${remaining} صرف). قلّل المدة أو اطلب موافقة إضافية.`);
+      const e = new Error(`The requested duration (${neededDispenses} dispense(s)) is greater than what remains on the approval (${remaining} dispense(s)). Reduce the duration or the quantity.`); e.status = 409; throw e;
       e.status = 409; throw e;
     }
     if (auth.amount_cap_piasters !== null
       && Number(auth.amount_used_piasters) + totalContract > Number(auth.amount_cap_piasters)) {
-      const e = new Error('قيمة الصرف أكبر من السقف المالي المتبقي في الموافقة.'); e.status = 409; throw e;
+      const e = new Error('The dispense value is above the remaining financial cap on the approval.'); e.status = 409; throw e;
     }
     const dup = recentAuthDispense(db, auth.id);
     if (dup) {
-      const e = new Error(`الروشتة دي اتصرفت قبل كده في ${dup.dispense_no} بتاريخ ${String(dup.created_at).slice(0, 10)}.`);
+      const e = new Error(`This prescription was already dispensed on ${dup.dispense_no} dated ${String(dup.created_at).slice(0, 10)}.`); e.status = 409; throw e;
       e.status = 409; throw e;
     }
   } else if (drugService) {
@@ -119,9 +119,9 @@ export function dispenseDrugs(db, {
     VALUES (?,?,?,?,?,?,?,?, 'approved', ?, ?, ?, 'pharmacy', ?, ?, ?, ?)`,
   'TMP-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8),
   member.id, service.id, pharmacyId,
-  `صرف أدوية من ${pharmacy.name}: ${items.map((i) => `${i.drug.trade_name} (${i.pack.dosePerIntake} ${i.pack.unitLabel} × ${i.pack.timesPerDay}/يوم لمدة ${i.pack.days} يوم = ${i.quantity} ${i.pack.packType})`).join('، ')}`,
+  `Drugs dispensed by ${pharmacy.name}: ${items.map((i) => `${i.drug.trade_name} (${i.pack.dosePerIntake} ${i.pack.unitLabel} × ${i.pack.timesPerDay}/day × ${i.pack.days} days)`).join(', ')}`,
   totalContract, totalContract, totalShare, now,
-  auth ? `صرف بموجب الموافقة المسبقة ${auth.auth_no}.` : 'صرف أدوية مباشر من الصيدلية.',
+  auth ? `Dispensed under pre-approval ${auth.auth_no}.` : 'Direct dispensing from the pharmacy.',
   pharmacistId, serviceCode, auth ? auth.id : null, now, now);
   const requestNo = `REQ-${new Date().getFullYear()}-${String(reqIns.lastId).padStart(4, '0')}`;
   q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', requestNo, reqIns.lastId);
@@ -162,13 +162,13 @@ export function dispenseDrugs(db, {
     pre_auth: auth ? auth.auth_no : null, totalContract, totalShare,
   });
   notify(db, member.id, {
-    title: `صرف أدوية ${dispenseNo}`,
-    body: `${pharmacy.name}: ${items.map((i) => `${i.drug.trade_name} (${i.quantity} ${i.pack.packType})`).join('، ')} — تحمّلك ${(totalShare / 100).toFixed(2)} ج.م.`,
+    title: `Dispense ${dispenseNo}`,
+    body: `${pharmacy.name}: ${items.map((i) => `${i.drug.trade_name} (${i.quantity} ${i.pack.packType})`).join(', ')} — member share ${(totalShare / 100).toFixed(2)} EGP.`,
     link: `/member/dispenses`,
   });
   notifyRole(db, 'claims', {
-    title: 'مطالبة صرف أدوية',
-    body: `الصيدلية ${pharmacy.name} صرفت ${dispenseNo} للمشترك ${member.full_name} — صافي ${(netPayable / 100).toFixed(2)} ج.م.`,
+    title: 'Drug dispense claim',
+    body: `${pharmacy.name} dispensed ${dispenseNo} to member ${member.full_name} — net ${(netPayable / 100).toFixed(2)} EGP.`,
     link: `/claims/${claim.id}`,
   });
 

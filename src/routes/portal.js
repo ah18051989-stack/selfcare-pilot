@@ -13,27 +13,27 @@ import { findApplicable, consumeAuth, activeAuthMatrix, authState, authStateLabe
 import { nextServiceCode } from '../lib/codes.js';
 
 const STATUS_LABEL = {
-  pending: 'قيد المراجعة',
-  approved: 'تمت الموافقة',
-  rejected: 'مرفوض',
-  documents_requested: 'مطلوب مستندات',
+  pending: 'Under review',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  documents_requested: 'Documents requested',
 };
 
 const CLAIM_LABEL = {
-  received: 'بانتظار التسعير',
-  calculated: 'محسوبة',
-  partially_paid: 'مسددة جزئيًا',
-  paid: 'مسددة بالكامل',
-  rejected: 'مرفوضة',
+  received: 'Awaiting pricing',
+  calculated: 'Calculated',
+  partially_paid: 'Partially paid',
+  paid: 'Fully paid',
+  rejected: 'Rejected',
 };
 
-// بوابة مقدم الخدمة: المستشفى بيشوف حالاته وحالات الأطباء التابعين له، والطبيب بيشوف حالاته بس
+// Provider portal: a hospital sees its own cases and its affiliated doctors'; a doctor sees only its own
 
-// ===== المشتركون المتاحون لمقدم الخدمة =====
+// ===== Members available to the provider =====
 const allMembers = (db) => q.all(db, `SELECT id, full_name, employee_no FROM users
                                       WHERE role = 'member' AND active = 1 ORDER BY full_name`);
 
-// مشتركو الطبيب = اللي ليهم طلب أو مطالبة أو موعد عنده
+// A doctor's members are those with a request, claim or appointment with them
 const linkedMembers = (db, providerId) => q.all(db, `SELECT DISTINCT u.id, u.full_name, u.employee_no
   FROM users u
   WHERE u.role = 'member' AND u.active = 1 AND (
@@ -106,7 +106,7 @@ export default function portalRoutes(db) {
                               ORDER BY c.created_at DESC, c.id DESC LIMIT 6`, ...scope);
     const prices = priceListFor(db, provider.id);
     const auths = q.all(db, `SELECT pa.*, u.full_name AS member_name, u.employee_no,
-                                    GROUP_CONCAT(s.name, '، ' ORDER BY s.name) AS service_names
+                                    GROUP_CONCAT(s.name, ', ' ORDER BY s.name) AS service_names
                              FROM pre_authorizations pa
                              JOIN users u ON u.id = pa.member_id
                              LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
@@ -120,7 +120,7 @@ export default function portalRoutes(db) {
                                     WHERE a.provider_id IN (${m})
                                     ORDER BY a.scheduled_at DESC LIMIT 10`, ...scope);
     res.render('portal/dashboard', {
-      title: 'بوابة مقدم الخدمة',
+      title: 'Provider portal',
       provider, parent, children, stats: stats || {}, requests, claims, prices, appointments,
       auths: auths.map((a) => ({ ...a, state: authState(a) })),
       STATUS_LABEL, CLAIM_LABEL, PROVIDER_TYPES, authStateLabel,
@@ -129,13 +129,13 @@ export default function portalRoutes(db) {
   });
 
 
-  // ===== طلب موافقة جديد من مقدم الخدمة =====
+  // ===== New approval request from the provider =====
   r.get('/requests/new', (req, res) => {
     const { provider } = context(req);
     const members = membersForProvider(db, provider);
     const prices = priceListFor(db, provider.id);
     res.render('portal/new-request', {
-      title: 'طلب موافقة جديد',
+      title: 'New approval request',
       provider, members, prices,
       usage: usageMatrix(db, members),
       authMatrix: activeAuthMatrix(db, { memberIds: members.map((m) => m.id), providerId: provider.id }),
@@ -150,7 +150,7 @@ export default function portalRoutes(db) {
     const members = membersForProvider(db, provider);
     const prices = priceListFor(db, provider.id);
     const render = (error) => res.status(400).render('portal/new-request', {
-      title: 'طلب موافقة جديد',
+      title: 'New approval request',
       provider, members, prices,
       usage: usageMatrix(db, members),
       authMatrix: activeAuthMatrix(db, { memberIds: members.map((m) => m.id), providerId: provider.id }),
@@ -161,11 +161,11 @@ export default function portalRoutes(db) {
 
     let memberId; let serviceId; let amount; let diagnosis;
     try {
-      memberId = id(req.body.member_id, { field: 'المشترك' });
-      serviceId = id(req.body.service_id, { field: 'الخدمة' });
-      diagnosis = text(req.body.diagnosis, { field: 'التشخيص', max: 900, min: 5 });
+      memberId = id(req.body.member_id, { field: 'member' });
+      serviceId = id(req.body.service_id, { field: 'service' });
+      diagnosis = text(req.body.diagnosis, { field: 'diagnosis', max: 900, min: 5 });
       amount = parseAmountToPiasters(req.body.amount);
-      if (!amount) throw new HttpError(400, 'التكلفة التقديرية غير صحيحة (مثال: 1200 أو 1200.50).');
+      if (!amount) throw new HttpError(400, 'The estimated cost is not valid (for example 1200 or 1200.50).');
     } catch (err) {
       return render(err.message);
     }
@@ -173,12 +173,12 @@ export default function portalRoutes(db) {
     const member = members.find((m) => Number(m.id) === Number(memberId));
     if (!member) {
       return render(provider.type === 'doctor'
-        ? 'المشترك ده مش من مشتركيك. الطبيب بيعمل طلبات للمشتركين اللي ليهم طلب أو موعد عنده.'
-        : 'المشترك غير موجود.');
+        ? 'This member is not one of yours. A doctor raises requests for members with a request or appointment with them.'
+        : 'Member not found.');
     }
 
     const service = q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', serviceId);
-    if (!service) return render('الخدمة غير متاحة.');
+    if (!service) return render('Service is not available.');
 
     const priceInfo = effectivePrice(db, provider.id, serviceId, service.contract_price_piasters);
     const estimate = computeClaim({
@@ -199,8 +199,8 @@ export default function portalRoutes(db) {
     const notes = String(req.body.notes || '').trim().slice(0, 400);
 
     let recommendation = diagnosis;
-    if (notes) recommendation += `\nملاحظات مقدم الخدمة: ${notes}`;
-    if (overLimit) recommendation += `\n[تنبيه النظام] المشترك استهلك ${used} من ${limit} مرة مسموحين سنويًا للخدمة دي.`;
+    if (notes) recommendation += `\nProvider note: ${notes}`;
+    if (overLimit) recommendation += `\n[System warning] The member has used ${used} of ${limit} uses allowed per year for this service.`;
 
     const created = tx(db, () => {
       const placeholder = 'TMP-' + crypto.randomUUID();
@@ -214,8 +214,8 @@ export default function portalRoutes(db) {
       autoApprove ? 'approved' : 'pending',
       null,
       autoApprove ? now : null,
-      preAuth ? `موافقة مسبقة سارية رقم ${preAuth.auth_no}.`
-        : autoApprove ? 'موافقة تلقائية — الخدمة مش محتاجة موافقة مسبقة.' : null,
+      preAuth ? `Active pre-approval no. ${preAuth.auth_no}.`
+        : autoApprove ? 'Automatic approval — the service needs no pre-approval.' : null,
       req.user.id, 'provider', now, now);
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
       q.run(db, 'UPDATE approval_requests SET request_no = ?, service_code = ? WHERE id = ?', no, nextServiceCode(db), ins.lastId);
@@ -233,25 +233,25 @@ export default function portalRoutes(db) {
         claimNo = `CLM-${new Date().getFullYear()}-${String(claimIns.lastId).padStart(4, '0')}`;
         q.run(db, 'UPDATE claims SET claim_no = ? WHERE id = ?', claimNo, claimIns.lastId);
         notifyRole(db, 'claims', {
-          title: preAuth ? 'مطالبة جديدة من موافقة مسبقة' : 'مطالبة جديدة من موافقة تلقائية',
-          body: `المطالبة ${claimNo} من الطلب ${no} — ${service.name} / ${provider.name}.`,
+          title: preAuth ? 'New claim from a pre-approval' : 'New claim from an automatic approval',
+          body: `Claim ${claimNo} from request ${no} — ${service.name} / ${provider.name}.`,
           link: `/claims/${claimIns.lastId}`,
         });
       } else {
         notifyRole(db, 'approvals', {
-          title: 'طلب موافقة جديد من مقدم خدمة',
-          body: `${provider.name} قدّم طلب ${no} للمشترك ${member.full_name} — ${service.name}.${overLimit ? ' (تجاوز الحد السنوي)' : ''}`,
+          title: 'New approval request from a provider',
+          body: `${provider.name} submitted request ${no} for member ${member.full_name} — ${service.name}.${overLimit ? ' (annual limit exceeded)' : ''}`,
           link: `/approvals/${ins.lastId}`,
         });
       }
 
       notify(db, memberId, {
-        title: autoApprove ? `تمت الموافقة على طلب ${no}` : `طلب موافقة جديد ${no}`,
+        title: autoApprove ? `Request ${no} was approved` : `New approval request ${no}`,
         body: autoApprove
           ? preAuth
-            ? `${provider.name} قدّم طلب ${service.name} واتوافق عليه بموجب الموافقة المسبقة ${preAuth.auth_no}. تحمّلك التقديري ${formatEGP(estimate.patientShare)}.`
-            : `${provider.name} قدّم طلب ${service.name} واتوافق عليه تلقائيًا (الخدمة مش محتاجة موافقة مسبقة). تحمّلك التقديري ${formatEGP(estimate.patientShare)}.`
-          : `${provider.name} قدّم طلب ${service.name}. تحمّلك التقديري ${formatEGP(estimate.patientShare)}. الطلب بانتظار قرار الموافقات.`,
+            ? `${provider.name} submitted a request for ${service.name} and it was approved under pre-approval ${preAuth.auth_no}. Your estimated share is ${formatEGP(estimate.patientShare)}.`
+            : `${provider.name} submitted a request for ${service.name} and it was approved automatically (the service needs no pre-approval). Your estimated share is ${formatEGP(estimate.patientShare)}.`
+          : `${provider.name} submitted a request for ${service.name}. Your estimated share is ${formatEGP(estimate.patientShare)}. The request is awaiting an Approvals decision.`,
         link: `/member/requests/${ins.lastId}`,
       });
 
@@ -262,8 +262,8 @@ export default function portalRoutes(db) {
     });
 
     setFlash(db, req, created.claimNo
-      ? `تم تسجيل الطلب ${created.no} واتوافق عليه${preAuth ? ` بموجب الموافقة ${preAuth.auth_no}` : ' تلقائيًا'}، واتولّدت المطالبة ${created.claimNo}.`
-      : `تم تسجيل الطلب ${created.no} واتبعت لقسم الموافقات.`);
+      ? `Request ${created.no} was recorded and approved${preAuth ? ` under pre-approval ${preAuth.auth_no}` : ' automatically'}, and claim ${created.claimNo} was created.`
+      : `Request ${created.no} was recorded and sent to Approvals.`);
     res.redirect(303, `/portal/requests/${created.id}`);
   });
 
@@ -291,14 +291,14 @@ export default function portalRoutes(db) {
         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
         FROM approval_requests WHERE provider_id IN (${m})`, ...scope);
     res.render('portal/requests', {
-      title: 'طلبات الموافقة', provider, rows, tab, counts: counts || {}, STATUS_LABEL,
+      title: 'Approval requests', provider, rows, tab, counts: counts || {}, STATUS_LABEL,
       tabLinks: { requests: '/portal/requests', preauth: '/preauth' }, activeTab: 'requests',
     });
   });
 
   r.get('/requests/:id', (req, res) => {
     const { provider, scope } = context(req);
-    const rid = id(req.params.id, { field: 'الطلب' });
+    const rid = id(req.params.id, { field: 'request' });
     const m = marks(scope);
     const row = q.get(db, `SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, s.code AS service_code,
                                   COALESCE(ar.unit_price_piasters, s.contract_price_piasters) AS contract_price_piasters,
@@ -313,7 +313,7 @@ export default function portalRoutes(db) {
                            LEFT JOIN claims c ON c.approval_request_id = ar.id
                            LEFT JOIN visits v ON v.id = ar.visit_id
                            WHERE ar.id = ? AND ar.provider_id IN (${m})`, rid, ...scope);
-    if (!row) throw new HttpError(404, 'الطلب غير موجود أو مش تابع لمقدم الخدمة ده.');
+    if (!row) throw new HttpError(404, 'Request not found, or it does not belong to this provider.');
     res.render('portal/request-detail', {
       title: row.request_no, provider, request: row, STATUS_LABEL,
       docs: docsFor(db, 'request', rid),
@@ -347,13 +347,13 @@ export default function portalRoutes(db) {
         COALESCE(SUM(paid_piasters), 0) AS paid_total
         FROM claims WHERE provider_id IN (${m})`, ...scope);
     res.render('portal/claims', {
-      title: 'مطالباتي', provider, rows, tab, totals: totals || {}, CLAIM_LABEL,
+      title: 'My claims', provider, rows, tab, totals: totals || {}, CLAIM_LABEL,
     });
   });
 
   r.get('/claims/:id', (req, res) => {
     const { provider, scope } = context(req);
-    const cid = id(req.params.id, { field: 'المطالبة' });
+    const cid = id(req.params.id, { field: 'claim' });
     const m = marks(scope);
     const claim = q.get(db, `SELECT c.*, s.name AS service_name, s.code AS service_code,
                                     COALESCE(c.unit_price_piasters, s.contract_price_piasters) AS contract_price_piasters,
@@ -366,12 +366,12 @@ export default function portalRoutes(db) {
                              JOIN providers p ON p.id = c.provider_id
                              JOIN approval_requests ar ON ar.id = c.approval_request_id
                              WHERE c.id = ? AND c.provider_id IN (${m})`, cid, ...scope);
-    if (!claim) throw new HttpError(404, 'المطالبة غير موجودة أو مش تابعة لمقدم الخدمة ده.');
+    if (!claim) throw new HttpError(404, 'Claim not found, or it does not belong to this provider.');
     const payments = q.all(db, `SELECT pm.* FROM payments pm WHERE pm.claim_id = ? ORDER BY pm.created_at DESC, pm.id DESC`, cid);
     const remaining = Math.max(0, Number(claim.net_payable_piasters) - Number(claim.paid_piasters));
     res.render('portal/claim-detail', {
       title: claim.claim_no, provider, claim, payments, remaining, CLAIM_LABEL,
-      METHODS: { bank_transfer: 'تحويل بنكي', cheque: 'شيك', cash: 'نقدي' },
+      METHODS: { bank_transfer: 'Bank transfer', cheque: 'Cheque', cash: 'Cash' },
       docs: docsFor(db, 'claim', cid),
       docEntity: { type: 'claim', id: cid, back: `/portal/claims/${cid}` },
       canUpload: true, canRequest: false, canReview: false,
@@ -398,8 +398,8 @@ export default function portalRoutes(db) {
         (SELECT COUNT(*) FROM payment_batches WHERE provider_id IN (${m})) AS batches_count
       `, ...scope, ...scope, ...scope, ...scope);
     res.render('portal/payments', {
-      title: 'الدفعات', provider, batches, payments, totals: totals || {},
-      METHODS: { bank_transfer: 'تحويل بنكي', cheque: 'شيك', cash: 'نقدي' },
+      title: 'Payments', provider, batches, payments, totals: totals || {},
+      METHODS: { bank_transfer: 'Bank transfer', cheque: 'Cheque', cash: 'Cash' },
     });
   });
 
@@ -408,7 +408,7 @@ export default function portalRoutes(db) {
     const rows = priceListFor(db, provider.id);
     const inherited = parent ? priceListFor(db, parent.id).filter((p) => p.own) : [];
     res.render('portal/prices', {
-      title: 'قائمة الأسعار', provider, parent, children, rows, inherited,
+      title: 'Price list', provider, parent, children, rows, inherited,
       PRICE_SOURCE_LABEL, PROVIDER_TYPES,
     });
   });

@@ -1,34 +1,34 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>الكشوف الإلكترونية</h1>
+    <h1>Encounters</h1>
     <p class="muted">
-      كل كشف إلكتروني بياخد كود واحد (زي <span class="num">VIS-2026-0001</span>)، وكل الخدمات اللي بيتكتبها الطبيب
-      — استشارة، أشعة، تحاليل، أدوية — بتتربط بالكشف ده وبتاخد كود خدمة خاص بيها.
+      Every encounter gets a single code (such as <span class="num">VIS-2026-0001</span>), and every service the doctor orders
+      — consultation, imaging, labs, drugs — is linked to that encounter and gets its own service code.
     </p>
   </div>
-  <% if (canCreate) { %><a class="btn btn-primary" href="/visits/new">+ كشف إلكتروني جديد</a><% } %>
+  <% if (canCreate) { %><a class="btn btn-primary" href="/visits/new">+ New encounter</a><% } %>
 </div>
 
 <div class="grid cols-3">
-  <div class="stat"><div class="label">كشوف مفتوحة</div><div class="value"><%= counts.open || 0 %></div></div>
-  <div class="stat"><div class="label">إجمالي الكشوف</div><div class="value"><%= counts.total || 0 %></div></div>
-  <div class="stat"><div class="label">الكشوف بتوصل لكل الخدمات والكليمز</div><div class="value sm">كود واحد للكشف</div></div>
+  <div class="stat"><div class="label">Open encounters</div><div class="value"><%= counts.open || 0 %></div></div>
+  <div class="stat"><div class="label">Total encounters</div><div class="value"><%= counts.total || 0 %></div></div>
+  <div class="stat"><div class="label">Encounters flow into every service and claim</div><div class="value sm">One code per encounter</div></div>
 </div>
 
 <div class="tabs">
-  <a href="/visits" class="<%= status ? '' : 'active' %>">الكل</a>
-  <a href="/visits?status=open" class="<%= status === 'open' ? 'active' : '' %>">مفتوحة</a>
-  <a href="/visits?status=closed" class="<%= status === 'closed' ? 'active' : '' %>">مقفولة</a>
+  <a href="/visits" class="<%= status ? '' : 'active' %>">All</a>
+  <a href="/visits?status=open" class="<%= status === 'open' ? 'active' : '' %>">Open</a>
+  <a href="/visits?status=closed" class="<%= status === 'closed' ? 'active' : '' %>">Closed</a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">مفيش كشوف في القسم ده لسه.</div>
+    <div class="empty">No encounters in this section yet.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>كود الكشف</th><th>المشترك</th><th>مقدم الخدمة</th><th>الطبيب</th><th>التاريخ</th><th>الخدمات</th><th>القيمة التقديرية</th><th>مطالبات</th><th>الحالة</th><th></th></tr></thead>
+      <thead><tr><th>Encounter no.</th><th>Member</th><th>Provider</th><th>Doctor</th><th>Date</th><th>Services</th><th>Estimated value</th><th>Claims</th><th>Status</th><th></th></tr></thead>
       <tbody>
         <% rows.forEach((v) => { %>
         <tr>
@@ -41,7 +41,7 @@
           <td class="num"><%= formatEGP(v.total_piasters || 0) %></td>
           <td class="num"><%= v.claims_count %></td>
           <td><span class="badge <%= v.status === 'open' ? 'ok' : 'info' %>"><%= VISIT_STATUS[v.status] %></span></td>
-          <td><a class="btn btn-outline btn-sm" href="/visits/<%= v.id %>">تفاصيل</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/visits/<%= v.id %>">Details</a></td>
         </tr>
         <% }) %>
       </tbody>

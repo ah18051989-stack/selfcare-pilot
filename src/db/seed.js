@@ -1,4 +1,4 @@
-// بيانات وهمية بالكامل - مفيش أي بيانات حقيقية هنا.
+// Demo data only — no real data here.
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { q, tx, isEmpty, openDb, migrate, wipeTables } from './index.js';
@@ -22,16 +22,16 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
   const providerHash = await bcrypt.hash(providerPassword, 10);
 
   tx(db, () => {
-    // ===== مقدمو الخدمة (الشبكة الطبية) =====
+    // ===== Providers (medical network) =====
     // [key, name, type, city, parentKey, specialty]
     const providers = [
-      ['hospital', 'مستشفى النيل التخصصي', 'hospital', 'القاهرة', null, null],
-      ['clinic', 'عيادات الشفاء التخصصية', 'clinic', 'القاهرة', null, null],
-      ['lab', 'معمل النور للتحاليل', 'lab', 'الجيزة', null, null],
-      ['scan', 'مركز الشروق للأشعة', 'scan', 'القاهرة', null, null],
-      ['drOrtho', 'د. أحمد سمير', 'doctor', 'القاهرة', 'hospital', 'استشاري جراحة العظام'],
-      ['drInternal', 'د. منى فتحي', 'doctor', 'القاهرة', 'hospital', 'استشاري الباطنة العامة'],
-      ['pharmacy', 'صيدليات النيل — فرع المعادي', 'pharmacy', 'القاهرة', null, null],
+      ['hospital', 'Nile Specialist Hospital', 'hospital', 'Cairo', null, null],
+      ['clinic', 'Al-Shifa Specialist Clinics', 'clinic', 'Cairo', null, null],
+      ['lab', 'Al-Nour Lab', 'lab', 'Giza', null, null],
+      ['scan', 'Al-Shorouk Imaging Centre', 'scan', 'Cairo', null, null],
+      ['drOrtho', 'Dr. Ahmed Samir', 'doctor', 'Cairo', 'hospital', 'Consultant orthopedic surgeon'],
+      ['drInternal', 'Dr. Mona Fathy', 'doctor', 'Cairo', 'hospital', 'Consultant internal medicine'],
+      ['pharmacy', 'Nile Pharmacies — Maadi branch', 'pharmacy', 'Cairo', null, null],
     ];
     const pid = {};
     for (const [key, name, type, city, parentKey, specialty] of providers) {
@@ -41,16 +41,16 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       pid[key] = r.lastId;
     }
 
-    // ===== المستخدمون =====
+    // ===== Users =====
     const users = [
-      ['admin@demo.local', 'محمود عبد الحميد', 'admin', null, null, hash],
-      ['approvals@demo.local', 'د. هالة سامي', 'approvals', null, null, hash],
-      ['claims@demo.local', 'كريم فؤاد', 'claims', null, null, hash],
-      ['member@demo.local', 'منى إبراهيم', 'member', 'EMP-1001', null, hash],
-      ['hospital@demo.local', 'إدارة مستشفى النيل', 'provider', null, pid.hospital, providerHash],
-      ['doctor.ortho@demo.local', 'د. أحمد سمير', 'provider', null, pid.drOrtho, providerHash],
-      ['doctor.internal@demo.local', 'د. منى فتحي', 'provider', null, pid.drInternal, providerHash],
-      ['pharmacy@demo.local', 'محمد صابر', 'provider', null, pid.pharmacy, providerHash],
+      ['admin@demo.local', 'Mahmoud Abdel Hamid', 'admin', null, null, hash],
+      ['approvals@demo.local', 'Dr. Hala Samy', 'approvals', null, null, hash],
+      ['claims@demo.local', 'Karim Fouad', 'claims', null, null, hash],
+      ['member@demo.local', 'Mona Ibrahim', 'member', 'EMP-1001', null, hash],
+      ['hospital@demo.local', 'Nile Hospital administration', 'provider', null, pid.hospital, providerHash],
+      ['doctor.ortho@demo.local', 'Dr. Ahmed Samir', 'provider', null, pid.drOrtho, providerHash],
+      ['doctor.internal@demo.local', 'Dr. Mona Fathy', 'provider', null, pid.drInternal, providerHash],
+      ['pharmacy@demo.local', 'Mohamed Saber', 'provider', null, pid.pharmacy, providerHash],
     ];
     const uid = {};
     for (const [mail, name, role, emp, providerId, hashValue] of users) {
@@ -60,16 +60,16 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       uid[mail] = r.lastId;
     }
 
-    // ===== الخدمات =====
+    // ===== Services =====
     // [code, name, category, contract_price, share%, cap, admin%]
     const services = [
       // [code, name, category, price, shareBps, cap, adminBps, description, unit, requiresPreapproval, annualLimit]
-      ['CONSULT-01', 'استشارة تخصصية', 'عيادات خارجية', 40000, 2000, 10000, 500, 'استشارة عند طبيب متخصص في العيادة الخارجية', 'زيارة', 1, 12],
-      ['LAB-CBC', 'صورة دم كاملة (CBC)', 'تحاليل', 15000, 1000, 5000, 500, 'تحليل صورة دم كاملة بالمعمل', 'تحليل', 0, 24],
-      ['RAD-MRI', 'رنين مغناطيسي على المخ', 'أشعة', 350000, 2000, 50000, 500, 'أشعة رنين مغناطيسي على المخ بالصبغة', 'فحص', 1, 2],
-      ['SURG-APP', 'استئصال الزائدة الدودية', 'عمليات', 1800000, 1000, 150000, 300, 'عملية استئصال الزائدة الدودية بالمنظار', 'عملية', 1, 1],
-      ['DRUG-30', 'روشتة أدوية شهرية (مزمن)', 'أدوية', 90000, 1500, 15000, 200, 'روشتة أدوية الأمراض المزمنة لمدة شهر', 'روشتة', 0, 12],
-      ['PHYSIO-06', 'علاج طبيعي - 6 جلسات', 'علاج طبيعي', 120000, 2500, 20000, 500, 'برنامج علاج طبيعي من 6 جلسات', 'برنامج', 1, 2],
+      ['CONSULT-01', 'Specialist consultation', 'Outpatient clinics', 40000, 2000, 10000, 500, 'Consultation with a specialist at the outpatient clinic', 'Visit', 1, 12],
+      ['LAB-CBC', 'Complete Blood Count (CBC)', 'Labs', 15000, 1000, 5000, 500, 'Complete blood count performed at the lab', 'Test', 0, 24],
+      ['RAD-MRI', 'Brain MRI', 'Imaging', 350000, 2000, 50000, 500, 'Brain MRI with contrast', 'Scan', 1, 2],
+      ['SURG-APP', 'Appendectomy', 'Surgery', 1800000, 1000, 150000, 300, 'Laparoscopic appendectomy', 'Procedure', 1, 1],
+      ['DRUG-30', 'Monthly chronic prescription', 'Drugs', 90000, 1500, 15000, 200, 'One month of chronic disease medication', 'Prescription', 0, 12],
+      ['PHYSIO-06', 'Physiotherapy — 6 sessions', 'Physiotherapy', 120000, 2500, 20000, 500, 'Six-session physiotherapy programme', 'Programme', 1, 2],
     ];
     const sid = {};
     const serviceByCode = {};
@@ -83,7 +83,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       serviceByCode[code] = { id: r.lastId, contract_price_piasters: price, patient_share_bps: shareBps, patient_share_cap_piasters: cap, admin_fee_bps: adminBps, name };
     }
 
-    // ===== قوائم أسعار مقدمي الخدمة =====
+    // ===== Provider price lists =====
     // [providerKey, serviceCode, price]
     const priceSeed = [
       ['hospital', 'CONSULT-01', 42000],
@@ -111,27 +111,27 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
                  VALUES (?,?,?,?,?)`, pid[providerKey], sid[code], price, uid.admin, daysAgo(20, 10));
     }
 
-    // ===== طلبات الموافقة =====
+    // ===== Approval requests =====
     const requests = [
       // [service, providerKey, recommendation, amount, status, decided, reason, createdDay, decidedDay]
-      ['RAD-MRI', 'hospital', 'صداع مزمن مع دوخة من 3 أسابيع، الطبيب طالب رنين على المخ لاستبعاد أي مشكلة في الأوعية.', 380000, 'pending', false, null, 2, null],
-      ['CONSULT-01', 'clinic', 'ألم متكرر في الركبة اليمنى بعد مجهود، محتاج استشارة عظام.', 45000, 'pending', false, null, 1, null],
-      ['SURG-APP', 'hospital', 'ألم حاد في الجانب الأيمن أسفل البطن مع حرارة، التشخيص المبدئي التهاب زائدة حاد.', 2000000, 'documents_requested', true, 'مطلوب تقرير الطبيب المعالج + تقرير الأشعة المقطعية + تحاليل صورة الدم قبل القرار.', 6, 5],
-      ['PHYSIO-06', 'clinic', 'جلسات علاج طبيعي بعد إصابة رياضية في الكتف.', 130000, 'rejected', true, 'الخدمة غير مشمولة في لائحة العلاج لهذه الفئة، وممكن إعادة التقديم بعد تحديث التقرير الطبي.', 9, 8],
-      ['LAB-CBC', 'lab', 'متابعة دورية لصورة الدم بسبب أنيميا مزمنة.', 15000, 'approved', true, 'موافقة - الحالة مستوفية لشروط اللائحة.', 4, 3],
-      ['DRUG-30', 'clinic', 'روشتة أدوية الضغط الشهري، 3 أصناف مزمنة.', 95000, 'approved', true, 'موافقة - دواء مزمن ضمن اللائحة.', 12, 11],
-      ['CONSULT-01', 'clinic', 'استشارة باطنة عامة مع متابعة نتائج التحاليل.', 40000, 'approved', true, 'موافقة.', 16, 15],
-      ['RAD-MRI', 'hospital', 'رنين على الفقرات القطنية بسبب ألم أسفل الظهر ممتد للساق.', 360000, 'approved', true, 'موافقة - بعد مراجعة تقرير الطبيب.', 22, 21],
-      ['SURG-APP', 'hospital', 'عملية استئصال الزائدة - حالة طارئة تمت بالفعل.', 1750000, 'approved', true, 'موافقة استثنائية - حالة طارئة.', 26, 25],
-      ['CONSULT-01', 'drOrtho', 'ألم في مفصل الكتف اليمين من شهر، محتاج استشارة عظام متخصصة.', 45000, 'pending', false, null, 1, null],
-      ['CONSULT-01', 'drInternal', 'متابعة ضغط وسكر مع استشارة باطنة، مع تحاليل دورية.', 43000, 'approved', true, 'موافقة - متابعة دورية.', 5, 4],
-      // كشف عرض المساعدين: تحاليل + أشعة + روشتة، ونتائج مكتوبة عشان تظهر في رد المساعد
-      ['LAB-CBC', 'hospital', 'صورة دم كاملة لمتابعة الأنيميا والصداع المزمن.', 18000, 'approved', true, 'موافقة - الحالة مستوفية لشروط اللائحة.', 2, 2,
-        'هيموجلوبين 10.8 جم/دل (أنيميا بسيطة) — كرات الدم البيضاء 7.2 ألف — الصفائح 260 ألف — MCV 76 (منخفض).'],
-      ['RAD-MRI', 'hospital', 'رنين مغناطيسي على المخ بدون صبغة بسبب الصداع المزمن.', 390000, 'approved', true, 'موافقة - بعد مراجعة تقرير الطبيب.', 2, 2,
-        'مفيش علامات حادة: مفيش نزيف ولا كتلة ولا جلطة. الجيوب الأنفية سليمة. توصية: متابعة دوائية.'],
-      ['DRUG-30', 'hospital', 'روشتة أدوية الأنيميا الشهرية (حديد + حمض فوليك).', 98000, 'approved', true, 'موافقة - دواء مزمن ضمن اللائحة.', 2, 2,
-        'حديد 100 مجم — قرص يوميًا بعد الأكل لمدة 30 يوم + حمض فوليك 5 مجم قرص يوميًا.'],
+      ['RAD-MRI', 'hospital', 'Chronic headache with dizziness for three weeks; the doctor requested a brain MRI to rule out a vascular cause.', 380000, 'pending', false, null, 2, null],
+      ['CONSULT-01', 'clinic', 'Recurrent right knee pain after exertion; needs an orthopaedic consultation.', 45000, 'pending', false, null, 1, null],
+      ['SURG-APP', 'hospital', 'Acute right lower abdominal pain with fever; initial diagnosis is acute appendicitis.', 2000000, 'documents_requested', true, 'The treating doctor\'s report, the CT report and the blood count are required before the decision.', 6, 5],
+      ['PHYSIO-06', 'clinic', 'Physiotherapy sessions after a sports shoulder injury.', 130000, 'rejected', true, 'The service is not covered by the benefit schedule for this category; a new request can be submitted after the medical report is updated.', 9, 8],
+      ['LAB-CBC', 'lab', 'Routine blood count follow-up for chronic anaemia.', 15000, 'approved', true, 'Approved — the case meets the schedule conditions.', 4, 3],
+      ['DRUG-30', 'clinic', 'Monthly blood pressure medication, three chronic items.', 95000, 'approved', true, 'Approved — chronic medication covered by the schedule.', 12, 11],
+      ['CONSULT-01', 'clinic', 'General internal medicine consultation with lab result follow-up.', 40000, 'approved', true, 'Approved.', 16, 15],
+      ['RAD-MRI', 'hospital', 'Lumbar spine MRI for lower back pain radiating down the leg.', 360000, 'approved', true, 'Approved — after reviewing the doctor\'s report.', 22, 21],
+      ['SURG-APP', 'hospital', 'Appendectomy — emergency case already performed.', 1750000, 'approved', true, 'Exceptional approval — emergency case.', 26, 25],
+      ['CONSULT-01', 'drOrtho', 'Right shoulder joint pain for a month; needs a specialist orthopaedic consultation.', 45000, 'pending', false, null, 1, null],
+      ['CONSULT-01', 'drInternal', 'Blood pressure and diabetes follow-up with an internal medicine consultation and routine labs.', 43000, 'approved', true, 'Approved — routine follow-up.', 5, 4],
+      // Assistant demo encounter: labs, imaging and a prescription, with results written so they appear in the assistant reply
+      ['LAB-CBC', 'hospital', 'Complete blood count to follow up anaemia and chronic headache.', 18000, 'approved', true, 'Approved — the case meets the schedule conditions.', 2, 2,
+        'Haemoglobin 10.8 g/dL (mild anaemia) — white cells 7.2k — platelets 260k — MCV 76 (low).'],
+      ['RAD-MRI', 'hospital', 'Brain MRI without contrast for chronic headache.', 390000, 'approved', true, 'Approved — after reviewing the doctor\'s report.', 2, 2,
+        'No acute findings: no haemorrhage, mass or infarct. Sinuses clear. Recommendation: medical follow-up.'],
+      ['DRUG-30', 'hospital', 'Monthly anaemia medication (iron plus folic acid).', 98000, 'approved', true, 'Approved — chronic medication covered by the schedule.', 2, 2,
+        'Iron 100 mg — one tablet daily after food for 30 days, plus folic acid 5 mg one tablet daily.'],
     ];
 
     let reqSeq = 0;
@@ -161,7 +161,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       requestIds.push({ id: r.lastId, no, code, providerKey, amount, unitPrice, status, resultNote: resultNote || null });
     }
 
-    // ===== طلب مقدّم من مقدم الخدمة نفسه (د. أحمد سمير) =====
+    // ===== Request raised by the provider itself (Dr. Ahmed Samir) =====
     {
       const code = 'PHYSIO-06';
       const s2 = serviceByCode[code];
@@ -180,22 +180,22 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
          unit_price_piasters, patient_share_estimate_piasters, status, created_by, source, created_at, updated_at)
         VALUES (?,?,?,?,?,?,?,?,'pending',?,?,?,?)`,
       no, uid.member, sid[code], pid.drOrtho,
-      'تأهيل بعد إصابة الكتف — الطبيب طالب 6 جلسات علاج طبيعي.\nملاحظات مقدم الخدمة: الجلسات هتبدأ الأسبوع الجاي.',
+      'Shoulder injury rehabilitation — the doctor requested six physiotherapy sessions.\nProvider note: sessions start next week.',
       amount, unitPrice, est.patientShare, uid['doctor.ortho@demo.local'], 'provider', daysAgo(1, 10), daysAgo(1, 10));
     }
 
-    // ===== الموافقات المسبقة =====
+    // ===== Pre-approvals =====
     const dayStr = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
     const chronicReq = requestIds.find((r) => r.code === 'DRUG-30');
     {
-      // 1) موافقة مسبقة عادية: علاج طبيعي + استشارة متابعة عند العيادة
+      // 1) Standard pre-approval: physiotherapy plus a follow-up consultation at the clinic
       const ins = q.run(db, `INSERT INTO pre_authorizations
         (auth_no, member_id, provider_id, kind, status, valid_from, valid_to, quantity_limit, quantity_used,
          monthly_count, amount_cap_piasters, amount_used_piasters, reason, notes, created_by, created_at, updated_at)
         VALUES (?,?,?,?,'active',?,?,?,0,NULL,?,0,?,?,?,?,?)`,
       'TMP-1', uid.member, pid.hospital, 'standard', dayStr(10), dayStr(-80), 6, 700000,
-      'تأهيل بعد إصابة الكتف اليمين — 6 جلسات علاج طبيعي مع استشارة متابعة.',
-      'الجلسات مرتين في الأسبوع، والاستشارة بعد الجلسة الرابعة.',
+      'Right shoulder injury rehabilitation — six physiotherapy sessions with a follow-up consultation.',
+      'Sessions twice a week, and the consultation after the fourth session.',
       uid.approvals, daysAgo(10, 11), daysAgo(10, 11));
       q.run(db, 'UPDATE pre_authorizations SET auth_no = ? WHERE id = ?', `PA-${year}-0001`, ins.lastId);
       for (const code of ['PHYSIO-06', 'CONSULT-01']) {
@@ -203,51 +203,51 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       }
     }
     {
-      // 2) موافقة مزمنة متكررة: صرف دواء الضغط شهريًا لمدة 6 شهور
+      // 2) Chronic recurring pre-approval: monthly blood pressure medication for six months
       const ins = q.run(db, `INSERT INTO pre_authorizations
         (auth_no, member_id, provider_id, kind, status, valid_from, valid_to, quantity_limit, quantity_used,
          monthly_count, amount_cap_piasters, amount_used_piasters, reason, notes, created_by, created_at, updated_at)
         VALUES (?,?,?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?)`,
       'TMP-2', uid.member, pid.clinic, 'chronic', dayStr(30), dayStr(-150), 6, 1, 1, 570000, 95000,
-      'علاج مزمن لارتفاع ضغط الدم — صرف شهري منتظم لمدة 6 شهور.',
-      'الجرعة ثابتة، ومراجعة الطبيب بعد الصرف الثالث.',
+      'Chronic hypertension treatment — regular monthly dispensing for six months.',
+      'Dose is fixed; doctor review after the third dispense.',
       uid.approvals, daysAgo(30, 10), daysAgo(2, 10));
       q.run(db, 'UPDATE pre_authorizations SET auth_no = ? WHERE id = ?', `PA-${year}-0002`, ins.lastId);
       q.run(db, 'INSERT INTO pre_authorization_services (auth_id, service_id) VALUES (?,?)', ins.lastId, sid['DRUG-30']);
-      // ربط صرف الشهر الأول بالطلب المعتمد الموجود
+      // Link the first month\'s dispense to the existing approved request
       if (chronicReq) {
         q.run(db, 'UPDATE approval_requests SET pre_auth_id = ? WHERE id = ?', ins.lastId, chronicReq.id);
       }
     }
 
-    // ===== أكواد الخدمات والكشوف الإلكترونية =====
+    // ===== Service codes and encounters =====
     requestIds.forEach((r, i) => {
       q.run(db, 'UPDATE approval_requests SET service_code = ? WHERE id = ?',
         `SVC-${year}-${String(i + 1).padStart(4, '0')}`, r.id);
     });
 
-    // كشف في المستشفى (رنين على المخ) وكشف في العيادة (دواء مزمن + استشارة)
+    // Hospital encounter (brain MRI) and clinic encounter (chronic medication plus consultation)
     const visitSeed = [
       {
         no: 1, providerKey: 'hospital', day: 2, indexes: [0],
-        complaint: 'صداع مزمن مع دوخة من 3 أسابيع.',
-        diagnosis: 'صداع مزمن — محتاج استبعاد مشكلة في الأوعية الدموية.',
-        plan: 'رنين مغناطيسي على المخ بالصبغة، ومتابعة بعد النتيجة.',
-        notes: 'المشترك بيعاني من حساسية ضد الصبغة؟ لا.',
+        complaint: 'Chronic headache with dizziness for three weeks.',
+        diagnosis: 'Chronic headache — need to rule out a vascular problem.',
+        plan: 'Brain MRI with contrast, then follow-up after the result.',
+        notes: 'Does the member have a contrast allergy? No.',
       },
       {
         no: 3, providerKey: 'hospital', day: 2, indexes: [11, 12, 13],
-        complaint: 'صداع مستمر ودوخة مع تعب عام من أسبوعين.',
-        diagnosis: 'أنيميا بسيطة مع صداع توتري — محتاج صورة دم ورنين للمخ.',
-        plan: 'صورة دم كاملة + رنين على المخ + أدوية الأنيميا لمدة شهر، ومتابعة بعد النتيجة.',
-        notes: 'كشف عرض المساعدين: تحاليل وأشعة وروشتة على نفس الكشف.',
+        complaint: 'Persistent headache and dizziness with general fatigue for two weeks.',
+        diagnosis: 'Mild anaemia with tension headache — needs a blood count and brain MRI.',
+        plan: 'Complete blood count, brain MRI and one month of anaemia medication, with follow-up after the result.',
+        notes: 'Assistant demo encounter: labs, imaging and a prescription on the same encounter.',
       },
       {
         no: 2, providerKey: 'clinic', day: 12, indexes: [5, 6],
-        complaint: 'متابعة ضغط الدم وصداع خفيف.',
-        diagnosis: 'ارتفاع ضغط الدم المزمن — مستقر على العلاج الحالي.',
-        plan: 'صرف أدوية الضغط الشهرية + استشارة باطنة للمتابعة.',
-        notes: 'المتابعة الجاية بعد شهر مع تحليل صورة دم.',
+        complaint: 'Blood pressure follow-up and mild headache.',
+        diagnosis: 'Chronic hypertension — stable on current treatment.',
+        plan: 'Monthly blood pressure medication plus an internal medicine follow-up consultation.',
+        notes: 'Next follow-up in a month with a blood count.',
       },
     ];
     for (const v of visitSeed) {
@@ -266,27 +266,27 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       }
     }
 
-    // أي طلب لسه من غير كود خدمة (زي الطلب اللي قدّمه مقدم الخدمة) بياخد كود
+    // Any request still without a service code (such as the provider-submitted one) gets a code
     const noCode = q.all(db, 'SELECT id FROM approval_requests WHERE service_code IS NULL ORDER BY id');
     noCode.forEach((row, i) => {
       q.run(db, 'UPDATE approval_requests SET service_code = ? WHERE id = ?',
         `SVC-${year}-${String(requestIds.length + i + 1).padStart(4, '0')}`, row.id);
     });
 
-    // ===== كتالوج الأدوية =====
+    // ===== Drug catalog =====
     // [code, trade, ingredient, form, strength, publicPrice, contractPrice, shareBps, cap]
     // [code, trade, ingredient, form, strength, unitLabel, packSize, packType, dropsPerMl, publicPrice, contractPrice, shareBps, cap]
     const drugSeed = [
-      ['DRG-0001', 'كونكور 5 مجم', 'بيسوبرولول فومارات', 'أقراص', '5 مجم', 'قرص', 30, 'علبة', null, 4500, 3600, 1500, 2000],
-      ['DRG-0002', 'جلوكوفاج 500 مجم', 'ميتفورمين هيدروكلوريد', 'أقراص', '500 مجم', 'قرص', 30, 'علبة', null, 3200, 2500, 1500, 1500],
-      ['DRG-0003', 'أموكسيل 500 مجم', 'أموكسيسيلين', 'كبسولات', '500 مجم', 'كبسولة', 12, 'شريط', null, 6000, 4800, 2000, 2000],
-      ['DRG-0004', 'بروفين 400 مجم', 'إيبوبروفين', 'أقراص', '400 مجم', 'قرص', 20, 'شريط', null, 2800, 2200, 2500, 1000],
-      ['DRG-0005', 'فنتولين بخاخ', 'سالبوتامول', 'بخاخ', '100 ميكروجرام', 'جرعة', 200, 'علبة', null, 8500, 6800, 1500, 2000],
-      ['DRG-0006', 'لوسك 20 مجم', 'أوميبرازول', 'كبسولات', '20 مجم', 'كبسولة', 14, 'علبة', null, 5200, 4100, 2000, 1500],
-      ['DRG-0007', 'زيرتك 10 مجم', 'سيتريزين هيدروكلوريد', 'أقراص', '10 مجم', 'قرص', 10, 'شريط', null, 3000, 2400, 2500, 1000],
-      ['DRG-0008', 'أوجمنتين 1 جم', 'أموكسيسيلين + كلافولانيك', 'أقراص', '1 جم', 'قرص', 14, 'علبة', null, 11500, 9200, 2000, 2500],
-      ['DRG-0009', 'توبتيك قطرة عين', 'توبراميسين', 'قطرة عين', '0.3%', 'قطرة', 5, 'زجاجة', 20, 4200, 3400, 2000, 1200],
-      ['DRG-0010', 'أوجمنتين شراب', 'أموكسيسيلين + كلافولانيك', 'شراب', '457 مجم/5 مل', 'مل', 100, 'زجاجة', null, 9500, 7600, 2000, 2000],
+      ['DRG-0001', 'Concor 5 mg', 'Bisoprolol fumarate', 'Tablets', '5 mg', 'Tablet', 30, 'Box', null, 4500, 3600, 1500, 2000],
+      ['DRG-0002', 'Glucophage 500 mg', 'Metformin hydrochloride', 'Tablets', '500 mg', 'Tablet', 30, 'Box', null, 3200, 2500, 1500, 1500],
+      ['DRG-0003', 'Amoxil 500 mg', 'Amoxicillin', 'Capsules', '500 mg', 'Capsule', 12, 'Strip', null, 6000, 4800, 2000, 2000],
+      ['DRG-0004', 'Brufen 400 mg', 'Ibuprofen', 'Tablets', '400 mg', 'Tablet', 20, 'Strip', null, 2800, 2200, 2500, 1000],
+      ['DRG-0005', 'Ventolin inhaler', 'Salbutamol', 'Inhaler', '100 mcg', 'Dose', 200, 'Box', null, 8500, 6800, 1500, 2000],
+      ['DRG-0006', 'Losec 20 mg', 'Omeprazole', 'Capsules', '20 mg', 'Capsule', 14, 'Box', null, 5200, 4100, 2000, 1500],
+      ['DRG-0007', 'Zyrtec 10 mg', 'Cetirizine hydrochloride', 'Tablets', '10 mg', 'Tablet', 10, 'Strip', null, 3000, 2400, 2500, 1000],
+      ['DRG-0008', 'Augmentin 1 g', 'Amoxicillin + clavulanic acid', 'Tablets', '1 g', 'Tablet', 14, 'Box', null, 11500, 9200, 2000, 2500],
+      ['DRG-0009', 'Tobtic eye drops', 'Tobramycin', 'Eye drops', '0.3%', 'Drop', 5, 'Bottle', 20, 4200, 3400, 2000, 1200],
+      ['DRG-0010', 'Augmentin syrup', 'Amoxicillin + clavulanic acid', 'Syrup', '457 mg/5 ml', 'ml', 100, 'Bottle', null, 9500, 7600, 2000, 2000],
     ];
     const did = {};
     for (const [code, trade, ingredient, form, strength, unitLabel, packSize, packType, dropsPerMl,
@@ -301,7 +301,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       did[code] = r.lastId;
     }
 
-    // ===== المطالبات الناتجة عن الطلبات المعتمدة =====
+    // ===== Claims created from approved requests =====
     const approved = requestIds.filter((x) => x.status === 'approved');
     const claimsSeed = [
       // [requestIndex, invoiceNo, invoiceAmount, paidAmount, status, reason, day]
@@ -309,9 +309,9 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       [1, 'INV-' + year + '-0731', 97000, 0, 'calculated', null, 11],
       [2, 'INV-' + year + '-0698', 42000, 6000, 'partially_paid', null, 15],
       [3, 'INV-' + year + '-0512', 355000, 0, 'paid', null, 21],
-      [4, 'INV-' + year + '-0433', 1750000, 0, 'rejected', 'الفاتورة مش موقعة ومختومة من المستشفى، ومبلغها أعلى من سعر التعاقد المعتمد للحالة الطارئة.', 25],
+      [4, 'INV-' + year + '-0433', 1750000, 0, 'rejected', 'The invoice is not signed and stamped by the hospital, and its amount is above the approved contract price for the emergency case.', 25],
       [5, 'INV-' + year + '-0488', 43000, 0, 'calculated', null, 4],
-      // كشف عرض المساعدين
+      // Assistant demo encounter
       [6, 'INV-' + year + '-0801', 18000, 0, 'calculated', null, 2],
       [7, 'INV-' + year + '-0802', 390000, 0, 'calculated', null, 2],
       [8, 'INV-' + year + '-0803', 98000, 0, 'calculated', null, 2],
@@ -350,51 +350,51 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       if (paidAmount > 0) {
         q.run(db, `INSERT INTO payments (claim_id, amount_piasters, method, reference, note, created_by, created_at)
                    VALUES (?,?,?,?,?,?,?)`,
-        r.lastId, paidAmount, 'bank_transfer', 'TRF-' + String(8000 + r.lastId), status === 'paid' ? 'سداد كامل' : 'سداد جزئي', uid.claims, daysAgo(Math.max(0, day - 2), 14));
+        r.lastId, paidAmount, 'bank_transfer', 'TRF-' + String(8000 + r.lastId), status === 'paid' ? 'Full payment' : 'Partial payment', uid.claims, daysAgo(Math.max(0, day - 2), 14));
       }
       claimIds.push({ id: r.lastId, providerKey: reqRow.providerKey });
     }
 
-    // ===== باتش تقديم مطالبات من مقدم الخدمة (العيادة) =====
+    // ===== Claim submission batch from the provider (clinic) =====
     const clinicClaims = claimIds.filter((c) => c.providerKey === 'clinic').slice(0, 2);
     if (clinicClaims.length) {
       const batchNo = `BT-${year}-0001`;
       const b = q.run(db, `INSERT INTO claim_batches (batch_no, provider_id, note, created_by, created_at)
                            VALUES (?,?,?,?,?)`,
-      batchNo, pid.clinic, 'مطالبات الأسبوع الأول من الشهر', uid['doctor.internal@demo.local'], daysAgo(3, 12));
+      batchNo, pid.clinic, 'First week of the month claims', uid['doctor.internal@demo.local'], daysAgo(3, 12));
       clinicClaims.forEach((c, i) => {
         q.run(db, 'UPDATE claims SET batch_id = ?, batch_position = ?, invoice_no = ? WHERE id = ?',
           b.lastId, i + 1, `${batchNo}-${String(i + 1).padStart(2, '0')}`, c.id);
       });
     }
 
-    // ===== صرف أدوية تجريبي =====
+    // ===== Demo dispense =====
     {
       const chronicAuth = q.get(db, "SELECT * FROM pre_authorizations WHERE kind = 'chronic' ORDER BY id LIMIT 1");
       const drugs = q.all(db, "SELECT * FROM drugs WHERE code IN ('DRG-0001','DRG-0002') ORDER BY code");
       if (drugs.length) {
         dispenseDrugs(db, {
-          member: { id: uid.member, full_name: 'منى إبراهيم', employee_no: 'EMP-1001', email: 'member@demo.local' },
+          member: { id: uid.member, full_name: 'Mona Ibrahim', employee_no: 'EMP-1001', email: 'member@demo.local' },
           pharmacyId: pid.pharmacy,
           pharmacistId: uid['pharmacy@demo.local'],
           lines: drugs.map((drug) => ({ drug, dosePerIntake: 1, timesPerDay: 1, days: 30 })),
           preAuthId: chronicAuth ? chronicAuth.id : null,
-          note: 'صرف شهري لأدوية الضغط والسكر',
+          note: 'Monthly blood pressure and diabetes medication',
         });
       }
     }
 
-    // ===== الوثائق =====
+    // ===== Documents =====
     const reqRows = q.all(db, 'SELECT id, request_no, status FROM approval_requests ORDER BY id');
     const claimRows = q.all(db, 'SELECT id, claim_no, provider_id FROM claims ORDER BY id');
     const docSeed = [
-      ['request', reqRows[0].id, 'imaging', 'تقرير أشعة مقطعية على المخ', 'received', 'DOC-' + year + '-1001', 'مرفوع من المشترك', 2, 1],
-      ['request', reqRows[0].id, 'medical_report', 'تقرير الطبيب المعالج', 'requested', null, 'مطلوب قبل القرار', 1, null],
-      ['request', reqRows[2].id, 'medical_report', 'تقرير الطبيب المعالج', 'received', 'DOC-' + year + '-1002', null, 6, 5],
-      ['request', reqRows[2].id, 'lab_result', 'تحاليل صورة الدم', 'accepted', 'DOC-' + year + '-1003', 'مطابق للمطلوب', 6, 4],
-      ['claim', claimRows[1].id, 'invoice', 'فاتورة المستشفى', 'received', 'INV-' + year + '-0731', 'بانتظار المراجعة المالية', 11, 11],
-      ['claim', claimRows[2].id, 'invoice', 'فاتورة العيادة', 'accepted', 'INV-' + year + '-0698', null, 15, 14],
-      ['claim', claimRows[3].id, 'invoice', 'فاتورة الرنين المغناطيسي', 'accepted', 'INV-' + year + '-0512', null, 21, 20],
+      ['request', reqRows[0].id, 'imaging', 'Brain CT report', 'received', 'DOC-' + year + '-1001', 'Uploaded by the member', 2, 1],
+      ['request', reqRows[0].id, 'medical_report', 'Treating doctor\'s report', 'requested', null, 'Required before the decision', 1, null],
+      ['request', reqRows[2].id, 'medical_report', 'Treating doctor\'s report', 'received', 'DOC-' + year + '-1002', null, 6, 5],
+      ['request', reqRows[2].id, 'lab_result', 'Blood count results', 'accepted', 'DOC-' + year + '-1003', 'Matches the requirement', 6, 4],
+      ['claim', claimRows[1].id, 'invoice', 'Hospital invoice', 'received', 'INV-' + year + '-0731', 'Awaiting financial review', 11, 11],
+      ['claim', claimRows[2].id, 'invoice', 'Clinic invoice', 'accepted', 'INV-' + year + '-0698', null, 15, 14],
+      ['claim', claimRows[3].id, 'invoice', 'MRI invoice', 'accepted', 'INV-' + year + '-0512', null, 21, 20],
     ];
     for (const [entityType, entityId, docType, title, status, reference, note, reqDay, upDay] of docSeed) {
       q.run(db, `INSERT INTO documents
@@ -407,26 +407,26 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       daysAgo(reqDay, 10));
     }
 
-    // ===== مواعيد ومساعد الحساب =====
+    // ===== Appointments and the account assistant =====
     const nextWeek = new Date();
     nextWeek.setUTCDate(nextWeek.getUTCDate() + 5);
     const apptDate = nextWeek.toISOString().slice(0, 10) + ' 11:00';
     q.run(db, `INSERT INTO appointments (member_id, provider_id, service_id, scheduled_at, status, note, created_by, created_at)
                VALUES (?,?,?,?, 'booked', ?, ?, ?)`,
-    uid.member, pid.drOrtho, sid['CONSULT-01'], apptDate, 'متابعة نتيجة الأشعة', uid.member, daysAgo(1, 12));
+    uid.member, pid.drOrtho, sid['CONSULT-01'], apptDate, 'Imaging result follow-up', uid.member, daysAgo(1, 12));
 
-    // محادثة بين مساعد المشترك ومساعد المستشفى (نفس المحادثة من الجهتين)
+    // Conversation between the member assistant and the hospital assistant (the same conversation from both sides)
     const peerMember = q.run(db, `INSERT INTO assistant_threads (owner_user_id, peer_user_id, kind, title, created_at, updated_at)
                                   VALUES (?,?, 'peer', ?, ?, ?)`,
-    uid.member, uid['hospital@demo.local'], 'محادثة مع مساعد إدارة مستشفى النيل', daysAgo(2, 10), daysAgo(2, 10));
+    uid.member, uid['hospital@demo.local'], 'Conversation with the Nile Hospital administration assistant', daysAgo(2, 10), daysAgo(2, 10));
     const peerHospital = q.run(db, `INSERT INTO assistant_threads (owner_user_id, peer_user_id, kind, title, created_at, updated_at)
                                     VALUES (?,?, 'peer', ?, ?, ?)`,
-    uid['hospital@demo.local'], uid.member, 'محادثة مع مساعد منى إبراهيم', daysAgo(2, 10), daysAgo(2, 10));
+    uid['hospital@demo.local'], uid.member, 'Conversation with Mona Ibrahim\'s assistant', daysAgo(2, 10), daysAgo(2, 10));
 
-    const peerBody = 'ابعت نتائج أشعة الرنين للدكتور بخصوص الطلب REQ-' + year + '-0001. بخصوص الطلب REQ-' + year + '-0001 (رنين مغناطيسي على المخ) — النتائج المرفقة: تقرير أشعة مقطعية على المخ.';
-    const peerReply = 'استلمت رسالة منى إبراهيم. هتتراجع مع ملف الطلب، وأي تحديث هيوصلك هنا وفي حسابك.';
+    const peerBody = 'Send the MRI results to the doctor for request REQ-' + year + '-0001. Regarding request REQ-' + year + '-0001 (Brain MRI) — attached results: Brain CT report.';
+    const peerReply = 'Received Mona Ibrahim\'s message. It will be reviewed with the request file, and any update will reach you here and on your account.';
     q.run(db, 'INSERT INTO assistant_messages (thread_id, author, body, action, created_at) VALUES (?,?,?,?,?)',
-      peerMember.lastId, 'user', 'ابعت نتائج أشعة الرنين للدكتور بخصوص الطلب REQ-' + year + '-0001', null, daysAgo(2, 10));
+      peerMember.lastId, 'user', 'Send the MRI results to the doctor for request REQ-' + year + '-0001', null, daysAgo(2, 10));
     q.run(db, 'INSERT INTO assistant_messages (thread_id, author, body, action, created_at) VALUES (?,?,?,?,?)',
       peerMember.lastId, 'peer', peerBody, null, daysAgo(2, 10));
     q.run(db, 'INSERT INTO assistant_messages (thread_id, author, body, action, created_at) VALUES (?,?,?,?,?)',
@@ -436,7 +436,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
     q.run(db, 'INSERT INTO assistant_messages (thread_id, author, body, action, created_at) VALUES (?,?,?,?,?)',
       peerHospital.lastId, 'assistant', peerReply, null, daysAgo(2, 10));
 
-    // ===== دفعة سداد مجمعة لمستشفى النيل =====
+    // ===== Batch payment for Nile Hospital =====
     const hospitalPayments = q.all(db, `SELECT pm.id, pm.amount_piasters FROM payments pm
                                         JOIN claims c ON c.id = pm.claim_id WHERE c.provider_id = ?`, pid.hospital);
     if (hospitalPayments.length) {
@@ -444,7 +444,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       const batch = q.run(db, `INSERT INTO payment_batches
         (batch_no, provider_id, method, reference, note, total_piasters, claims_count, created_by, created_at)
         VALUES (?,?,?,?,?,?,?,?,?)`,
-      'TMP-BATCH', pid.hospital, 'bank_transfer', 'TRF-BATCH-' + year, 'دفعة سداد مستحقات', total,
+      'TMP-BATCH', pid.hospital, 'bank_transfer', 'TRF-BATCH-' + year, 'Provider dues payment', total,
       hospitalPayments.length, uid.claims, daysAgo(2, 14));
       q.run(db, 'UPDATE payment_batches SET batch_no = ? WHERE id = ?',
         `PAY-${year}-${String(batch.lastId).padStart(4, '0')}`, batch.lastId);
@@ -453,14 +453,14 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       }
     }
 
-    // ===== إشعارات وهمية =====
+    // ===== Demo notifications =====
     const notifications = [
-      [uid.approvals, 'طلب موافقة جديد', 'منى إبراهيم قدّمت طلب REQ-' + year + '-0001 — رنين مغناطيسي على المخ.', '/approvals'],
-      [uid.claims, 'مطالبة جديدة من موافقة', 'المطالبة CLM-' + year + '-0001 وصلت من الطلب REQ-' + year + '-0005.', '/claims'],
-      [uid.member, 'تم حساب مطالبتك', 'تحمّلك المطلوب دفعه لمقدم الخدمة على مطالبة الروشتة الشهرية.', '/member/claims'],
-      [uid.admin, 'مرحبًا بك', 'دي بيانات وهمية للتجربة. راجع صفحة المستخدمين قبل أي استخدام حقيقي.', '/admin/users'],
-      [uid['hospital@demo.local'], 'طلب موافقة جديد لمستشفاك', 'فيه طلب جديد على رنين مغناطيسي — راجعه من بوابة مقدم الخدمة.', '/portal/requests'],
-      [uid['doctor.ortho@demo.local'], 'طلب موافقة جديد', 'طلب استشارة عظام جديد في انتظار قرار الموافقات.', '/portal/requests'],
+      [uid.approvals, 'New approval request', 'Mona Ibrahim submitted request REQ-' + year + '-0001 — Brain MRI.', '/approvals'],
+      [uid.claims, 'New claim from an approval', 'Claim CLM-' + year + '-0001 arrived from request REQ-' + year + '-0005.', '/claims'],
+      [uid.member, 'Your claim was calculated', 'Your share payable to the provider on the monthly prescription claim.', '/member/claims'],
+      [uid.admin, 'Welcome', 'This is demo data for the pilot. Review the users screen before any real use.', '/admin/users'],
+      [uid['hospital@demo.local'], 'New approval request for your hospital', 'A new brain MRI request is waiting — review it from the provider portal.', '/portal/requests'],
+      [uid['doctor.ortho@demo.local'], 'New approval request', 'A new orthopaedic consultation request is awaiting an Approvals decision.', '/portal/requests'],
     ];
     for (const [userId, title, body, link] of notifications) {
       q.run(db, 'INSERT INTO notifications (user_id, title, body, link, created_at) VALUES (?,?,?,?,?)',
@@ -468,7 +468,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
     }
 
     q.run(db, 'INSERT INTO audit_events (actor_id, action, entity, details, created_at) VALUES (?,?,?,?,?)',
-      uid.admin, 'seed.loaded', 'system', JSON.stringify({ note: 'بيانات وهمية للتجربة' }), daysAgo(30, 8));
+      uid.admin, 'seed.loaded', 'system', JSON.stringify({ note: 'Demo data for the pilot' }), daysAgo(30, 8));
   });
 
   return { seeded: true };
@@ -478,16 +478,16 @@ export function wipe(db) {
   wipeTables(db);
 }
 
-// التشغيل المباشر: node src/db/seed.js [--reset]
+// Direct run: node src/db/seed.js [--reset]
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const config = loadConfig();
   const db = openDb(config.dbPath);
   migrate(db);
   if (process.argv.includes('--reset')) {
     wipe(db);
-    console.log('تم حذف البيانات القديمة.');
+    console.log('Old data deleted.');
   }
   const res = await seed(db, { password: config.seedPassword, providerPassword: config.seedProviderPassword });
-  console.log(res.seeded ? 'تم تحميل البيانات الوهمية.' : 'قاعدة البيانات فيها بيانات بالفعل - استخدم --reset لإعادة التحميل.');
+  console.log(res.seeded ? 'Demo data loaded.' : 'The database already has data — use --reset to reload.');
   db.close();
 }

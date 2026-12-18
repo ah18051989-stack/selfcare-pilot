@@ -1,8 +1,8 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>المطالبة <span class="num"><%= claim.claim_no %></span></h1>
-    <p class="muted">من الطلب <span class="num"><%= claim.request_no %></span> — <%= claim.member_name %><% if (claim.employee_no) { %> (رقم وظيفي <span class="num"><%= claim.employee_no %></span>)<% } %></p>
+    <h1>Claim <span class="num"><%= claim.claim_no %></span></h1>
+    <p class="muted">From request <span class="num"><%= claim.request_no %></span> — <%= claim.member_name %><% if (claim.employee_no) { %> (employee no. <span class="num"><%= claim.employee_no %></span>)<% } %></p>
   </div>
   <span class="badge <%= tone(claim.status) %>"><%= STATUS_LABEL[claim.status] %></span>
 </div>
@@ -10,35 +10,35 @@
 <% if (brief) { %>
 <div class="card advice-card">
   <div class="section-title">
-    <h2>اقتراح المساعد — مدقّق</h2>
+    <h2>Assistant suggestion — Mudaqqiq</h2>
     <span class="badge <%= brief.advice.tone %>"><%= brief.advice.label %></span>
   </div>
   <p class="advice-headline"><%= brief.advice.headline %></p>
 
-  <h3 class="advice-subtitle">الخطوات اللي بنيت عليها الاقتراح</h3>
+  <h3 class="advice-subtitle">What this suggestion is based on</h3>
   <ol class="advice-steps">
     <% brief.reasons.forEach((r, i) => { %>
     <li class="advice-step tone-<%= r.tone %>">
       <span class="advice-num"><%= i + 1 %></span>
       <span class="advice-body">
         <span class="advice-text"><%= r.text %></span>
-        <span class="chip advice-source">المصدر: <%= r.source %></span>
+        <span class="chip advice-source">Source: <%= r.source %></span>
       </span>
     </li>
     <% }) %>
   </ol>
 
   <% if (brief.history.sameProvider.length) { %>
-  <h3 class="advice-subtitle">نفس الخدمة عند نفس مقدم الخدمة</h3>
+  <h3 class="advice-subtitle">Same service at the same provider</h3>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>المطالبة</th><th>المشترك</th><th>الحالة</th><th>المبلغ المطالب به</th><th>صافي الوثيقة</th><th>سبب الرفض</th></tr></thead>
+      <thead><tr><th>Claim</th><th>Member</th><th>Status</th><th>Claimed amount</th><th>Net payable</th><th>Rejection reason</th></tr></thead>
       <tbody>
         <% brief.history.sameProvider.slice(0, 5).forEach((c) => { %>
         <tr>
           <td class="num"><%= c.claim_no %></td>
           <td><%= c.member_name %></td>
-          <td><span class="badge <%= c.status === 'rejected' ? 'bad' : c.status === 'paid' ? 'ok' : 'info' %>"><%= ({ received: 'بانتظار التسعير', calculated: 'محسوبة', partially_paid: 'مسددة جزئيًا', paid: 'مسددة بالكامل', rejected: 'مرفوضة' })[c.status] || c.status %></span></td>
+          <td><span class="badge <%= c.status === 'rejected' ? 'bad' : c.status === 'paid' ? 'ok' : 'info' %>"><%= ({ received: 'Awaiting pricing', calculated: 'Calculated', partially_paid: 'Partially paid', paid: 'Fully paid', rejected: 'Rejected' })[c.status] || c.status %></span></td>
           <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
           <td class="num"><%= formatEGP(c.net_payable_piasters || 0) %></td>
           <td><%= c.rejection_reason || '—' %></td>
@@ -49,94 +49,94 @@
   </div>
   <% } %>
 
-  <p class="hint advice-next"><%= brief.advice.nextStep %> القرار والتنفيذ ليك — المساعد بيحسب ويقترح ويوضح المصادر بس.</p>
+  <p class="hint advice-next"><%= brief.advice.nextStep %> The decision and execution are yours — the assistant only calculates, suggests and shows sources.</p>
 </div>
 <% } %>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>بيانات المطالبة</h2>
+    <h2>Claim details</h2>
     <dl class="kv">
-      <dt>الخدمة</dt><dd><%= claim.service_name %> — <span class="num"><%= claim.service_code %></span></dd>
-      <dt>كود الخدمة</dt><dd class="num"><% if (claim.svc_code) { %><a href="/s/<%= claim.svc_code %>"><%= claim.svc_code %></a><% } else { %>—<% } %></dd>
-      <dt>كود الكشف</dt><dd class="num"><% if (claim.visit_no) { %><a href="/v/<%= claim.visit_no %>"><%= claim.visit_no %></a> <small class="muted">(<%= claim.visit_date %>)</small><% } else { %>—<% } %></dd>
-      <dt>باتش التقديم</dt><dd class="num"><%= claim.batch_no || '—' %><% if (claim.batch_position) { %> — ترتيب <%= claim.batch_position %><% } %></dd>
-      <% if (claim.dispense_no) { %><dt>كود الصرف</dt><dd class="num"><a href="/dispense/<%= claim.dispense_id %>"><%= claim.dispense_no %></a></dd><% } %>
-      <dt>مقدم الخدمة</dt><dd><%= claim.provider_name %></dd>
-      <dt>التوصية الطبية</dt><dd style="font-weight:400"><%= claim.medical_recommendation %></dd>
-      <dt>المبلغ التقديري وقت الموافقة</dt><dd class="num"><%= formatEGP(claim.estimated_amount_piasters) %></dd>
-      <dt>رقم الفاتورة</dt><dd class="num"><%= claim.invoice_no || '—' %></dd>
-      <dt>قيمة الفاتورة</dt><dd class="num"><%= claim.invoice_amount_piasters ? formatEGP(claim.invoice_amount_piasters) : '—' %></dd>
-      <dt>سعر القائمة المحتسب عليه</dt><dd class="num"><%= formatEGP(claim.contract_price_piasters) %></dd>
-      <dt>سُعّرت بواسطة</dt><dd><%= claim.calculated_by_name || '—' %><% if (claim.calculated_at) { %> — <span class="num"><%= formatDateTime(claim.calculated_at) %></span><% } %></dd>
-      <% if (claim.rejection_reason) { %><dt>سبب الرفض</dt><dd><%= claim.rejection_reason %></dd><% } %>
+      <dt>Service</dt><dd><%= claim.service_name %> — <span class="num"><%= claim.service_code %></span></dd>
+      <dt>Service code</dt><dd class="num"><% if (claim.svc_code) { %><a href="/s/<%= claim.svc_code %>"><%= claim.svc_code %></a><% } else { %>—<% } %></dd>
+      <dt>Encounter no.</dt><dd class="num"><% if (claim.visit_no) { %><a href="/v/<%= claim.visit_no %>"><%= claim.visit_no %></a> <small class="muted">(<%= claim.visit_date %>)</small><% } else { %>—<% } %></dd>
+      <dt>Submission batch</dt><dd class="num"><%= claim.batch_no || '—' %><% if (claim.batch_position) { %> — position <%= claim.batch_position %><% } %></dd>
+      <% if (claim.dispense_no) { %><dt>Dispense no.</dt><dd class="num"><a href="/dispense/<%= claim.dispense_id %>"><%= claim.dispense_no %></a></dd><% } %>
+      <dt>Provider</dt><dd><%= claim.provider_name %></dd>
+      <dt>Medical recommendation</dt><dd style="font-weight:400"><%= claim.medical_recommendation %></dd>
+      <dt>Estimated amount at approval</dt><dd class="num"><%= formatEGP(claim.estimated_amount_piasters) %></dd>
+      <dt>Invoice no.</dt><dd class="num"><%= claim.invoice_no || '—' %></dd>
+      <dt>Invoice amount</dt><dd class="num"><%= claim.invoice_amount_piasters ? formatEGP(claim.invoice_amount_piasters) : '—' %></dd>
+      <dt>List price used</dt><dd class="num"><%= formatEGP(claim.contract_price_piasters) %></dd>
+      <dt>Priced by</dt><dd><%= claim.calculated_by_name || '—' %><% if (claim.calculated_at) { %> — <span class="num"><%= formatDateTime(claim.calculated_at) %></span><% } %></dd>
+      <% if (claim.rejection_reason) { %><dt>Rejection reason</dt><dd><%= claim.rejection_reason %></dd><% } %>
     </dl>
   </div>
 
   <div class="card">
-    <h2>الحساب</h2>
+    <h2>Calculation</h2>
     <% if (claim.invoice_amount_piasters) { %>
     <table class="breakdown">
       <tbody>
-        <tr><td>قيمة الفاتورة</td><td class="num"><%= formatEGP(claim.invoice_amount_piasters) %></td></tr>
-        <tr><td>المحتسب على سعر التعاقد</td><td class="num"><%= formatEGP(claim.billable_piasters) %></td></tr>
-        <tr><td>خصم التعاقد</td><td class="num">- <%= formatEGP(claim.discount_piasters) %></td></tr>
-        <tr><td>مصاريف إدارية (<%= formatPct(claim.admin_fee_bps) %>)</td><td class="num">- <%= formatEGP(claim.admin_fee_piasters) %></td></tr>
-        <tr><td>تحمّل المريض</td><td class="num">- <%= formatEGP(claim.patient_share_piasters) %></td></tr>
-        <tr class="total"><td>صافي الوثيقة</td><td class="num"><%= formatEGP(claim.net_payable_piasters) %></td></tr>
-        <tr><td>المسدّد</td><td class="num"><%= formatEGP(claim.paid_piasters) %></td></tr>
-        <tr class="total"><td>المتبقي</td><td class="num"><%= formatEGP(remaining) %></td></tr>
+        <tr><td>Invoice amount</td><td class="num"><%= formatEGP(claim.invoice_amount_piasters) %></td></tr>
+        <tr><td>Calculated on the contract price</td><td class="num"><%= formatEGP(claim.billable_piasters) %></td></tr>
+        <tr><td>Contract discount</td><td class="num">- <%= formatEGP(claim.discount_piasters) %></td></tr>
+        <tr><td>Admin fee (<%= formatPct(claim.admin_fee_bps) %>)</td><td class="num">- <%= formatEGP(claim.admin_fee_piasters) %></td></tr>
+        <tr><td>Patient share</td><td class="num">- <%= formatEGP(claim.patient_share_piasters) %></td></tr>
+        <tr class="total"><td>Net payable</td><td class="num"><%= formatEGP(claim.net_payable_piasters) %></td></tr>
+        <tr><td>Paid</td><td class="num"><%= formatEGP(claim.paid_piasters) %></td></tr>
+        <tr class="total"><td>Remaining</td><td class="num"><%= formatEGP(remaining) %></td></tr>
       </tbody>
     </table>
     <% } else { %>
-      <p class="muted">المطالبة لسه بانتظار إدخال الفاتورة وحسابها.</p>
+      <p class="muted">The claim is still awaiting invoice entry and calculation.</p>
     <% } %>
   </div>
 </div>
 
 <% if (claim.status === 'received' || claim.status === 'calculated') { %>
 <div class="card">
-  <h2><%= claim.status === 'received' ? 'تسعير المطالبة' : 'إعادة التسعير' %></h2>
+  <h2><%= claim.status === 'received' ? 'Price the claim' : 'Re-price' %></h2>
   <form method="post" action="/claims/<%= claim.id %>/calculate" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
       <label>
-        <span>رقم الفاتورة</span>
+        <span>Invoice no.</span>
         <input type="text" name="invoice_no" dir="ltr" maxlength="60" value="<%= claim.invoice_no || '' %>" required>
       </label>
       <label>
-        <span>قيمة الفاتورة (ج.م)</span>
+        <span>Invoice amount (EGP)</span>
         <input type="text" name="invoice_amount" dir="ltr" inputmode="decimal" placeholder="1200.00"
                value="<%= claim.invoice_amount_piasters ? (claim.invoice_amount_piasters / 100).toFixed(2) : '' %>" required>
       </label>
     </div>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit">احسب</button>
+      <button class="btn btn-primary" type="submit">Calculate</button>
     </div>
-    <p class="hint">القواعد: المحتسب = أقل من (الفاتورة، سعر التعاقد) — مصاريف إدارية <%= formatPct(claim.admin_fee_bps) %> — تحمّل المريض <%= formatPct(claim.patient_share_bps) %><% if (claim.patient_share_cap_piasters !== null) { %> بحد أقصى <%= formatEGP(claim.patient_share_cap_piasters) %><% } %>.</p>
+    <p class="hint">Rules: calculated = the lower of (invoice, contract price) — admin fee <%= formatPct(claim.admin_fee_bps) %> — patient share <%= formatPct(claim.patient_share_bps) %><% if (claim.patient_share_cap_piasters !== null) { %> capped at <%= formatEGP(claim.patient_share_cap_piasters) %><% } %>.</p>
   </form>
 </div>
 <% } %>
 
 <% if (claim.status === 'calculated' || claim.status === 'partially_paid') { %>
 <div class="card">
-  <h2>السداد</h2>
+  <h2>Payment</h2>
   <form method="post" action="/claims/<%= claim.id %>/pay" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
       <label>
-        <span>نوع السداد</span>
+        <span>Payment type</span>
         <select name="mode" required>
-          <option value="full">سداد كامل المتبقي (<%= formatEGP(remaining) %>)</option>
-          <option value="partial">سداد جزئي</option>
+          <option value="full">Pay the full remaining amount (<%= formatEGP(remaining) %>)</option>
+          <option value="partial">Partial payment</option>
         </select>
       </label>
       <label>
-        <span>المبلغ (للسداد الجزئي فقط)</span>
+        <span>Amount (partial payment only)</span>
         <input type="text" name="amount" dir="ltr" inputmode="decimal" placeholder="500.00">
       </label>
       <label>
-        <span>طريقة السداد</span>
+        <span>Payment method</span>
         <select name="method" required>
           <% Object.entries(METHODS).forEach(([k, v]) => { %>
             <option value="<%= k %>"><%= v %></option>
@@ -144,39 +144,39 @@
         </select>
       </label>
       <label>
-        <span>المرجع (اختياري)</span>
+        <span>Reference (optional)</span>
         <input type="text" name="reference" dir="ltr" maxlength="100" placeholder="TRF-12345">
       </label>
     </div>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit">تسجيل السداد</button>
+      <button class="btn btn-primary" type="submit">Record payment</button>
     </div>
   </form>
 </div>
 
 <div class="card">
-  <h2>رفض المطالبة</h2>
+  <h2>Reject the claim</h2>
   <form method="post" action="/claims/<%= claim.id %>/reject" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <label>
-      <span>سبب الرفض</span>
-      <textarea name="reason" maxlength="1000" required placeholder="مثال: الفاتورة غير موقعة، أو الخدمة غير مطابقة للموافقة."></textarea>
+      <span>Rejection reason</span>
+      <textarea name="reason" maxlength="1000" required placeholder="e.g. The invoice is unsigned, or the service does not match the approval."></textarea>
     </label>
     <div class="form-actions">
-      <button class="btn btn-danger" type="submit">رفض المطالبة</button>
+      <button class="btn btn-danger" type="submit">Reject claim</button>
     </div>
   </form>
 </div>
 <% } %>
 
 <div class="card">
-  <h2>سجل السداد</h2>
+  <h2>Payment history</h2>
   <% if (!payments.length) { %>
-    <div class="empty">مفيش سداد مسجّل.</div>
+    <div class="empty">No payments recorded.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>التاريخ</th><th>المبلغ</th><th>الطريقة</th><th>المرجع</th><th>بواسطة</th></tr></thead>
+      <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>By</th></tr></thead>
       <tbody>
         <% payments.forEach((p) => { %>
         <tr>
@@ -191,7 +191,7 @@
     </table>
   </div>
   <% } %>
-  <div class="form-actions"><a class="btn btn-outline" href="/claims">رجوع للقائمة</a></div>
+  <div class="form-actions"><a class="btn btn-outline" href="/claims">Back to list</a></div>
 </div>
 <%- include('../partials/documents', { docs, entityType: docEntity.type, entityId: docEntity.id, back: docEntity.back, canUpload, canRequest, canReview }) %>
 <%- include('../partials/footer') %>

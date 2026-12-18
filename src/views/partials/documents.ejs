@@ -1,21 +1,21 @@
 <div class="card">
   <div class="section-title">
-    <h2>الوثائق</h2>
-    <span class="muted small"><%= docs.length %> مستند</span>
+    <h2>Documents</h2>
+    <span class="muted small"><%= docs.length %> document(s)</span>
   </div>
   <% if (!docs.length) { %>
-    <div class="empty">مفيش مستندات على <%= entityType === 'request' ? 'الطلب' : 'المطالبة' %> دي لسه.</div>
+    <div class="empty">No documents on this <%= entityType === 'request' ? 'request' : 'claim' %> yet.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>المستند</th><th>النوع</th><th>الحالة</th><th>مين رفعه</th><th>التاريخ</th><th>ملاحظات</th><th></th></tr></thead>
+      <thead><tr><th>Document</th><th>Type</th><th>Status</th><th>Uploaded by</th><th>Date</th><th>Notes</th><th></th></tr></thead>
       <tbody>
         <% docs.forEach((d) => { %>
         <tr>
           <td><strong><%= d.title %></strong><% if (d.reference) { %><br><small class="muted num"><%= d.reference %></small><% } %></td>
           <td><%= DOC_TYPES[d.doc_type] || d.doc_type %></td>
           <td><span class="badge <%= d.status === 'accepted' ? 'ok' : d.status === 'rejected' ? 'bad' : d.status === 'received' ? 'info' : 'warn' %>"><%= DOC_STATUS[d.status] %></span></td>
-          <td><%= d.uploader_name || (d.status === 'requested' ? 'مطلوب' : '—') %></td>
+          <td><%= d.uploader_name || (d.status === 'requested' ? 'Requested' : '—') %></td>
           <td class="num"><%= formatDateTime(d.uploaded_at || d.requested_at || d.created_at) %></td>
           <td><%= d.note || '—' %></td>
           <td>
@@ -25,13 +25,13 @@
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <input type="hidden" name="status" value="accepted">
                 <input type="hidden" name="back" value="<%= back %>">
-                <button class="btn btn-primary btn-sm" type="submit">قبول</button>
+                <button class="btn btn-primary btn-sm" type="submit">Accept</button>
               </form>
               <form method="post" action="/documents/<%= d.id %>/status" class="inline-form">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <input type="hidden" name="status" value="rejected">
                 <input type="hidden" name="back" value="<%= back %>">
-                <button class="btn btn-ghost btn-sm btn-plain" type="submit">رفض</button>
+                <button class="btn btn-ghost btn-sm btn-plain" type="submit">Reject</button>
               </form>
             </div>
             <% } %>
@@ -45,7 +45,7 @@
 
   <% if (canUpload || canRequest) { %>
   <details class="inline-details" style="margin-top:.8rem">
-    <summary><%= canRequest ? 'طلب مستند جديد' : 'إضافة مستند' %></summary>
+    <summary><%= canRequest ? 'Request a new document' : 'Add a document' %></summary>
     <form method="post" action="/documents" class="stack" style="margin-top:.8rem">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <input type="hidden" name="entity_type" value="<%= entityType %>">
@@ -53,16 +53,16 @@
       <input type="hidden" name="back" value="<%= back %>">
       <% if (canRequest) { %><input type="hidden" name="as_request" value="1"><% } %>
       <div class="form-grid">
-        <label><span>نوع المستند</span>
+        <label><span>Document type</span>
           <select name="doc_type" required>
             <% Object.entries(DOC_TYPES).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %>
           </select>
         </label>
-        <label><span>اسم المستند</span><input name="title" maxlength="140" required placeholder="مثال: تقرير أشعة مقطعية"></label>
-        <label><span>رقم/رابط المستند (اختياري)</span><input name="reference" maxlength="140" dir="ltr" placeholder="DOC-1234 أو لينك"></label>
-        <label><span>ملاحظات</span><input name="note" maxlength="500" placeholder="<%= canRequest ? 'المطلوب بالظبط' : 'وصف مختصر' %>"></label>
+        <label><span>Document name</span><input name="title" maxlength="140" required placeholder="e.g. CT scan report"></label>
+        <label><span>Document number/link (optional)</span><input name="reference" maxlength="140" dir="ltr" placeholder="DOC-2026-1001"></label>
+        <label><span>Notes</span><input name="note" maxlength="500" placeholder="<%= canRequest ? 'Exactly what is needed' : 'Optional note' %>"></label>
       </div>
-      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= canRequest ? 'تسجيل الطلب' : 'إضافة المستند' %></button></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= canRequest ? 'Record request' : 'Add document' %></button></div>
     </form>
   </details>
   <% } %>

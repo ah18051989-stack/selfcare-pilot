@@ -1,36 +1,36 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>الكليمز</h1>
-    <p class="muted">المطالبات الواردة من الموافقات: تسعير، خصم تعاقد، مصاريف إدارية، تحمّل المريض، ثم سداد.</p>
+    <h1>Claims</h1>
+    <p class="muted">Claims arriving from Approvals: pricing, contract discount, admin fee, patient share, then payment.</p>
   </div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">بانتظار التسعير</div><div class="value"><%= totals.received || 0 %></div></div>
-  <div class="stat"><div class="label">محسوبة</div><div class="value"><%= totals.calculated || 0 %></div></div>
-  <div class="stat"><div class="label">مسددة جزئيًا</div><div class="value"><%= totals.partial || 0 %></div></div>
-  <div class="stat"><div class="label">متبقي للسداد</div><div class="value sm num"><%= formatEGP(totals.outstanding || 0) %></div></div>
+  <div class="stat"><div class="label">Awaiting pricing</div><div class="value"><%= totals.received || 0 %></div></div>
+  <div class="stat"><div class="label">Calculated</div><div class="value"><%= totals.calculated || 0 %></div></div>
+  <div class="stat"><div class="label">Partially paid</div><div class="value"><%= totals.partial || 0 %></div></div>
+  <div class="stat"><div class="label">Remaining to pay</div><div class="value sm num"><%= formatEGP(totals.outstanding || 0) %></div></div>
 </div>
 
 <div class="tabs">
-  <a href="/claims?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">الكل</a>
-  <a href="/claims?tab=received" class="<%= tab === 'received' ? 'active' : '' %>">بانتظار التسعير</a>
-  <a href="/claims?tab=calculated" class="<%= tab === 'calculated' ? 'active' : '' %>">محسوبة</a>
-  <a href="/claims?tab=partially_paid" class="<%= tab === 'partially_paid' ? 'active' : '' %>">مسددة جزئيًا</a>
-  <a href="/claims?tab=paid" class="<%= tab === 'paid' ? 'active' : '' %>">مسددة</a>
-  <a href="/claims?tab=rejected" class="<%= tab === 'rejected' ? 'active' : '' %>">مرفوضة</a>
+  <a href="/claims?tab=all" class="<%= tab === 'all' ? 'active' : '' %>">All</a>
+  <a href="/claims?tab=received" class="<%= tab === 'received' ? 'active' : '' %>">Awaiting pricing</a>
+  <a href="/claims?tab=calculated" class="<%= tab === 'calculated' ? 'active' : '' %>">Calculated</a>
+  <a href="/claims?tab=partially_paid" class="<%= tab === 'partially_paid' ? 'active' : '' %>">Partially paid</a>
+  <a href="/claims?tab=paid" class="<%= tab === 'paid' ? 'active' : '' %>">Paid</a>
+  <a href="/claims?tab=rejected" class="<%= tab === 'rejected' ? 'active' : '' %>">Rejected</a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">مفيش مطالبات في القسم ده.</div>
+    <div class="empty">No claims in this section.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>المطالبة</th><th>كود الخدمة</th><th>كود الكشف</th><th>رقم الإنفويس</th><th>المشترك</th><th>الخدمة</th>
-        <th>قيمة الفاتورة</th><th>صافي الوثيقة</th><th>المسدّد</th><th>الحالة</th><th></th></tr>
+        <tr><th>Claim</th><th>Service code</th><th>Encounter no.</th><th>Invoice no.</th><th>Member</th><th>Service</th>
+        <th>Invoice amount</th><th>Net payable</th><th>Paid</th><th>Status</th><th></th></tr>
       </thead>
       <tbody>
         <% rows.forEach((c) => { %>
@@ -45,7 +45,7 @@
           <td class="num"><%= c.net_payable_piasters ? formatEGP(c.net_payable_piasters) : '—' %></td>
           <td class="num"><%= formatEGP(c.paid_piasters) %></td>
           <td><span class="badge <%= tone(c.status) %>"><%= STATUS_LABEL[c.status] %></span></td>
-          <td><a class="btn <%= c.status === 'received' ? 'btn-primary' : 'btn-outline' %> btn-sm" href="/claims/<%= c.id %>"><%= c.status === 'received' ? 'تسعير' : 'عرض' %></a></td>
+          <td><a class="btn <%= c.status === 'received' ? 'btn-primary' : 'btn-outline' %> btn-sm" href="/claims/<%= c.id %>"><%= c.status === 'received' ? 'Price' : 'View' %></a></td>
         </tr>
         <% }) %>
       </tbody>

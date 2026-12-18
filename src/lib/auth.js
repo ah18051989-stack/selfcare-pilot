@@ -6,11 +6,11 @@ import { nowIso } from './dates.js';
 export const ROLES = ['admin', 'approvals', 'claims', 'member', 'provider'];
 
 export const ROLE_LABEL = {
-  admin: 'مسؤول النظام',
-  approvals: 'الموافقات',
-  claims: 'الكليمز',
-  member: 'مشترك',
-  provider: 'مقدم خدمة',
+  admin: 'Administrator',
+  approvals: 'Approvals',
+  claims: 'Claims',
+  member: 'Member',
+  provider: 'Provider',
 };
 
 export const ROLE_HOME = {
@@ -26,7 +26,7 @@ const BCRYPT_ROUNDS = 10;
 export const hashPassword = (plain) => bcrypt.hash(String(plain), BCRYPT_ROUNDS);
 export const verifyPassword = (plain, hash) => bcrypt.compare(String(plain), String(hash));
 
-// مفتاح سرّي يخلط بصمة التوكن (لو التوكن اتسرّب من قاعدة البيانات مش ينفع لوحده)
+// A secret key mixed into the token fingerprint (so a token leaked from the database is useless alone)
 let pepper = crypto.randomBytes(32).toString('hex');
 export function setSessionSecret(secret) {
   if (secret && String(secret).length >= 16) pepper = String(secret);
@@ -73,7 +73,7 @@ export function sessionCookie(token, expires, secure) {
 export const clearCookie = (secure) =>
   [`${COOKIE_NAME}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0', secure ? 'Secure' : ''].filter(Boolean).join('; ');
 
-// حد بسيط لمحاولات الدخول الفاشلة (في الذاكرة - يكفي للنسخة التجريبية)
+// A simple limit on failed sign-in attempts (in memory — enough for the pilot)
 const attempts = new Map();
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_FAILS = 6;
@@ -93,7 +93,7 @@ export function recordLoginFail(key) {
 
 export function resetLoginFails(key) { attempts.delete(key); }
 
-// الميدلوير: يحمّل المستخدم والجلسة على كل طلب
+// Middleware: loads the user and session on every request
 export function attachUser(db, config) {
   return (req, res, next) => {
     req.user = null;
@@ -141,12 +141,12 @@ export function requireAuth(req, res, next) {
 export function requireProvider(req, res, next) {
   if (!req.user) return res.redirect(302, `/login?next=${encodeURIComponent(req.originalUrl || '/')}`);
   if (req.user.role !== 'provider') {
-    return res.status(403).render('error', { title: 'غير مسموح', code: 403, message: 'الصفحة دي لمقدمي الخدمة بس.' });
+    return res.status(403).render('error', { title: 'Not allowed', code: 403, message: 'This page is for providers only.' });
   }
   if (!req.user.provider_id) {
     return res.status(403).render('error', {
-      title: 'الحساب مش مربوط', code: 403,
-      message: 'حسابك مش مربوط بمقدم خدمة. كلّم مسؤول النظام.',
+      title: 'Account not linked', code: 403,
+      message: 'Your account is not linked to a provider. Contact the system administrator.',
     });
   }
   next();
@@ -156,22 +156,22 @@ export function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user) return res.redirect(302, `/login?next=${encodeURIComponent(req.originalUrl || '/')}`);
     if (!roles.includes(req.user.role)) {
-      return res.status(403).render('error', { title: 'غير مسموح', code: 403, message: 'الصفحة دي مش من صلاحيات دورك.' });
+      return res.status(403).render('error', { title: 'Not allowed', code: 403, message: 'This page is not within your role permissions.' });
     }
     next();
   };
 }
 
-// حماية CSRF لكل الفورمات (POST)
+// CSRF protection for every form (POST)
 export function csrfProtection(req, res, next) {
   if (req.method !== 'POST') return next();
-  // شاشة الدخول مالهاش جلسة بعد، ومحمية بحد المحاولات + SameSite=Lax
+  // The sign-in screen has no session yet and is protected by the attempt limit plus SameSite=Lax
   if (!req.sessionRow) return next();
   const sent = String(req.body?._csrf || req.get('x-csrf-token') || '');
   const expected = req.sessionRow?.csrf || '';
   if (!expected || sent.length !== expected.length ||
       !crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(expected))) {
-    return res.status(403).render('error', { title: 'طلب مرفوض', code: 403, message: 'الفورم انتهت صلاحيتها. رجّع الصفحة وحاول تاني.' });
+    return res.status(403).render('error', { title: 'Request rejected', code: 403, message: 'The form has expired. Go back and try again.' });
   }
   next();
 }

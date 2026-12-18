@@ -1,27 +1,27 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>باتش المطالبات</h1>
+    <h1>Claim batches</h1>
     <p class="muted">
-      اختار الخدمات اللي عايز تقدّمها في باتش واحد. كل خدمة بتاخد رقم إنفويس حسب ترتيبها في الباتش
-      (مثال: <span class="num">BT-2026-0001-01</span>)، والكود بيظهر في الكليمز مع كود الكشف وكود الخدمة.
+      Choose the services you want to submit in one batch. Each service gets an invoice number by its position in the batch
+      (for example <span class="num">BT-2026-0001-01</span>), and the code appears in Claims alongside the encounter and service codes.
     </p>
   </div>
 </div>
 
 <div class="card">
   <div class="section-title">
-    <h2>خدمات جاهزة للتقديم</h2>
-    <span class="muted small"><%= pending.length %> خدمة</span>
+    <h2>Services ready to submit</h2>
+    <span class="muted small"><%= pending.length %> service(s)</span>
   </div>
   <% if (!pending.length) { %>
-    <div class="empty">مفيش خدمات مستحقة للتقديم دلوقتي.</div>
+    <div class="empty">No services due for submission right now.</div>
   <% } else { %>
   <form method="post" action="/batches" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="table-wrap">
       <table>
-        <thead><tr><th></th><th>المطالبة</th><th>كود الخدمة</th><th>كود الكشف</th><th>الخدمة</th><th>المشترك</th><th>الحالة</th><th>القيمة</th></tr></thead>
+        <thead><tr><th></th><th>Claim</th><th>Service code</th><th>Encounter no.</th><th>Service</th><th>Member</th><th>Status</th><th>Value</th></tr></thead>
         <tbody>
           <% pending.forEach((c) => { %>
           <tr>
@@ -39,24 +39,24 @@
       </table>
     </div>
     <div class="form-grid">
-      <label><span>ملاحظة على الباتش (اختياري)</span><input name="note" maxlength="300" placeholder="مثال: مطالبات الأسبوع الثاني من ديسمبر"></label>
+      <label><span>Batch note (optional)</span><input name="note" maxlength="300" placeholder="e.g. Claims for the second week of December"></label>
     </div>
-    <div class="form-actions"><button class="btn btn-primary" type="submit">تقديم الباتش</button></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Submit batch</button></div>
   </form>
   <% } %>
 </div>
 
 <div class="card">
   <div class="section-title">
-    <h2>الباتشات المقدّمة</h2>
-    <span class="muted small"><%= batches.length %> باتش</span>
+    <h2>Submitted batches</h2>
+    <span class="muted small"><%= batches.length %> batch(es)</span>
   </div>
   <% if (!batches.length) { %>
-    <div class="empty">لسه مفيش باتشات مقدّمة.</div>
+    <div class="empty">No batches submitted yet.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>كود الباتش</th><th>عدد الخدمات</th><th>القيمة</th><th>ملاحظة</th><th>قدّمه</th><th>التاريخ</th></tr></thead>
+      <thead><tr><th>Batch code</th><th>Services</th><th>Value</th><th>Note</th><th>Submitted by</th><th>Date</th></tr></thead>
       <tbody>
         <% batches.forEach((b) => { %>
         <tr>
@@ -72,10 +72,10 @@
     </table>
   </div>
 
-  <div class="section-title" style="margin-top:1rem"><h2 style="font-size:1rem">الخدمات وأرقام الإنفويس</h2></div>
+  <div class="section-title" style="margin-top:1rem"><h2 style="font-size:1rem">Services and invoice numbers</h2></div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>رقم الإنفويس</th><th>المطالبة</th><th>كود الخدمة</th><th>كود الكشف</th><th>الخدمة</th><th>المشترك</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>Invoice no.</th><th>Claim</th><th>Service code</th><th>Encounter no.</th><th>Service</th><th>Member</th><th>Status</th></tr></thead>
       <tbody>
         <% batchClaims.forEach((c) => { %>
         <tr>

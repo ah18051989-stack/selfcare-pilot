@@ -1,12 +1,12 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>مساعدك</h1>
+    <h1>Your assistant</h1>
     <p class="muted">
-      مساعد لكل حساب. بيفهم طلبك بالكلام، وينفّذ أفعال حقيقية على بياناتك، ويقدر يكلّم مساعد حساب تاني لما تطلب.
+      One assistant per account. It understands what you ask in plain language, takes real actions on your data, and can message another account's assistant when you ask.
     </p>
   </div>
-  <a class="btn btn-outline" href="<%= ROLE_HOME[user.role] %>">رجوع للوحة</a>
+  <a class="btn btn-outline" href="<%= ROLE_HOME[user.role] %>">Back to dashboard</a>
 </div>
 
 
@@ -15,41 +15,41 @@
     <span class="persona-avatar"><%= persona.name.slice(0,1) %></span>
     <div>
       <strong><%= persona.name %> — <%= persona.tagline %></strong>
-      <div class="muted small"><%= persona.tone %> · صاحب الحساب: <%= persona.owner %></div>
+      <div class="muted small"><%= persona.tone %> · Account owner: <%= persona.owner %></div>
     </div>
   </div>
   <div class="persona-can">
     <% persona.can.forEach((c) => { %><span class="chip"><%= c %></span><% }) %>
   </div>
-  <span class="badge info">محرك: <%= assistantEngine === 'llm' ? 'LLM' : 'منطق داخلي' %></span>
+  <span class="badge info">Engine: <%= assistantEngine === 'llm' ? 'LLM' : 'rule-based' %></span>
 </div>
 
 <div class="assistant">
   <aside class="assistant-side card">
-    <h2 style="font-size:1rem">المحادثات</h2>
+    <h2 style="font-size:1rem">Conversations</h2>
     <div class="thread-list">
       <% threads.forEach((t) => { %>
         <a class="thread-item <%= Number(t.id) === Number(active.id) ? 'active' : '' %>" href="/assistant?thread=<%= t.id %>">
-          <span class="thread-title"><%= t.kind === 'self' ? 'مساعدك' : t.title %></span>
-          <small class="muted"><%= t.kind === 'self' ? 'محادثة خاصة' : 'مساعد حساب تاني' %></small>
+          <span class="thread-title"><%= t.kind === 'self' ? 'Your assistant' : t.title %></span>
+          <small class="muted"><%= t.kind === 'self' ? 'Private conversation' : 'Another account assistant' %></small>
         </a>
       <% }) %>
     </div>
 
     <% if (peerTargets.length) { %>
     <details class="inline-details" style="margin-top:.8rem">
-      <summary>محادثة جديدة مع مساعد حساب</summary>
+      <summary>New conversation with an account assistant</summary>
       <form method="post" action="/assistant/actions/send" class="stack" style="margin-top:.7rem">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <label><span>مساعد مين؟</span>
+        <label><span>Which assistant?</span>
           <select name="peer_user_id" required>
             <% peerTargets.forEach((p) => { %>
               <option value="<%= p.id %>"><%= p.provider_name ? p.provider_name + ' — ' : '' %><%= p.full_name %></option>
             <% }) %>
           </select>
         </label>
-        <label><span>الرسالة</span><textarea name="body" rows="3" maxlength="600" required placeholder="مثال: ابعت نتائج التحاليل للدكتور"></textarea></label>
-        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">إرسال</button></div>
+        <label><span>Message</span><textarea name="body" rows="3" maxlength="600" required placeholder="e.g. Send the lab results to the doctor"></textarea></label>
+        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Send</button></div>
       </form>
     </details>
     <% } %>
@@ -58,15 +58,15 @@
   <section class="assistant-main">
     <div class="card chat-card">
       <div class="chat-head">
-        <strong><%= active.kind === 'self' ? 'مساعدك' : active.title %></strong>
-        <span class="muted small"><%= active.kind === 'self' ? 'بيرد على أسئلتك وينفّذ طلباتك' : 'محادثة بين مساعدين' %></span>
+        <strong><%= active.kind === 'self' ? 'Your assistant' : active.title %></strong>
+        <span class="muted small"><%= active.kind === 'self' ? 'Answers your questions and acts on your requests' : 'Conversation between two assistants' %></span>
       </div>
 
       <div class="chat-body">
         <% messages.forEach((m) => { %>
           <div class="msg <%= m.author === 'user' ? 'msg-user' : m.author === 'peer' ? 'msg-peer' : 'msg-assistant' %>">
             <div class="msg-bubble"><%= m.body %></div>
-            <div class="msg-meta"><%= formatDateTime(m.created_at) %><% if (m.author === 'peer') { %> — من مساعد الحساب التاني<% } %></div>
+            <div class="msg-meta"><%= formatDateTime(m.created_at) %><% if (m.author === 'peer') { %> — from the other account's assistant<% } %></div>
           </div>
         <% }) %>
       </div>
@@ -74,36 +74,36 @@
       <form method="post" action="/assistant/message" class="chat-form">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="hidden" name="thread_id" value="<%= active.id %>">
-        <input name="body" maxlength="600" required placeholder="اكتب لمساعدك… مثال: ملخص حسابي، قواعد الرنين المغناطيسي، اعملي طلب استشارة عند عيادات الشفاء بـ 450">
-        <button class="btn btn-primary" type="submit">إرسال</button>
+        <input name="body" maxlength="600" required placeholder="Write to your assistant… e.g. account summary, MRI rules, create a consultation request at Al-Shifa Clinics for 450">
+        <button class="btn btn-primary" type="submit">Send</button>
       </form>
     </div>
 
 
     <div class="card" id="assistant-inbox">
       <div class="section-title">
-        <h2>محادثات المساعدين على أكواد الكشوف</h2>
-        <span class="muted small">كل سؤال ورد متسجل — ومحدش بيشوف غير المسموح لحسابه</span>
+        <h2>Assistant conversations on encounter numbers</h2>
+        <span class="muted small">Every question and reply is logged — and each account only sees what it is allowed to</span>
       </div>
 
       <% if (user.role === 'member') { %>
       <form method="post" action="/assistant/ask-results" class="stack" style="margin-bottom:1rem">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="form-grid">
-          <label><span>كود الكشف (VIS)</span>
+          <label><span>Encounter no. (VIS)</span>
             <input name="visit_code" dir="ltr" required placeholder="VIS-2026-0001">
-            <small class="muted">كشوفك: <% myVisits.slice(0,5).forEach((v,i) => { %><%= i ? ' · ' : '' %><%= v.visit_no %><% }) %></small>
+            <small class="muted">Your encounters: <% myVisits.slice(0,5).forEach((v,i) => { %><%= i ? ' · ' : '' %><%= v.visit_no %><% }) %></small>
           </label>
-          <label><span>سؤالك لمساعد الدكتور</span>
-            <input name="question" maxlength="600" required placeholder="عايز نتائج التحاليل بتاعة الكشف ده">
+          <label><span>Your question to the doctor's assistant</span>
+            <input name="question" maxlength="600" required placeholder="I want the lab results for this encounter">
           </label>
         </div>
-        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">اسأل مساعد الدكتور</button></div>
+        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Ask the doctor's assistant</button></div>
       </form>
       <% } %>
 
       <% if (pendingForMe.length) { %>
-      <div class="pending-note">عندك <%= pendingForMe.length %> سؤال مستني رد من مساعدك.</div>
+      <div class="pending-note">You have <%= pendingForMe.length %> question(s) waiting for an assistant reply.</div>
       <% } %>
 
       <% if (exchanges.length) { %>
@@ -111,29 +111,29 @@
         <% exchanges.forEach((e) => { %>
         <article class="conv">
           <header class="conv-head">
-            <strong>محادثة على كشف <span dir="ltr"><%= e.visit_no %></span></strong>
+            <strong>Conversation on encounter <span dir="ltr"><%= e.visit_no %></span></strong>
             <span class="muted small"><%= e.provider_name || '' %> · <%= e.visit_date %></span>
-            <span class="badge <%= e.status === 'answered' ? 'ok' : e.status === 'refused' ? 'danger' : 'info' %>"><%= e.status === 'answered' ? 'تم الرد' : e.status === 'refused' ? 'الرد مرفوض' : 'بانتظار الرد' %></span>
+            <span class="badge <%= e.status === 'answered' ? 'ok' : e.status === 'refused' ? 'danger' : 'info' %>"><%= e.status === 'answered' ? 'Answered' : e.status === 'refused' ? 'Reply refused' : 'Awaiting reply' %></span>
           </header>
 
           <div class="conv-step">
-            <span class="step-label">١. مساعد المشترك <%= e.from_name %> سأل</span>
+            <span class="step-label">1. Member assistant <%= e.from_name %> asked</span>
             <div class="msg msg-user"><div class="msg-bubble"><%= e.question %></div></div>
           </div>
 
           <div class="conv-step">
-            <span class="step-label">٢. مساعد الدكتور <%= e.to_name || 'مقدم الخدمة' %> رد بالبيانات المسموح بيها</span>
+            <span class="step-label">2. Doctor assistant <%= e.to_name || 'provider' %> replied with the data it is allowed to share</span>
             <% if (e.response_text) { %>
             <div class="msg msg-assistant"><div class="msg-bubble" style="white-space:pre-line"><%= e.response_text %></div></div>
             <% } else { %>
-            <div class="msg"><div class="msg-bubble muted">لسه مفيش رد. <% if (Number(e.to_user_id) === Number(user.id) || (user.role === 'provider' && Number(e.provider_id) === Number(user.provider_id))) { %>اضغط «خلّي مساعدك يرد» تحت.<% } %></div></div>
+            <div class="msg"><div class="msg-bubble muted">No reply yet. <% if (Number(e.to_user_id) === Number(user.id) || (user.role === 'provider' && Number(e.provider_id) === Number(user.provider_id))) { %>Press "Let your assistant reply" below.<% } %></div></div>
             <% } %>
           </div>
 
           <% if (e.drug_note) { %>
           <div class="conv-step">
-            <span class="step-label">٣. الدكتور كتب روشتة من نفس المحادثة</span>
-            <div class="msg msg-peer"><div class="msg-bubble"><%= e.drug_note %><% if (e.prescribed_service_name) { %> — أضيفت على الكشف كخدمة: <%= e.prescribed_service_name %><% } %></div></div>
+            <span class="step-label">3. The doctor wrote a prescription from this conversation</span>
+            <div class="msg msg-peer"><div class="msg-bubble"><%= e.drug_note %><% if (e.prescribed_service_name) { %> — added to the encounter as a service: <%= e.prescribed_service_name %><% } %></div></div>
           </div>
           <% } %>
 
@@ -142,17 +142,17 @@
             <% if (e.status === 'pending') { %>
             <form method="post" action="/assistant/exchanges/<%= e.id %>/answer">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <button class="btn btn-primary btn-sm" type="submit">خلّي مساعدك يرد</button>
+              <button class="btn btn-primary btn-sm" type="submit">Let your assistant reply</button>
             </form>
             <% } %>
             <% if (user.role === 'provider') { %>
             <form method="post" action="/assistant/exchanges/<%= e.id %>/prescribe" class="conv-prescribe">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <input name="drug_note" maxlength="500" required placeholder="الروشتة: الصنف، الجرعة، المدة">
+              <input name="drug_note" maxlength="500" required placeholder="Prescription: drug, dose, duration">
               <select name="service_id">
                 <% drugServices.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %> (<%= d.code %>)</option><% }) %>
               </select>
-              <button class="btn btn-outline btn-sm" type="submit">اكتب روشتة على الكشف</button>
+              <button class="btn btn-outline btn-sm" type="submit">Write a prescription on the encounter</button>
             </form>
             <% } %>
           </div>
@@ -161,120 +161,120 @@
         <% }) %>
       </div>
       <% } else { %>
-      <p class="muted">مفيش محادثات لسه. <% if (user.role === 'member') { %>اسأل مساعد الدكتور عن نتائج كشفك من الفورم فوق.<% } else { %>لما مشترك يسأل عن كشفك، السؤال يظهر هنا.<% } %></p>
+      <p class="muted">No conversations yet. <% if (user.role === 'member') { %>Ask the doctor's assistant about your encounter results using the form above.<% } else { %>When a member asks about your encounter, the question appears here.<% } %></p>
       <% } %>
     </div>
 
     <% if (user.role === 'member') { %>
     <div class="grid cols-2">
       <div class="card">
-        <h2>طلب موافقة جديد</h2>
+        <h2>New approval request</h2>
         <form method="post" action="/assistant/actions/request" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <div class="form-grid">
-            <label><span>الخدمة</span>
+            <label><span>Service</span>
               <select name="service_id" required>
                 <% services.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %> — <%= s.category %></option><% }) %>
               </select>
             </label>
-            <label><span>مقدم الخدمة</span>
+            <label><span>Provider</span>
               <select name="provider_id" required>
                 <% providers.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
               </select>
             </label>
-            <label><span>المبلغ التقديري (ج.م)</span><input name="amount" dir="ltr" inputmode="decimal" required placeholder="450"></label>
-            <label><span>التوصية الطبية</span><input name="recommendation" maxlength="1000" required placeholder="الشكوى وطلب الطبيب"></label>
+            <label><span>Estimated amount (EGP)</span><input name="amount" dir="ltr" inputmode="decimal" required placeholder="450"></label>
+            <label><span>Medical recommendation</span><input name="recommendation" maxlength="1000" required placeholder="Complaint and doctor request"></label>
           </div>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">اعمل الطلب</button></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Create request</button></div>
         </form>
       </div>
 
       <div class="card">
-        <h2>حجز موعد</h2>
+        <h2>Book an appointment</h2>
         <form method="post" action="/assistant/actions/appointment" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <div class="form-grid">
-            <label><span>مقدم الخدمة</span>
+            <label><span>Provider</span>
               <select name="provider_id" required>
                 <% providers.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
               </select>
             </label>
-            <label><span>الخدمة (اختياري)</span>
+            <label><span>Service (optional)</span>
               <select name="service_id">
-                <option value="">— بدون —</option>
+                <option value="">— None —</option>
                 <% services.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %></option><% }) %>
               </select>
             </label>
-            <label><span>التاريخ</span><input name="date" type="date" dir="ltr" required></label>
-            <label><span>الوقت</span><input name="time" type="time" dir="ltr" required></label>
+            <label><span>Date</span><input name="date" type="date" dir="ltr" required></label>
+            <label><span>Time</span><input name="time" type="time" dir="ltr" required></label>
           </div>
-          <label><span>ملاحظات</span><input name="note" maxlength="300" placeholder="مثال: صباحًا لو متاح"></label>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">احجز الموعد</button></div>
+          <label><span>Notes</span><input name="note" maxlength="300" placeholder="e.g. Morning if available"></label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Book appointment</button></div>
         </form>
       </div>
     </div>
 
     <div class="card">
       <div class="section-title">
-        <h2>إرسال لمساعد مقدم الخدمة</h2>
-        <span class="muted small">بيانات الطلب والمستندات بتروح مع الرسالة</span>
+        <h2>Send to the provider's assistant</h2>
+        <span class="muted small">Request details and documents go with the message</span>
       </div>
       <form method="post" action="/assistant/actions/send" class="stack">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="form-grid">
-          <label><span>مساعد مين؟</span>
+          <label><span>Which assistant?</span>
             <select name="peer_user_id" required>
               <% peerTargets.forEach((p) => { %>
                 <option value="<%= p.id %>"><%= p.provider_name ? p.provider_name + ' — ' : '' %><%= p.full_name %></option>
               <% }) %>
             </select>
           </label>
-          <label><span>الطلب</span>
+          <label><span>Request</span>
             <select name="entity_id">
-              <option value="">— بدون ربط —</option>
+              <option value="">— Not linked —</option>
               <% myEntities.forEach((e) => { %>
                 <option value="<%= e.id %>"><%= e.no %> — <%= e.service_name %> (<%= e.provider_name %>)</option>
               <% }) %>
             </select>
           </label>
         </div>
-        <label><span>الرسالة</span><textarea name="body" rows="2" maxlength="600" required placeholder="مثال: ابعت نتائج التحاليل للدكتور وخلّيه يرد عليّا"></textarea></label>
-        <div class="form-actions"><button class="btn btn-primary" type="submit">إرسال</button></div>
+        <label><span>Message</span><textarea name="body" rows="2" maxlength="600" required placeholder="e.g. Send the lab results to the doctor and ask him to reply"></textarea></label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Send</button></div>
       </form>
     </div>
     <% } else if (user.role === 'provider' && peerTargets.length) { %>
     <div class="card">
-      <h2>إرسال للفريق الداخلي</h2>
+      <h2>Send to the internal team</h2>
       <form method="post" action="/assistant/actions/send" class="stack">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="form-grid">
-          <label><span>مساعد مين؟</span>
+          <label><span>Which assistant?</span>
             <select name="peer_user_id" required>
               <% peerTargets.forEach((p) => { %><option value="<%= p.id %>"><%= p.full_name %></option><% }) %>
             </select>
           </label>
         </div>
-        <label><span>الرسالة</span><textarea name="body" rows="2" maxlength="600" required placeholder="مثال: مطالبة INV-2026-0731 محتاجة مراجعة سعر"></textarea></label>
-        <div class="form-actions"><button class="btn btn-primary" type="submit">إرسال</button></div>
+        <label><span>Message</span><textarea name="body" rows="2" maxlength="600" required placeholder="e.g. Claim INV-2026-0731 needs a price review"></textarea></label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Send</button></div>
       </form>
     </div>
     <% } %>
 
     <% if (openRequests.length) { %>
     <div class="card">
-      <h2>اقتراح قرار على طلب</h2>
-      <p class="muted small">المساعد بيقرا الطلب جنب الموافقات المسبقة السارية للمشترك، وسعر الخدمة في قائمة مقدم الخدمة، وسجل الطلبات المشابهة، ويطلّع اقتراح قرار في سطر مع الأسباب. القرار بيفضل ليك.</p>
+      <h2>Suggest a decision on a request</h2>
+      <p class="muted small">The assistant reads the request alongside the member's active pre-approvals, the service price on the provider's price list, and similar past requests, then gives a one-line decision suggestion with reasons. The decision stays yours.</p>
       <form method="post" action="/assistant/actions/advise" class="stack">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <label><span>الطلب المفتوح</span>
+        <label><span>Open request</span>
           <select name="request_id" required>
             <% openRequests.forEach((r) => { %>
-            <option value="<%= r.id %>"><%= r.request_no %> — <%= r.service_name %> — <%= r.member_name %><%= r.status === 'documents_requested' ? ' (مطلوب مستندات)' : '' %></option>
+            <option value="<%= r.id %>"><%= r.request_no %> — <%= r.service_name %> — <%= r.member_name %><%= r.status === 'documents_requested' ? ' (documents requested)' : '' %></option>
             <% }) %>
           </select>
         </label>
-        <div class="form-actions"><button class="btn btn-primary" type="submit">اقترح قرار</button></div>
-        <p class="hint">تقدر كمان تكتب رقم الطلب في المحادثة (مثال: REQ-2026-0001) وأنا أرد بالاقتراح والأسباب.</p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Suggest decision</button></div>
+        <p class="hint">You can also type the request number in the chat (e.g. REQ-2026-0001) and I will reply with the suggestion and reasons.</p>
       </form>
     </div>
     <% } %>
@@ -283,38 +283,38 @@
     <div class="grid cols-2">
       <% if (pricingClaims.length) { %>
       <div class="card">
-        <h2>اقتراح تسعير مطالبة</h2>
-        <p class="muted small">المساعد بيقرا سعر الخدمة عند مقدم الخدمة، والفرق عن المبلغ المطالب به، وتحمّل المريض وصافي الوثيقة، وأسباب الرفض السابقة على نفس الخدمة.</p>
+        <h2>Suggest claim pricing</h2>
+        <p class="muted small">The assistant reads the service price at the provider, the gap from the claimed amount, the patient share and net payable, and earlier rejection reasons for the same service.</p>
         <form method="post" action="/assistant/actions/price-advise" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <label><span>المطالبة</span>
+          <label><span>Claim</span>
             <select name="claim_id" required>
               <% pricingClaims.forEach((c) => { %>
-              <option value="<%= c.id %>"><%= c.claim_no %> — <%= c.service_name %> — <%= c.provider_name %><%= c.status === 'received' ? ' (لسه ماتسعرتش)' : '' %></option>
+              <option value="<%= c.id %>"><%= c.claim_no %> — <%= c.service_name %> — <%= c.provider_name %><%= c.status === 'received' ? ' (not priced yet)' : '' %></option>
               <% }) %>
             </select>
           </label>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">اقترح تسعير</button></div>
-          <p class="hint">أو اكتب كود المطالبة في المحادثة (مثال: CLM-2026-0001).</p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Suggest pricing</button></div>
+          <p class="hint">Or type the claim number in the chat (e.g. CLM-2026-0001).</p>
         </form>
       </div>
       <% } %>
 
       <% if (batchProviders.length) { %>
       <div class="card">
-        <h2>تجهيز دفعة مجمعة</h2>
-        <p class="muted small">المساعد بيقولك أنهي مطالبات جاهزة للسداد لمقدم الخدمة، وأنهي مستبعدة وليه، وإجمالي المتبقي.</p>
+        <h2>Prepare a batch payment</h2>
+        <p class="muted small">The assistant tells you which claims are ready to pay for the provider, which are excluded and why, and the total remaining.</p>
         <form method="post" action="/assistant/actions/batch-advise" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <label><span>مقدم الخدمة</span>
+          <label><span>Provider</span>
             <select name="provider_id" required>
               <% batchProviders.forEach((p) => { %>
-              <option value="<%= p.id %>"><%= p.name %><%= p.ready ? ` — ${p.ready} مطالبة جاهزة` : ' — مفيش جاهز' %></option>
+              <option value="<%= p.id %>"><%= p.name %><%= p.ready ? ` — ${p.ready} claims ready` : ' — nothing ready' %></option>
               <% }) %>
             </select>
           </label>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">جهّز القائمة</button></div>
-          <p class="hint">التنفيذ من شاشة الدفع بعد المراجعة.</p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Prepare the list</button></div>
+          <p class="hint">Execution happens on the Payments screen after review.</p>
         </form>
       </div>
       <% } %>
@@ -325,48 +325,48 @@
     <div class="grid cols-2">
       <% if (dictionary) { %>
       <div class="card">
-        <h2>تدقيق القاموس الطبي</h2>
-        <p class="muted small">المساعد بيراجع أسماء الخدمات وأكوادها في الكتالوج، ويقول لو كود مش مطابق للتصنيف، أو اسم متكرر بصيغة تانية، أو خدمة ناقصة وحدة/وصف.</p>
+        <h2>Audit the service dictionary</h2>
+        <p class="muted small">The assistant reviews service names and codes in the catalog and flags a code that does not match its category, a name repeated in another form, or a service missing a unit or description.</p>
         <p><span class="badge <%= dictionary.advice.tone %>"><%= dictionary.advice.label %></span> <%= dictionary.advice.headline %></p>
         <form method="post" action="/assistant/actions/dictionary-advise" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <div class="form-actions"><button class="btn btn-primary" type="submit">دقّق القاموس</button></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Audit the dictionary</button></div>
         </form>
       </div>
       <% } %>
 
       <% if (networkServices.length) { %>
       <div class="card">
-        <h2>مقارنة أسعار خدمة</h2>
-        <p class="muted small">أقل سعر وأعلى سعر والفرق بينهم، ومكان سعر مقدم خدمة معين من المدى.</p>
+        <h2>Compare service prices</h2>
+        <p class="muted small">Lowest price, highest price, the gap between them, and where a given provider's price sits in the range.</p>
         <form method="post" action="/assistant/actions/price-compare" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <label><span>الخدمة</span>
+          <label><span>Service</span>
             <select name="service_id" required>
               <% networkServices.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %> — <%= s.code %></option><% }) %>
             </select>
           </label>
-          <label><span>مقدم الخدمة (اختياري — مكانه من المدى)</span>
+          <label><span>Provider (optional — its position in the range)</span>
             <select name="provider_id">
-              <option value="">— بدون —</option>
+              <option value="">— None —</option>
               <% networkProviders.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
             </select>
           </label>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">قارن الأسعار</button></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Compare prices</button></div>
         </form>
       </div>
 
       <div class="card">
-        <h2>مراجعة أسعار مقدم خدمة</h2>
-        <p class="muted small">أسعاره مقارنة بالشبكة، والخدمات اللي من غير سعر خاص عنده، والخدمات اللي سعره فيها أعلى من الكل.</p>
+        <h2>Review a provider's prices</h2>
+        <p class="muted small">Its prices against the network, services with no provider-specific price, and services where its price is above everyone else.</p>
         <form method="post" action="/assistant/actions/provider-network" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <label><span>مقدم الخدمة</span>
+          <label><span>Provider</span>
             <select name="provider_id" required>
               <% networkProviders.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
             </select>
           </label>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">راجع أسعاره</button></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Review its prices</button></div>
         </form>
       </div>
       <% } %>
@@ -375,17 +375,17 @@
 
     <% if (appointments.length) { %>
     <div class="card">
-      <h2>المواعيد</h2>
+      <h2>Appointments</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>التاريخ</th><th><%= user.role === 'member' ? 'مقدم الخدمة' : 'المشترك' %></th><th>الخدمة</th><th>الحالة</th></tr></thead>
+          <thead><tr><th>Date</th><th><%= user.role === 'member' ? 'Provider' : 'Member' %></th><th>Service</th><th>Status</th></tr></thead>
           <tbody>
             <% appointments.forEach((a) => { %>
             <tr>
               <td class="num"><%= a.scheduled_at %></td>
               <td><%= a.provider_name %></td>
               <td><%= a.service_name || '—' %></td>
-              <td><span class="badge <%= a.status === 'booked' ? 'ok' : 'info' %>"><%= a.status === 'booked' ? 'محجوز' : a.status === 'completed' ? 'تم' : 'ملغي' %></span></td>
+              <td><span class="badge <%= a.status === 'booked' ? 'ok' : 'info' %>"><%= a.status === 'booked' ? 'Booked' : a.status === 'completed' ? 'Completed' : 'Cancelled' %></span></td>
             </tr>
             <% }) %>
           </tbody>

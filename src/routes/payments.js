@@ -8,14 +8,14 @@ import { id, oneOf, HttpError } from '../lib/validate.js';
 
 import { providerBatchBrief } from '../lib/claims-advice.js';
 
-export const METHODS = { bank_transfer: 'تحويل بنكي', cheque: 'شيك', cash: 'نقدي' };
+export const METHODS = { bank_transfer: 'Bank transfer', cheque: 'Cheque', cash: 'Cash' };
 
 const CLAIM_LABEL = {
-  received: 'بانتظار التسعير',
-  calculated: 'محسوبة',
-  partially_paid: 'مسددة جزئيًا',
-  paid: 'مسددة بالكامل',
-  rejected: 'مرفوضة',
+  received: 'Awaiting pricing',
+  calculated: 'Calculated',
+  partially_paid: 'Partially paid',
+  paid: 'Fully paid',
+  rejected: 'Rejected',
 };
 
 export default function paymentRoutes(db) {
@@ -60,7 +60,7 @@ export default function paymentRoutes(db) {
       GROUP BY p.id HAVING COUNT(c.id) > 0
       ORDER BY due DESC`);
     res.render('payments/index', {
-      title: 'الدفع',
+      title: 'Payments',
       batches, payments, totals: totals || {}, providers: providerOptions(),
       providerId, openClaims, dueByProvider, METHODS, CLAIM_LABEL,
       batchBrief: providerId ? providerBatchBrief(db, providerId) : null,
@@ -69,9 +69,9 @@ export default function paymentRoutes(db) {
   });
 
   r.post('/batch', requirePerm('payments', 'create'), (req, res) => {
-    if (req.user.role !== 'claims') throw new HttpError(403, 'تسجيل الدفعات من صلاحيات قسم الكليمز.');
-    const providerId = id(req.body.provider_id, { field: 'مقدم الخدمة' });
-    const method = oneOf(req.body.method, Object.keys(METHODS), { field: 'طريقة السداد' });
+    if (req.user.role !== 'claims') throw new HttpError(403, 'Recording payments requires the Claims permission.');
+    const providerId = id(req.body.provider_id, { field: 'provider' });
+    const method = oneOf(req.body.method, Object.keys(METHODS), { field: 'payment method' });
     const reference = String(req.body.reference || '').trim().slice(0, 100) || null;
     const note = String(req.body.note || '').trim().slice(0, 300) || null;
     const raw = req.body.claim_ids;
@@ -79,18 +79,18 @@ export default function paymentRoutes(db) {
       .flatMap((v) => String(v == null ? '' : v).split(','))
       .map((v) => Number(v))
       .filter((n) => Number.isInteger(n) && n > 0);
-    if (!ids.length) throw new HttpError(400, 'اختار مطالبة واحدة على الأقل.');
+    if (!ids.length) throw new HttpError(400, 'Select at least one claim.');
 
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', providerId);
-    if (!provider) throw new HttpError(404, 'مقدم الخدمة غير موجود.');
+    if (!provider) throw new HttpError(404, 'Provider not found.');
 
     const result = tx(db, () => {
       const claims = ids.map((cid) => q.get(db, 'SELECT * FROM claims WHERE id = ?', cid));
       for (const c of claims) {
-        if (!c) throw new HttpError(404, 'مطالبة من المختار مش موجودة.');
-        if (Number(c.provider_id) !== Number(providerId)) throw new HttpError(400, `المطالبة ${c.claim_no} مش تابعة لمقدم الخدمة المختار.`);
-        if (!['calculated', 'partially_paid'].includes(c.status)) throw new HttpError(409, `المطالبة ${c.claim_no} مش جاهزة للسداد.`);
-        if (Number(c.net_payable_piasters) <= Number(c.paid_piasters)) throw new HttpError(409, `المطالبة ${c.claim_no} مسددة بالكامل.`);
+        if (!c) throw new HttpError(404, 'A selected claim does not exist.');
+        if (Number(c.provider_id) !== Number(providerId)) throw new HttpError(400, `Claim ${c.claim_no} does not belong to the selected provider.`);
+        if (!['calculated', 'partially_paid'].includes(c.status)) throw new HttpError(409, `Claim ${c.claim_no} is not ready for payment.`);
+        if (Number(c.net_payable_piasters) <= Number(c.paid_piasters)) throw new HttpError(409, `Claim ${c.claim_no} is fully paid.`);
       }
 
       const total = claims.reduce((sum, c) => sum + (Number(c.net_payable_piasters) - Number(c.paid_piasters)), 0);
@@ -111,15 +111,15 @@ export default function paymentRoutes(db) {
         const status = paid >= Number(c.net_payable_piasters) ? 'paid' : 'partially_paid';
         q.run(db, 'UPDATE claims SET paid_piasters = ?, status = ?, updated_at = ? WHERE id = ?', paid, status, nowIso(), c.id);
         notify(db, c.member_id, {
-          title: `سداد على مطالبتك ${c.claim_no}`,
-          body: `تم تسجيل سداد ${(remaining / 100).toFixed(2)} ج.م (${METHODS[method]}) ضمن الدفعة ${batchNo}.`,
+          title: `Payment on your claim ${c.claim_no}`,
+          body: `A payment of ${(remaining / 100).toFixed(2)} EGP (${METHODS[method]}) was recorded in batch ${batchNo}.`,
           link: '/member/claims',
         });
       }
 
       notifyProvider(db, providerId, {
-        title: `دفعة سداد ${batchNo}`,
-        body: `تم تسجيل سداد ${(total / 100).toFixed(2)} ج.م على ${claims.length} مطالبة (${METHODS[method]}).`,
+        title: `Payment batch ${batchNo}`,
+        body: `A payment of ${(total / 100).toFixed(2)} EGP was recorded across ${claims.length} claim(s) (${METHODS[method]}).`,
         link: '/portal/payments',
       });
       audit(db, req.user.id, 'payment.batch', 'payment_batch', ins.lastId,
@@ -127,18 +127,18 @@ export default function paymentRoutes(db) {
       return { id: ins.lastId, batchNo, total, count: claims.length };
     });
 
-    setFlash(db, req, `تم تسجيل الدفعة ${result.batchNo}: ${(result.total / 100).toFixed(2)} ج.م على ${result.count} مطالبة.`);
+    setFlash(db, req, `Payment ${result.batchNo} recorded: ${(result.total / 100).toFixed(2)} EGP across ${result.count} claim(s).`);
     res.redirect(303, `/payments/${result.id}`);
   });
 
   r.get('/:id', (req, res) => {
-    const bid = id(req.params.id, { field: 'الدفعة' });
+    const bid = id(req.params.id, { field: 'payment' });
     const batch = q.get(db, `SELECT b.*, p.name AS provider_name, u.full_name AS by_name
                              FROM payment_batches b
                              JOIN providers p ON p.id = b.provider_id
                              LEFT JOIN users u ON u.id = b.created_by
                              WHERE b.id = ?`, bid);
-    if (!batch) throw new HttpError(404, 'الدفعة غير موجودة.');
+    if (!batch) throw new HttpError(404, 'Payment not found.');
     const items = q.all(db, `SELECT pm.*, c.claim_no, c.net_payable_piasters, c.paid_piasters, s.name AS service_name, m.full_name AS member_name
                              FROM payments pm
                              JOIN claims c ON c.id = pm.claim_id

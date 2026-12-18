@@ -1,42 +1,42 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>قوائم الأسعار</h1>
-    <p class="muted">سعر كل خدمة عند كل مقدم خدمة. الأسعار دي هي اللي بتظهر لحساب الموافقات وقت دراسة الطلب.</p>
+    <h1>Price lists</h1>
+    <p class="muted">The price of each service at each provider. These prices are what the Approvals desk sees when it reviews a request.</p>
   </div>
-  <a class="btn btn-outline" href="/admin/providers">الشبكة الطبية</a>
+  <a class="btn btn-outline" href="/admin/providers">Network providers</a>
 </div>
 
 <% if (!providers.length) { %>
-  <div class="card empty">مفيش مقدمي خدمة لسه. ابدأ من <a href="/admin/providers">الشبكة الطبية</a>.</div>
+  <div class="card empty">No providers yet. Start from <a href="/admin/providers">Network providers</a>.</div>
 <% } else { %>
 <div class="card tight">
   <form method="get" action="/admin/prices" class="actions-row">
     <label style="flex:1;max-width:420px">
-      <span>مقدم الخدمة</span>
+      <span>Provider</span>
       <select name="provider" onchange="this.form.submit()">
         <% providers.forEach((p) => { %>
           <option value="<%= p.id %>" <%= Number(p.id) === Number(provider.id) ? 'selected' : '' %>>
-            <%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %><%= p.active ? '' : ' (موقوف)' %>
+            <%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %><%= p.active ? '' : ' (inactive)' %>
           </option>
         <% }) %>
       </select>
     </label>
-    <noscript><button class="btn btn-primary" type="submit">عرض</button></noscript>
+    <noscript><button class="btn btn-primary" type="submit">View</button></noscript>
   </form>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">مقدم الخدمة</div><div class="value sm"><%= provider.name %></div></div>
-  <div class="stat"><div class="label">النوع</div><div class="value sm"><%= PROVIDER_TYPES[provider.type] || provider.type %></div></div>
-  <div class="stat"><div class="label">أسعار خاصة</div><div class="value"><%= rows.filter((r) => r.own).length %></div></div>
-  <div class="stat"><div class="label">خدمات بسعر التعاقد</div><div class="value"><%= rows.filter((r) => r.source === 'contract').length %></div></div>
+  <div class="stat"><div class="label">Provider</div><div class="value sm"><%= provider.name %></div></div>
+  <div class="stat"><div class="label">Type</div><div class="value sm"><%= PROVIDER_TYPES[provider.type] || provider.type %></div></div>
+  <div class="stat"><div class="label">Own prices</div><div class="value"><%= rows.filter((r) => r.own).length %></div></div>
+  <div class="stat"><div class="label">Services at contract price</div><div class="value"><%= rows.filter((r) => r.source === 'contract').length %></div></div>
 </div>
 
 <% if (networkBrief) { %>
 <div class="card advice-card" style="margin-bottom:1rem">
   <div class="section-title">
-    <h2>مساعد الشبكة — مقارنة الأسعار</h2>
+    <h2>Network assistant — price comparison</h2>
     <span class="badge <%= networkBrief.advice.tone %>"><%= networkBrief.advice.label %></span>
   </div>
   <p class="advice-headline"><%= networkBrief.advice.headline %></p>
@@ -46,17 +46,17 @@
       <span class="advice-num"><%= i + 1 %></span>
       <span class="advice-body">
         <span class="advice-text"><%= r.text %></span>
-        <span class="chip advice-source">المصدر: <%= r.source %></span>
+        <span class="chip advice-source">Source: <%= r.source %></span>
       </span>
     </li>
     <% }) %>
   </ol>
 
   <% if (networkBrief.comparisons.length) { %>
-  <h3 class="advice-subtitle">أسعار <%= provider.name %> مقارنة بالشبكة</h3>
+  <h3 class="advice-subtitle"><%= provider.name %> prices against the network</h3>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الخدمة</th><th>سعر <%= provider.name %></th><th>أقل سعر</th><th>أعلى سعر</th><th>الفرق</th><th>مكانه</th></tr></thead>
+      <thead><tr><th>Service</th><th><%= provider.name %> price</th><th>Lowest price</th><th>Highest price</th><th>Gap</th><th>Position</th></tr></thead>
       <tbody>
         <% networkBrief.comparisons.slice(0, 8).forEach((c) => { %>
         <tr>
@@ -65,33 +65,33 @@
           <td class="num"><%= formatEGP(c.brief.min.price) %> <small class="muted"><%= c.brief.min.provider.name %></small></td>
           <td class="num"><%= formatEGP(c.brief.max.price) %> <small class="muted"><%= c.brief.max.provider.name %></small></td>
           <td class="num"><%= formatEGP(c.brief.spread) %> (<%= c.brief.spreadPct %>%)</td>
-          <td><span class="badge <%= c.position.cheaper === 0 ? 'ok' : c.position.dearer === 0 ? 'bad' : 'info' %>"><%= c.position.cheaper === 0 ? 'الأرخص' : c.position.dearer === 0 ? 'الأغلى' : 'في الوسط' %></span></td>
+          <td><span class="badge <%= c.position.cheaper === 0 ? 'ok' : c.position.dearer === 0 ? 'bad' : 'info' %>"><%= c.position.cheaper === 0 ? 'Cheapest' : c.position.dearer === 0 ? 'Most expensive' : 'Mid-range' %></span></td>
         </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
-  <% if (networkBrief.comparisons.length > 8) { %><p class="hint">و<%= networkBrief.comparisons.length - 8 %> خدمة كمان.</p><% } %>
+  <% if (networkBrief.comparisons.length > 8) { %><p class="hint">and <%= networkBrief.comparisons.length - 8 %> more service(s).</p><% } %>
   <% } %>
 
   <% if (networkBrief.gaps.length) { %>
-  <h3 class="advice-subtitle">خدمات في الكتالوج من غير سعر خاص عند <%= provider.name %></h3>
+  <h3 class="advice-subtitle">Catalog services with no own price at <%= provider.name %></h3>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الخدمة</th><th>بيتحسب بكام</th><th>المصدر</th><th>أرخص مقدم في الشبكة</th></tr></thead>
+      <thead><tr><th>Service</th><th>What it is billed at</th><th>Source</th><th>Cheapest provider in the network</th></tr></thead>
       <tbody>
         <% networkBrief.gaps.slice(0, 8).forEach((g) => { %>
         <tr>
           <td><%= g.service.name %> <small class="muted num"><%= g.service.code %></small></td>
           <td class="num"><%= formatEGP(g.effective) %></td>
           <td><%= g.sourceLabel %></td>
-          <td class="num"><%= g.position.cheaper ? `${formatEGP(g.min.price)} — ${g.min.provider.name}` : 'هو الأرخص' %></td>
+          <td class="num"><%= g.position.cheaper ? `${formatEGP(g.min.price)} — ${g.min.provider.name}` : 'It is the cheapest' %></td>
         </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
-  <% if (networkBrief.gaps.length > 8) { %><p class="hint">و<%= networkBrief.gaps.length - 8 %> خدمة كمان.</p><% } %>
+  <% if (networkBrief.gaps.length > 8) { %><p class="hint">and <%= networkBrief.gaps.length - 8 %> more service(s).</p><% } %>
   <% } %>
 
   <p class="hint advice-next"><%= networkBrief.advice.nextStep %></p>
@@ -101,20 +101,20 @@
 <% if (parent) { %>
   <div class="card tight">
     <p class="muted small" style="margin:0">
-      <%= provider.name %> تابع لـ <strong><%= parent.name %></strong> — أي خدمة من غير سعر خاص هنا بياخد سعر المستشفى التابع لها.
-      <a href="/admin/prices?provider=<%= parent.id %>">قائمة أسعار <%= parent.name %></a>
+      <%= provider.name %> is part of <strong><%= parent.name %></strong> — any service with no own price here takes the parent hospital price.
+      <a href="/admin/prices?provider=<%= parent.id %>"><%= parent.name %> price list</a>
     </p>
   </div>
 <% } %>
 
 <div class="card">
   <div class="section-title">
-    <h2>أسعار <%= provider.name %></h2>
-    <span class="muted small">السعر الفعلي = سعر مقدم الخدمة لو موجود، وإلا سعر التعاقد العام</span>
+    <h2><%= provider.name %> prices</h2>
+    <span class="muted small">Effective price = the provider price when set, otherwise the general contract price</span>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الخدمة</th><th>التصنيف</th><th>سعر التعاقد</th><th>سعر مقدم الخدمة</th><th>السعر الفعلي</th><th>المصدر</th><th>تحديث السعر</th><th></th></tr></thead>
+      <thead><tr><th>Service</th><th>Category</th><th>Contract price</th><th>Provider price</th><th>Effective price</th><th>Source</th><th>Update price</th><th></th></tr></thead>
       <tbody>
         <% rows.forEach((row) => { %>
         <tr>
@@ -131,7 +131,7 @@
           </td>
           <td>
             <span class="badge <%= row.source === 'provider' ? 'ok' : row.source === 'parent' ? 'info' : 'warn' %>">
-              <%= row.source === 'provider' ? 'سعر خاص' : row.source === 'parent' ? 'سعر المستشفى' : 'سعر التعاقد' %>
+              <%= row.source === 'provider' ? 'Own price' : row.source === 'parent' ? 'Hospital price' : 'Contract price' %>
             </span>
           </td>
           <td>
@@ -140,15 +140,15 @@
               <input type="hidden" name="provider_id" value="<%= provider.id %>">
               <input type="hidden" name="service_id" value="<%= row.service.id %>">
               <input type="text" name="price" dir="ltr" inputmode="decimal" required
-                     value="<%= (row.price / 100).toFixed(2) %>" aria-label="سعر <%= row.service.name %>">
-              <button class="btn btn-primary btn-sm" type="submit">حفظ</button>
+                     value="<%= (row.price / 100).toFixed(2) %>" aria-label="<%= row.service.name %> price">
+              <button class="btn btn-primary btn-sm" type="submit">Save</button>
             </form>
           </td>
           <td>
             <% if (row.own) { %>
             <form method="post" action="/admin/prices/<%= row.item.id %>/delete" class="inline-form">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <button class="btn btn-ghost btn-sm btn-plain" type="submit" title="رجوع لسعر التعاقد">حذف</button>
+              <button class="btn btn-ghost btn-sm btn-plain" type="submit" title="Revert to the contract price">Remove</button>
             </form>
             <% } %>
           </td>
@@ -157,7 +157,7 @@
       </tbody>
     </table>
   </div>
-  <p class="hint">المبالغ بالجنيه المصري. حفظ سعر بيظهر فورًا في حساب الموافقات وفي بوابة مقدم الخدمة.</p>
+<p class="hint">Amounts are in Egyptian pounds. Saving a price takes effect immediately on the Approvals desk and in the provider portal.</p>
 </div>
 <% } %>
 <%- include('../partials/footer') %>

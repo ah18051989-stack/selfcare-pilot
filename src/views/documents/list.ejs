@@ -1,23 +1,23 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>الوثائق</h1>
-    <p class="muted">مستندات الطلبات والمطالبات: مطلوبة، مستلمة، مقبولة أو مرفوضة — مع سجل مين طلبها ومين رفعها.</p>
+    <h1>Documents</h1>
+    <p class="muted">Request and claim documents: requested, received, accepted or rejected — with a record of who asked and who uploaded.</p>
   </div>
   <% if (user.role === 'approvals' || user.role === 'claims' || user.role === 'admin') { %>
-  <% if (can('requests', 'view')) { %><a class="btn btn-outline" href="/approvals">طلبات الموافقة</a><% } %>
+  <% if (can('requests', 'view')) { %><a class="btn btn-outline" href="/approvals">Approval requests</a><% } %>
   <% } %>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">مطلوبة</div><div class="value"><%= counts.requested || 0 %></div></div>
-  <div class="stat"><div class="label">مستلمة</div><div class="value"><%= counts.received || 0 %></div></div>
-  <div class="stat"><div class="label">مقبولة</div><div class="value"><%= counts.accepted || 0 %></div></div>
-  <div class="stat"><div class="label">مرفوضة</div><div class="value"><%= counts.rejected || 0 %></div></div>
+  <div class="stat"><div class="label">Requested</div><div class="value"><%= counts.requested || 0 %></div></div>
+  <div class="stat"><div class="label">Received</div><div class="value"><%= counts.received || 0 %></div></div>
+  <div class="stat"><div class="label">Accepted</div><div class="value"><%= counts.accepted || 0 %></div></div>
+  <div class="stat"><div class="label">Rejected</div><div class="value"><%= counts.rejected || 0 %></div></div>
 </div>
 
 <div class="tabs">
-  <a href="/documents" class="<%= status ? '' : 'active' %>">الكل</a>
+  <a href="/documents" class="<%= status ? '' : 'active' %>">All</a>
   <% Object.entries(DOC_STATUS).forEach(([key, label]) => { %>
     <a href="/documents?status=<%= key %>" class="<%= status === key ? 'active' : '' %>"><%= label %></a>
   <% }) %>
@@ -25,11 +25,11 @@
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">مفيش مستندات في القسم ده.</div>
+    <div class="empty">No documents in this section.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>المستند</th><th>النوع</th><th>مرتبط بـ</th><th>المشترك</th><th>مقدم الخدمة</th><th>الحالة</th><th>التاريخ</th><th>ملاحظات</th><th></th></tr></thead>
+      <thead><tr><th>Document</th><th>Type</th><th>Linked to</th><th>Member</th><th>Provider</th><th>Status</th><th>Date</th><th>Notes</th><th></th></tr></thead>
       <tbody>
         <% rows.forEach((d) => { %>
         <tr>
@@ -70,16 +70,16 @@
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <input type="hidden" name="status" value="accepted">
                 <input type="hidden" name="back" value="/documents<%= status ? '?status=' + status : '' %>">
-                <button class="btn btn-primary btn-sm" type="submit">قبول</button>
+                <button class="btn btn-primary btn-sm" type="submit">Accept</button>
               </form>
               <form method="post" action="/documents/<%= d.id %>/status" class="inline-form">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <input type="hidden" name="status" value="rejected">
                 <input type="hidden" name="back" value="/documents<%= status ? '?status=' + status : '' %>">
-                <button class="btn btn-ghost btn-sm btn-plain" type="submit">رفض</button>
+                <button class="btn btn-ghost btn-sm btn-plain" type="submit">Reject</button>
               </form>
               <% } else { %>
-              <span class="muted small">بانتظار الرفع</span>
+              <span class="muted small">Awaiting upload</span>
               <% } %>
             </div>
             <% } %>

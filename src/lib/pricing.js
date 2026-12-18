@@ -1,18 +1,18 @@
 import { q } from '../db/index.js';
 
 export const PROVIDER_TYPES = {
-  hospital: 'مستشفى',
-  clinic: 'عيادة',
-  lab: 'معمل',
-  pharmacy: 'صيدلية',
-  scan: 'مركز أشعة',
-  doctor: 'طبيب',
+  hospital: 'Hospital',
+  clinic: 'Clinic',
+  lab: 'Lab',
+  pharmacy: 'Pharmacy',
+  scan: 'Imaging centre',
+  doctor: 'Doctor',
 };
 
-// المستشفيات والعيادات اللي ينفع يكون تحتها أطباء
+// Hospitals and clinics that can have doctors under them
 export const PARENT_TYPES = ['hospital', 'clinic'];
 
-// كل مقدمي الخدمة اللي الحساب بيشوفهم: نفسه + الأطباء التابعين له
+// Every provider the account can see: itself plus its affiliated doctors
 export function providerScope(db, providerId) {
   const rows = q.all(db, 'SELECT id FROM providers WHERE id = ? OR parent_id = ?', providerId, providerId);
   return rows.map((r) => Number(r.id));
@@ -23,8 +23,8 @@ export function priceRow(db, providerId, serviceId) {
                     WHERE provider_id = ? AND service_id = ? AND active = 1`, providerId, serviceId);
 }
 
-// سعر الخدمة عند مقدم الخدمة:
-// 1) سعر في قائمته 2) سعر المستشفى/العيادة التابع لها 3) سعر التعاقد العام للخدمة
+// The service price at a provider:
+// 1) a price on its own list 2) the parent hospital/clinic price 3) the general contract price
 export function effectivePrice(db, providerId, serviceId, fallbackPiasters) {
   const own = priceRow(db, providerId, serviceId);
   if (own && Number(own.price_piasters) > 0) {
@@ -41,12 +41,12 @@ export function effectivePrice(db, providerId, serviceId, fallbackPiasters) {
 }
 
 export const PRICE_SOURCE_LABEL = {
-  provider: 'قائمة أسعار مقدم الخدمة',
-  parent: 'قائمة أسعار المستشفى التابع لها',
-  contract: 'سعر التعاقد العام',
+  provider: 'Provider price list',
+  parent: 'Parent hospital price list',
+  contract: 'General contract price',
 };
 
-// قائمة أسعار مقدم خدمة: كل الخدمات المتاحة بالسعر الفعلي ومصدره
+// A provider price list: every available service at its effective price and source
 export function priceListFor(db, providerId) {
   const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
   return services.map((s) => {
@@ -63,7 +63,7 @@ export function priceListFor(db, providerId) {
   });
 }
 
-// خريطة الأسعار للفورمات: { serviceId: { providerId: piasters } }
+// Price map for forms: { serviceId: { providerId: piasters } }
 export function priceMatrix(db) {
   const rows = q.all(db, `SELECT provider_id, service_id, price_piasters FROM price_list_items WHERE active = 1`);
   const matrix = {};

@@ -1,59 +1,59 @@
 import { q } from '../db/index.js';
 import { nowIso } from './dates.js';
 
-// ===== شخصية كل مساعد حسب دوره =====
+// ===== Persona for each assistant, by role =====
 export const PERSONAS = {
   member: {
-    name: 'رفيق',
-    tagline: 'مساعدك الشخصي في الرعاية',
-    tone: 'ودود ومطمّن، بيشرح ببساطة',
-    can: ['متابعة طلباتك وموافقاتك', 'طلب موافقة أو حجز موعد', 'سؤال مساعد الدكتور عن نتائج كشفك', 'عرض صرفاتك وتحملّك'],
+    name: 'Rafiq',
+    tagline: 'Your personal care assistant',
+    tone: 'Friendly and reassuring, explains simply',
+    can: ['Follow up your requests and approvals', 'Raise an approval request or book an appointment', 'Ask the doctor assistant about your encounter results', 'Show your dispenses and your share'],
   },
   provider: {
-    name: 'سند',
-    tagline: 'مساعد مقدم الخدمة',
-    tone: 'عملي ومختصر',
-    can: ['فتح كشوف وخدمات بأكوادها', 'متابعة الطلبات والمطالبات والباتشات', 'الرد على مساعد المشترك ببيانات مسموح بيها', 'كتابة روشتة من نفس المحادثة'],
+    name: 'Sanad',
+    tagline: 'Provider assistant',
+    tone: 'Practical and brief',
+    can: ['Open encounters and services with their codes', 'Follow up requests, claims and batches', 'Answer the member assistant with permitted data', 'Write a prescription from the same conversation'],
   },
   approvals: {
-    name: 'حكيم',
-    tagline: 'مساعد قسم الموافقات',
-    tone: 'دقيق ومحايد',
-    can: ['مقارنة الطلب بالموافقات المسبقة والأسعار', 'تلخيص تاريخ المشترك قبل القرار', 'إصدار ومتابعة الموافقات المسبقة'],
+    name: 'Hakim',
+    tagline: 'Approvals desk assistant',
+    tone: 'Precise and neutral',
+    can: ['Compare the request with pre-approvals and prices', 'Summarise the member history before deciding', 'Issue and follow up pre-approvals'],
   },
   claims: {
-    name: 'مدقّق',
-    tagline: 'مساعد الكليمز والدفع',
-    tone: 'محاسبي وواضح',
-    can: ['شرح حساب التحمل وصافي الوثيقة', 'أسباب الرفض الشائعة', 'تجهيز دفعة مجمعة لمقدم خدمة'],
+    name: 'Mudaqqiq',
+    tagline: 'Claims and payments assistant',
+    tone: 'Accounting-minded and clear',
+    can: ['Explain the share calculation and net payable', 'Common rejection reasons', 'Prepare a batch payment for a provider'],
   },
   admin: {
-    name: 'رقيب',
-    tagline: 'مساعد إدارة المنصة',
-    tone: 'تحليلي وهادئ',
-    can: ['أرقام المنصة والشبكة', 'مراجعة صلاحيات الحسابات', 'سجل محادثات المساعدين'],
+    name: 'Raqib',
+    tagline: 'Platform administration assistant',
+    tone: 'Analytical and calm',
+    can: ['Platform and network figures', 'Review account permissions', 'Assistant conversation log'],
   },
 };
 
 export const personaFor = (user) => {
   const base = PERSONAS[user.role] || PERSONAS.member;
   const name = user.role === 'provider' && user.provider_type === 'pharmacy'
-    ? { ...base, name: 'عون', tagline: 'مساعد الصيدلية' }
+    ? { ...base, name: 'Awn', tagline: 'Pharmacy assistant' }
     : base;
   return { ...name, owner: user.full_name, role: user.role };
 };
 
-// أول حساب مرتبط بمقدم خدمة (لنبعت لمساعد الدكتور)
+// First account linked to a provider (to message the doctor assistant)
 export const providerUserFor = (db, providerId) => q.get(db,
   `SELECT u.* FROM users u WHERE u.provider_id = ? AND u.role = 'provider' AND u.active = 1 ORDER BY u.id LIMIT 1`, providerId);
 
 export const loadVisitByCode = (db, code) => q.get(db, 'SELECT * FROM visits WHERE visit_no = ?', String(code || '').trim());
 
-// ===== محرك الرد =====
-// المحرك قابل للتبديل: دلوقتي منطق داخلي، وبعدين LLM بمفتاح من غير تغيير في باقي الكود.
+// ===== Reply engine =====
+// The engine is swappable: rule-based logic today, an LLM later with a key, without changing the rest of the code.
 export const engineName = () => (process.env.ASSISTANT_LLM_KEY ? 'llm' : 'local');
 
-// الرد المحلي: بيبني إجابة من بيانات الكشف بحدود صلاحية الحساب اللي بيسأل
+// Local reply: builds an answer from the encounter data within the asking account's permissions
 export function localAnswer(db, { viewer, exchange, visit, services }) {
   const lines = [];
   const permitted = services.filter((s) => {
@@ -63,49 +63,49 @@ export function localAnswer(db, { viewer, exchange, visit, services }) {
     return ['approvals', 'claims', 'admin'].includes(viewer.role);
   });
   if (!permitted.length) {
-    return { text: 'مش مسموح إني أشارك تفاصيل الكشف ده مع الحساب الحالي. المحادثة اتسجلت واترفض الرد.', refused: true };
+    return { text: 'I am not allowed to share the details of this encounter with the current account. The conversation was logged and the reply refused.', refused: true };
   }
-  const isLab = (s) => /تحليل/.test(String(s.category || '')) || String(s.service_code_ref || '').startsWith('LAB');
+  const isLab = (s) => /lab|analysis/i.test(String(s.category || '')) || String(s.service_code_ref || '').startsWith('LAB');
   const labs = permitted.filter(isLab);
-  const scans = permitted.filter((s) => /أشعة/.test(String(s.category || '')) || String(s.service_code_ref || '').startsWith('RAD'));
-  const drugs = permitted.filter((s) => /أدوية/.test(String(s.category || '')));
+  const scans = permitted.filter((s) => /imag|radio/i.test(String(s.category || '')) || String(s.service_code_ref || '').startsWith('RAD'));
+  const drugs = permitted.filter((s) => /drug|medic/i.test(String(s.category || '')));
 
-  lines.push(`بخصوص الكشف ${visit.visit_no} بتاريخ ${visit.visit_date}:`);
+  lines.push(`About encounter ${visit.visit_no} dated ${visit.visit_date}:`);
   if (labs.length) {
-    lines.push('نتائج التحاليل:');
+    lines.push('Lab results:');
     for (const l of labs) {
-      lines.push(`• ${l.service_name} — كود الخدمة ${l.service_code} — الحالة: ${l.status === 'approved' ? 'معتمدة' : l.status === 'pending' ? 'بانتظار الموافقة' : l.status === 'rejected' ? 'مرفوضة' : 'مطلوب مستندات'}${l.claim_no ? ` — المطالبة ${l.claim_no}` : ''}`
-        + (l.result_note ? `\n  النتيجة: ${l.result_note}` : ''));
+      lines.push(`• ${l.service_name} — service code ${l.service_code} — status: ${l.status === 'approved' ? 'approved' : l.status === 'pending' ? 'awaiting approval' : l.status === 'rejected' ? 'rejected' : 'documents requested'}${l.claim_no ? ` — claim ${l.claim_no}` : ''}`
+        + (l.result_note ? `\n  Result: ${l.result_note}` : ''));
     }
   }
   if (scans.length) {
-    lines.push('الأشعة:');
+    lines.push('Imaging:');
     for (const s of scans) {
-      lines.push(`• ${s.service_name} — كود الخدمة ${s.service_code}`
-        + (s.result_note ? `\n  النتيجة: ${s.result_note}` : ''));
+      lines.push(`• ${s.service_name} — service code ${s.service_code}`
+        + (s.result_note ? `\n  Result: ${s.result_note}` : ''));
     }
   }
   if (drugs.length) {
-    lines.push('الأدوية المكتوبة على الكشف:');
+    lines.push('Drugs prescribed on the encounter:');
     for (const d of drugs) {
-      lines.push(`• ${d.service_name} — كود الخدمة ${d.service_code}`
-        + (d.result_note ? `\n  المكتوب: ${d.result_note}` : ''));
+      lines.push(`• ${d.service_name} — service code ${d.service_code}`
+        + (d.result_note ? `\n  Prescribed: ${d.result_note}` : ''));
     }
   }
-  if (!labs.length && !scans.length) lines.push('مفيش تحاليل أو أشعة مسجلة على الكشف ده لحد دلوقتي.');
-  if (!drugs.length) lines.push('ومفيش روشتة مكتوبة على الكشف — الدكتور يقدر يكتبها من نفس المحادثة.');
-  lines.push('البيانات دي خاصة بالمشترك وصاحب الكشف بس، وأي بيانات تانية محتاجة موافقة صريحة.');
+  if (!labs.length && !scans.length) lines.push('No labs or imaging are recorded on this encounter yet.');
+  if (!drugs.length) lines.push('No prescription is written on the encounter — the doctor can write one from the same conversation.');
+  lines.push('This data belongs to the member and the encounter owner only; any other data needs explicit consent.');
   return { text: lines.join('\n'), refused: false };
 }
 
-// واجهة موحّدة: أي محرك جديد (LLM) بيتحط هنا
+// Unified interface: any new engine (LLM) plugs in here
 export async function respond(db, { viewer, exchange, visit, services }) {
   const engine = engineName();
   if (engine === 'llm') {
-    // مكان الربط بموديل خارجي: بيتم استخدام المفتاح من الإعدادات.
-    // لو المفتاح مش صالح أو النداء فشل، بنرجع للمنطق الداخلي مع تنبيه في السجل.
+    // Where an external model would be wired in: the key comes from configuration.
+    // If the key is invalid or the call fails, we fall back to the local logic with a note in the log.
     const fallback = localAnswer(db, { viewer, exchange, visit, services });
-    return { ...fallback, engine: 'llm->local-fallback', note: 'مفتاح LLM مش مضبوط على السيرفر، اتخدم المنطق الداخلي.' };
+    return { ...fallback, engine: 'llm->local-fallback', note: 'No LLM key is configured on the server; the local logic was used.' };
   }
   return { ...localAnswer(db, { viewer, exchange, visit, services }), engine: 'local' };
 }

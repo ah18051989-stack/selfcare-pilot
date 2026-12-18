@@ -1,10 +1,10 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>الطلب <span class="num"><%= request.request_no %></span></h1>
-    <p class="muted">مقدّم من <%= request.member_name %><% if (request.employee_no) { %> — الرقم الوظيفي <span class="num"><%= request.employee_no %></span><% } %> في <%= formatDateTime(request.created_at) %>
+    <h1>Request <span class="num"><%= request.request_no %></span></h1>
+    <p class="muted">Submitted by <%= request.member_name %><% if (request.employee_no) { %> — employee no. <span class="num"><%= request.employee_no %></span><% } %> on <%= formatDateTime(request.created_at) %>
       <% if (request.source === 'provider') { %>
-        — <span class="badge info">مسجّل عن طريق <%= request.provider_name %><%= request.created_by_name ? ' (' + request.created_by_name + ')' : '' %></span>
+        — <span class="badge info">recorded via <%= request.provider_name %><%= request.created_by_name ? ' (' + request.created_by_name + ')' : '' %></span>
       <% } %>
     </p>
   </div>
@@ -14,38 +14,38 @@
 <% if (brief && (request.status === 'pending' || request.status === 'documents_requested')) { %>
 <div class="card advice-card">
   <div class="section-title">
-    <h2>اقتراح المساعد — حكيم</h2>
+    <h2>Assistant suggestion — Hakim</h2>
     <span class="badge <%= brief.advice.tone %>"><%= brief.advice.label %></span>
   </div>
   <p class="advice-headline"><%= brief.advice.headline %></p>
 
-  <h3 class="advice-subtitle">الخطوات اللي بنيت عليها الاقتراح</h3>
+  <h3 class="advice-subtitle">What this suggestion is based on</h3>
   <ol class="advice-steps">
     <% brief.reasons.forEach((r, i) => { %>
     <li class="advice-step tone-<%= r.tone %>">
       <span class="advice-num"><%= i + 1 %></span>
       <span class="advice-body">
         <span class="advice-text"><%= r.text %></span>
-        <span class="chip advice-source">المصدر: <%= r.source %></span>
+        <span class="chip advice-source">Source: <%= r.source %></span>
       </span>
     </li>
     <% }) %>
   </ol>
 
   <% if (brief.auths.length) { %>
-  <h3 class="advice-subtitle">الموافقات المسبقة السارية على الخدمة دي</h3>
+  <h3 class="advice-subtitle">Active pre-approvals on this service</h3>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>رقم الموافقة</th><th>النوع</th><th>سارية لحد</th><th>المتبقي</th><th>سقف مالي متبقي</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>Approval no.</th><th>Type</th><th>Valid until</th><th>Remaining</th><th>Remaining financial cap</th><th>Status</th></tr></thead>
       <tbody>
         <% brief.auths.forEach((a) => { %>
         <tr>
           <td class="num"><a href="/preauth/<%= a.id %>"><%= a.auth_no %></a></td>
-          <td><%= a.kind === 'chronic' ? 'مزمنة متكررة' : 'عادية' %></td>
+          <td><%= a.kind === 'chronic' ? 'Chronic, recurring' : 'Standard' %></td>
           <td class="num"><%= a.valid_to %></td>
-          <td class="num"><%= a.remaining %> من <%= a.quantity_limit %></td>
-          <td class="num"><%= a.amountRemaining === null ? 'مفيش سقف' : formatEGP(a.amountRemaining) %></td>
-          <td><span class="badge <%= a.appliesHere ? 'ok' : 'warn' %>"><%= a.appliesHere ? 'تغطي مقدم الخدمة ده' : 'لمقدم خدمة تاني' %></span></td>
+          <td class="num"><%= a.remaining %> of <%= a.quantity_limit %></td>
+          <td class="num"><%= a.amountRemaining === null ? 'No cap' : formatEGP(a.amountRemaining) %></td>
+          <td><span class="badge <%= a.appliesHere ? 'ok' : 'warn' %>"><%= a.appliesHere ? 'Covers this provider' : 'For another provider' %></span></td>
         </tr>
         <% }) %>
       </tbody>
@@ -53,88 +53,88 @@
   </div>
   <% } %>
 
-  <p class="hint advice-next"><%= brief.advice.nextStep %> القرار النهائي ليك — المساعد بيقترح ويوضح اللي بنى عليه بس.</p>
+  <p class="hint advice-next"><%= brief.advice.nextStep %> The final decision is yours — the assistant only suggests and shows what it based that on.</p>
 </div>
 <% } %>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>بيانات الطلب</h2>
+    <h2>Request details</h2>
     <dl class="kv">
-      <dt>كود الخدمة</dt><dd class="num"><a href="/s/<%= request.svc_code %>"><%= request.svc_code %></a></dd>
-      <dt>كود الكشف</dt><dd class="num"><% if (request.visit_no) { %><a href="/v/<%= request.visit_no %>"><%= request.visit_no %></a><% } else { %>—<% } %></dd>
-      <dt>الخدمة</dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
-      <dt>مقدم الخدمة</dt><dd><%= request.provider_name %></dd>
-      <dt>المبلغ التقديري</dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
-      <dt>سعر مقدم الخدمة</dt>
+      <dt>Service code</dt><dd class="num"><a href="/s/<%= request.svc_code %>"><%= request.svc_code %></a></dd>
+      <dt>Encounter no.</dt><dd class="num"><% if (request.visit_no) { %><a href="/v/<%= request.visit_no %>"><%= request.visit_no %></a><% } else { %>—<% } %></dd>
+      <dt>Service</dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
+      <dt>Provider</dt><dd><%= request.provider_name %></dd>
+      <dt>Estimated amount</dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
+      <dt>Provider price</dt>
       <dd class="num"><%= formatEGP(request.contract_price_piasters) %>
         <span class="badge <%= priceSource === 'provider' ? 'ok' : priceSource === 'parent' ? 'info' : 'warn' %>" style="margin-inline-start:.4rem">
           <%= PRICE_SOURCE_LABEL[priceSource] %>
         </span>
       </dd>
-      <dt>نسبة تحمل الخدمة</dt><dd><%= formatPct(request.patient_share_bps) %></dd>
-      <dt>سقف التحمل للوثيقة</dt><dd><%= request.patient_share_cap_piasters === null ? 'مفيش سقف' : formatEGP(request.patient_share_cap_piasters) %></dd>
+      <dt>Service share rate</dt><dd><%= formatPct(request.patient_share_bps) %></dd>
+      <dt>Share cap for this document</dt><dd><%= request.patient_share_cap_piasters === null ? 'No cap' : formatEGP(request.patient_share_cap_piasters) %></dd>
     </dl>
-    <h3 style="margin-top:1rem">التوصية الطبية</h3>
+    <h3 style="margin-top:1rem">Medical recommendation</h3>
     <p><%= request.medical_recommendation %></p>
   </div>
 
   <div class="card">
-    <h2>حساب التحمل التقديري</h2>
+    <h2>Estimated share calculation</h2>
     <table class="breakdown">
       <tbody>
-        <tr><td>المبلغ التقديري</td><td class="num"><%= formatEGP(request.estimated_amount_piasters) %></td></tr>
-        <tr><td>المبلغ المحتسب على سعر قائمة مقدم الخدمة</td><td class="num"><%= formatEGP(estimate.billable) %></td></tr>
-        <tr><td>خصم التعاقد (زيادة عن السعر)</td><td class="num"><%= formatEGP(estimate.discount) %></td></tr>
-        <tr><td>مصاريف إدارية (<%= formatPct(request.admin_fee_bps) %>)</td><td class="num"><%= formatEGP(estimate.adminFee) %></td></tr>
+        <tr><td>Estimated amount</td><td class="num"><%= formatEGP(request.estimated_amount_piasters) %></td></tr>
+        <tr><td>Amount calculated on the provider price list</td><td class="num"><%= formatEGP(estimate.billable) %></td></tr>
+        <tr><td>Contract discount (above the price)</td><td class="num"><%= formatEGP(estimate.discount) %></td></tr>
+        <tr><td>Admin fee (<%= formatPct(request.admin_fee_bps) %>)</td><td class="num"><%= formatEGP(estimate.adminFee) %></td></tr>
         <tr>
-          <td>تحمّل المريض (<%= formatPct(request.patient_share_bps) %><% if (request.patient_share_cap_piasters !== null) { %> — بحد أقصى <%= formatEGP(request.patient_share_cap_piasters) %><% } %>)</td>
-          <td class="num"><%= formatEGP(estimate.patientShare) %><%= estimate.capped ? ' (بالسقف)' : '' %></td>
+          <td>Patient share (<%= formatPct(request.patient_share_bps) %><% if (request.patient_share_cap_piasters !== null) { %> — capped at <%= formatEGP(request.patient_share_cap_piasters) %><% } %>)</td>
+          <td class="num"><%= formatEGP(estimate.patientShare) %><%= estimate.capped ? ' (at the cap)' : '' %></td>
         </tr>
-        <tr class="total"><td>صافي الوثيقة التقديري</td><td class="num"><%= formatEGP(estimate.netPayable) %></td></tr>
+        <tr class="total"><td>Estimated net payable</td><td class="num"><%= formatEGP(estimate.netPayable) %></td></tr>
       </tbody>
     </table>
-    <p class="hint">الحساب النهائي بيتم في قسم الكليمز بعد وصول الفاتورة الفعلية.</p>
+    <p class="hint">The final figure is set in Claims once the actual invoice arrives.</p>
   </div>
 </div>
 
 <% if (request.status === 'pending' || request.status === 'documents_requested') { %>
 <div class="card">
-  <h2>القرار</h2>
+  <h2>Decision</h2>
   <form method="post" action="/approvals/<%= request.id %>/decide" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
       <label>
-        <span>القرار</span>
+        <span>Decision</span>
         <select name="action" required>
-          <option value="approve">موافقة</option>
-          <option value="request_documents">طلب مستندات</option>
-          <option value="reject">رفض</option>
+          <option value="approve">Approve</option>
+          <option value="request_documents">Request documents</option>
+          <option value="reject">Reject</option>
         </select>
       </label>
     </div>
     <label>
-      <span>السبب / الملاحظات</span>
-      <textarea name="reason" maxlength="1000" placeholder="مطلوب في حالة الرفض أو طلب المستندات، واختياري مع الموافقة."></textarea>
+      <span>Reason / notes</span>
+      <textarea name="reason" maxlength="1000" placeholder="Required when rejecting or requesting documents, optional with an approval."></textarea>
     </label>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit">تنفيذ القرار</button>
-      <a class="btn btn-outline" href="/approvals">رجوع للقائمة</a>
+      <button class="btn btn-primary" type="submit">Execute decision</button>
+      <a class="btn btn-outline" href="/approvals">Back to list</a>
     </div>
-    <p class="hint">الموافقة بتنشئ مطالبة تلقائيًا في قسم الكليمز، والمشترك بيوصله إشعار بالقرار.</p>
+    <p class="hint">Approval creates a claim automatically in Claims, and the member is notified of the decision.</p>
   </form>
 </div>
 <% } else { %>
 <div class="card">
-  <h2>القرار المسجّل</h2>
+  <h2>Recorded decision</h2>
   <dl class="kv">
-    <dt>القرار</dt><dd><span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span></dd>
-    <dt>بواسطة</dt><dd><%= request.decided_by_name || '—' %></dd>
-    <dt>التاريخ</dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
-    <% if (request.decision_reason) { %><dt>الملاحظات</dt><dd><%= request.decision_reason %></dd><% } %>
-    <% if (request.claim_no) { %><dt>المطالبة</dt><dd class="num"><%= request.claim_no %> — <%= request.claim_status %></dd><% } %>
+    <dt>Decision</dt><dd><span class="badge <%= tone(request.status) %>"><%= STATUS_LABEL[request.status] %></span></dd>
+    <dt>By</dt><dd><%= request.decided_by_name || '—' %></dd>
+    <dt>Date</dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
+    <% if (request.decision_reason) { %><dt>Notes</dt><dd><%= request.decision_reason %></dd><% } %>
+    <% if (request.claim_no) { %><dt>Claim</dt><dd class="num"><%= request.claim_no %> — <%= request.claim_status %></dd><% } %>
   </dl>
-  <div class="form-actions"><a class="btn btn-outline" href="/approvals">رجوع للقائمة</a></div>
+  <div class="form-actions"><a class="btn btn-outline" href="/approvals">Back to list</a></div>
 </div>
 <% } %>
 <%- include('../partials/documents', { docs, entityType: docEntity.type, entityId: docEntity.id, back: docEntity.back, canUpload, canRequest, canReview }) %>

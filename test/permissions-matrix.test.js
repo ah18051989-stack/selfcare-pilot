@@ -143,7 +143,7 @@ test('صلاحيات: حساب «عرض بس» على أي وحدة مايقدر
       const client = new Client(app.base);
       await client.login(`viewonly${i}@demo.local`);
       const res = await client.post(path, form);
-      assert.equal(res.status, 403, `${label}: ${path} المفروض 403 لصلاحية عرض بس، رجع ${res.status}`);
+  assert.equal(res.status, 403, `${label}: ${path} should be 403 for a view-only permission, got ${res.status}`);
     }
 
     // تأكيد إن الاختبار مش بيرفض كل حاجة: نفس الفعل بصلاحية edit بيعدي
@@ -151,7 +151,7 @@ test('صلاحيات: حساب «عرض بس» على أي وحدة مايقدر
     const editor = new Client(app.base);
     await editor.login('editor@demo.local');
     const okDecide = await editor.post(`/approvals/${pending.id}/decide`, { action: 'approve', reason: '' });
-    assert.equal(okDecide.status, 303, 'حساب بصلاحية requests:edit لازم يقدر ياخد قرار');
+  assert.equal(okDecide.status, 303, 'an account with requests:edit must be able to decide');
   } finally { await app.close(); }
 });
 
@@ -170,8 +170,8 @@ test('الفلوس: مسار الأدوية بيستخدم نفس معادلة �
           adminFeeBps: 0,
         });
         const line = lineShare(drug, packs);
-        assert.equal(line.unitShare, expected.patientShare, `${drug.trade_name}: تحمّل العبوة`);
-        assert.equal(line.share, expected.patientShare * packs, `${drug.trade_name}: تحمّل ${packs} عبوة`);
+  assert.equal(line.unitShare, expected.patientShare, `${drug.trade_name}: pack share`);
+  assert.equal(line.share, expected.patientShare * packs, `${drug.trade_name}: share for ${packs} pack(s)`);
         assert.equal(line.unitNet * packs, Number(drug.contract_price_piasters) * packs - line.share,
           `${drug.trade_name}: صافي السطر = محتسب − تحمّل`);
       }
@@ -192,7 +192,7 @@ test('الفلوس: مسار الأدوية بيستخدم نفس معادلة �
     const sumNet = items.reduce((s, it) => s + Number(it.net_piasters), 0);
     const sumShare = items.reduce((s, it) => s + Number(it.patient_share_piasters), 0);
     const sumContract = items.reduce((s, it) => s + Number(it.unit_contract_piasters) * Number(it.quantity), 0);
-    assert.equal(Number(claim.net_payable_piasters), sumNet, 'صافي المطالبة = مجموع صافي السطور');
-    assert.equal(sumNet + sumShare, sumContract, 'محتسب = تحمّل + صافي');
+  assert.equal(Number(claim.net_payable_piasters), sumNet, 'claim net = sum of line nets');
+  assert.equal(sumNet + sumShare, sumContract, 'calculated = share + net');
   } finally { await app.close(); }
 });

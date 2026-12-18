@@ -1,27 +1,27 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>الدفعات</h1>
-    <p class="muted">كل المبالغ اللي اتحوّلت لك أو لمستشفاك، مطابقة مع المطالبات.</p>
+    <h1>Payments</h1>
+    <p class="muted">Every amount transferred to you or your hospital, reconciled against claims.</p>
   </div>
-  <a class="btn btn-outline" href="/portal/claims">المطالبات</a>
+  <a class="btn btn-outline" href="/portal/claims">Claims</a>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">إجمالي المسدّد</div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
-  <div class="stat"><div class="label">عدد الدفعات</div><div class="value"><%= totals.batches_count || 0 %></div></div>
-  <div class="stat"><div class="label">إجمالي المستحق</div><div class="value sm num"><%= formatEGP(totals.net_total || 0) %></div></div>
-  <div class="stat"><div class="label">المتبقي</div><div class="value sm num"><%= formatEGP(totals.due_total || 0) %></div></div>
+  <div class="stat"><div class="label">Total paid</div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
+  <div class="stat"><div class="label">Payments</div><div class="value"><%= totals.batches_count || 0 %></div></div>
+  <div class="stat"><div class="label">Total due</div><div class="value sm num"><%= formatEGP(totals.net_total || 0) %></div></div>
+  <div class="stat"><div class="label">Remaining</div><div class="value sm num"><%= formatEGP(totals.due_total || 0) %></div></div>
 </div>
 
 <div class="card">
-  <h2>الدفعات المجمّعة</h2>
+  <h2>Batch payments</h2>
   <% if (!batches.length) { %>
-    <div class="empty">مفيش دفعات مجمّعة لسه.</div>
+    <div class="empty">No batch payments yet.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>الدفعة</th><th>التاريخ</th><th>مطالبات</th><th>الإجمالي</th><th>الطريقة</th><th>المرجع</th></tr></thead>
+      <thead><tr><th>Payment</th><th>Date</th><th>Claims</th><th>Total</th><th>Method</th><th>Reference</th></tr></thead>
       <tbody>
         <% batches.forEach((b) => { %>
         <tr>
@@ -40,13 +40,13 @@
 </div>
 
 <div class="card">
-  <h2>حركات السداد</h2>
+  <h2>Payment history</h2>
   <% if (!payments.length) { %>
-    <div class="empty">مفيش سداد مسجّل لسه.</div>
+    <div class="empty">No payments recorded yet.</div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>التاريخ</th><th>المطالبة</th><th>الخدمة</th><th>المبلغ</th><th>الطريقة</th><th>الدفعة</th></tr></thead>
+      <thead><tr><th>Date</th><th>Claim</th><th>Service</th><th>Amount</th><th>Method</th><th>Payment</th></tr></thead>
       <tbody>
         <% payments.forEach((p) => { %>
         <tr>
@@ -55,7 +55,7 @@
           <td><%= p.service_name %></td>
           <td class="num"><%= formatEGP(p.amount_piasters) %></td>
           <td><%= METHODS[p.method] || p.method %></td>
-          <td class="num"><%= p.batch_no || 'سداد فردي' %></td>
+          <td class="num"><%= p.batch_no || 'Single payment' %></td>
         </tr>
         <% }) %>
       </tbody>

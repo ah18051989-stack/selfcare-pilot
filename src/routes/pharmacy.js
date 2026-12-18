@@ -11,11 +11,11 @@ import {
 } from '../lib/dispense.js';
 
 const CLAIM_STATUS = {
-  received: 'بانتظار التسعير',
-  calculated: 'محسوبة',
-  partially_paid: 'مسددة جزئيًا',
-  paid: 'مسددة بالكامل',
-  rejected: 'مرفوضة',
+  received: 'Awaiting pricing',
+  calculated: 'Calculated',
+  partially_paid: 'Partially paid',
+  paid: 'Fully paid',
+  rejected: 'Rejected',
 };
 
 export default function pharmacyRoutes(db) {
@@ -26,10 +26,10 @@ export default function pharmacyRoutes(db) {
     && q.get(db, 'SELECT type FROM providers WHERE id = ?', user.provider_id)?.type === 'pharmacy';
 
   const requirePharmacist = (req) => {
-    if (!isPharmacist(req.user)) throw new HttpError(403, 'الصرف متاح لحساب صيدلية بس.');
+    if (!isPharmacist(req.user)) throw new HttpError(403, 'Dispensing is available to pharmacy accounts only.');
   };
 
-  // ===== كتالوج الأدوية (متاح لكل الحسابات) =====
+  // ===== Drug catalog (available to every account) =====
   r.get('/drugs', requirePerm('catalog', 'view'), (req, res) => {
     const term = String(req.query.q || '').trim();
     const rows = searchDrugs(db, term).map((d) => {
@@ -37,19 +37,19 @@ export default function pharmacyRoutes(db) {
       return { ...d, unitShare, packLabel: packLabel(d) };
     });
     res.render('pharmacy/drugs', {
-      title: 'كتالوج الأدوية', rows, term, DRUG_FORMS,
+      title: 'Drug catalog', rows, term, DRUG_FORMS,
       canSeeCost: ['provider', 'approvals', 'claims', 'admin'].includes(req.user.role),
     });
   });
 
-  // ===== سجل الصرف =====
+  // ===== Dispense log =====
   r.get('/dispense', requirePerm('pharmacy', 'view'), (req, res) => {
     const user = req.user;
     const filters = [];
     const params = [];
     if (isPharmacist(user)) { filters.push('d.pharmacy_id = ?'); params.push(user.provider_id); }
     else if (!['claims', 'admin', 'approvals'].includes(user.role)) {
-      throw new HttpError(403, 'سجل الصرف متاح للصيدلية وقسم الكليمز والإدارة.');
+      throw new HttpError(403, 'The dispense log is available to the pharmacy, Claims and administration.');
     }
     const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
     const rows = q.all(db, `
@@ -68,12 +68,12 @@ export default function pharmacyRoutes(db) {
         COALESCE(SUM(d.net_payable_piasters), 0) AS net
       FROM dispenses d ${where}`, ...params);
     res.render('pharmacy/dispenses', {
-      title: 'صرف الأدوية', rows, totals: totals || {}, CLAIM_STATUS,
+      title: 'Dispensing', rows, totals: totals || {}, CLAIM_STATUS,
       canDispense: isPharmacist(user),
     });
   });
 
-  // ===== شاشة الصرف =====
+  // ===== Dispense screen =====
   r.get('/dispense/new', requirePerm('pharmacy', 'create'), (req, res) => {
     requirePharmacist(req);
     const code = String(req.query.member || '').trim();
@@ -83,7 +83,7 @@ export default function pharmacyRoutes(db) {
     const drugs = searchDrugs(db, term).map((d) => ({ ...d, unitShare: lineShare(d, 1).unitShare, packLabel: packLabel(d), pack: computePack(d, { dosePerIntake: 1, timesPerDay: 1, days: 1 }) }));
     const recent = member
       ? q.all(db, `SELECT d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name AS pharmacy_name,
-                          GROUP_CONCAT(dr.trade_name, '، ' ORDER BY dr.trade_name) AS drugs
+                          GROUP_CONCAT(dr.trade_name, ', ' ORDER BY dr.trade_name) AS drugs
                    FROM dispenses d
                    JOIN providers p ON p.id = d.pharmacy_id
                    LEFT JOIN dispense_items di ON di.dispense_id = d.id
@@ -92,7 +92,7 @@ export default function pharmacyRoutes(db) {
                    GROUP BY d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name ORDER BY d.created_at DESC LIMIT 5`, member.id)
       : [];
     res.render('pharmacy/new', {
-      title: 'صرف أدوية', code, term, member, auths, drugs, recent,
+      title: 'Dispense drugs', code, term, member, auths, drugs, recent,
       DRUG_FORMS, PACK_TYPES, UNIT_LABELS,
       error: null, form: {},
     });
@@ -104,11 +104,11 @@ export default function pharmacyRoutes(db) {
       const code = String(req.body.member_code || '').trim();
       const member = code ? findMember(db, code) : null;
       return res.status(status).render('pharmacy/new', {
-        title: 'صرف أدوية', code, term: '', member,
+        title: 'Dispense drugs', code, term: '', member,
         auths: member ? activeAuths(db, member.id) : [],
         drugs: searchDrugs(db, '').map((d) => ({ ...d, unitShare: lineShare(d, 1).unitShare, packLabel: packLabel(d), pack: computePack(d, { dosePerIntake: 1, timesPerDay: 1, days: 1 }) })),
         recent: member ? q.all(db, `SELECT d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name AS pharmacy_name,
-                          GROUP_CONCAT(dr.trade_name, '، ' ORDER BY dr.trade_name) AS drugs
+                          GROUP_CONCAT(dr.trade_name, ', ' ORDER BY dr.trade_name) AS drugs
                    FROM dispenses d JOIN providers p ON p.id = d.pharmacy_id
                    LEFT JOIN dispense_items di ON di.dispense_id = d.id
                    LEFT JOIN drugs dr ON dr.id = di.drug_id
@@ -120,39 +120,39 @@ export default function pharmacyRoutes(db) {
 
     const member = findMember(db, req.body.member_code);
     if (!member) {
-      return back('كود المشترك غير موجود أو مش مفعّل. راجع الرقم الوظيفي (مثال: EMP-1001) أو ايميل المشترك وحاول تاني.', 400);
+      return back('Member code not found or not active. Check the employee number (for example EMP-1001) or the member email and try again.', 400);
     }
 
     const raw = req.body.drug_ids;
     const drugIds = [...new Set((Array.isArray(raw) ? raw : [raw])
       .flatMap((v) => String(v == null ? '' : v).split(','))
       .map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-    if (!drugIds.length) return back('اختار دواء واحد على الأقل.');
+    if (!drugIds.length) return back('Select at least one drug.');
 
     const lines = [];
     for (const drugId of drugIds) {
       const drug = loadDrug(db, drugId);
-      if (!drug) return back('فيه دواء غير متاح في الاختيار.');
+      if (!drug) return back('A selected drug is not available.');
       const dosePerIntake = Number(req.body[`dose_${drugId}`]) || 1;
       const timesPerDay = Number(req.body[`times_${drugId}`]) || 1;
       const days = Number(req.body[`days_${drugId}`]) || 1;
       if (dosePerIntake <= 0 || timesPerDay <= 0 || days <= 0) {
-        return back('الجرعة وعدد المرات وعدد الأيام لازم يكونوا أكبر من صفر.');
+        return back('Dose, times per day and days must all be greater than zero.');
       }
       lines.push({ drug, dosePerIntake, timesPerDay, days });
     }
 
-    const preAuthId = req.body.pre_auth_id ? id(req.body.pre_auth_id, { field: 'الموافقة المسبقة' }) : null;
+    const preAuthId = req.body.pre_auth_id ? id(req.body.pre_auth_id, { field: 'pre-approval' }) : null;
     const note = String(req.body.note || '').trim().slice(0, 300) || null;
 
-    // تنبيه الصرف الحديث لنفس الدواء (مسموح بعد التأكيد)
+    // Recent dispense warning for the same drug (allowed after confirmation)
     const warnings = [];
     for (const { drug } of lines) {
       const recentSame = recentDrugDispense(db, member.id, drug.id, 7);
-      if (recentSame) warnings.push(`${drug.trade_name} اتصرف قبل كده في ${recentSame.dispense_no} (${String(recentSame.created_at).slice(0, 10)}).`);
+      if (recentSame) warnings.push(`${drug.trade_name} was dispensed before on ${recentSame.dispense_no} (${String(recentSame.created_at).slice(0, 10)}).`);
     }
     if (warnings.length && req.body.confirm_recent !== '1') {
-      return back(`تنبيه: ${warnings.join(' ')} لو متأكد إن الصرف صح، علّم على «تأكيد الصرف» وحاول تاني.`, 409);
+      return back(`Warning: ${warnings.join(' ')} If you are sure the dispense is correct, tick "Confirm dispense" and try again.`, 409);
     }
 
     let result;
@@ -161,21 +161,21 @@ export default function pharmacyRoutes(db) {
         member, pharmacyId: req.user.provider_id, pharmacistId: req.user.id, lines, preAuthId, note,
       }));
     } catch (err) {
-      return back(err.message || 'تعذّر تسجيل الصرف.', err.status || 400);
+      return back(err.message || 'The dispense could not be recorded.', err.status || 400);
     }
 
-    setFlash(db, req, `تم الصرف ${result.dispenseNo} — تحمّل المشترك ${formatEGP(result.totalShare)}، والمطالبة ${result.claimNo}.`);
+    setFlash(db, req, `Dispensed ${result.dispenseNo} — member share ${formatEGP(result.totalShare)}, claim ${result.claimNo}.`);
     res.redirect(303, `/dispense/${result.id}`);
   });
 
-  // ===== إيصال الصرف =====
+  // ===== Dispense receipt =====
   r.get('/dispense/:id', requirePerm('pharmacy', 'view'), (req, res) => {
-    const did = id(req.params.id, { field: 'الصرف' });
+    const did = id(req.params.id, { field: 'dispense' });
     const row = loadDispense(db, did);
-    if (!row) throw new HttpError(404, 'الصرف غير موجود.');
+    if (!row) throw new HttpError(404, 'Dispense not found.');
     const user = req.user;
-    if (user.role === 'member' && Number(row.member_id) !== Number(user.id)) throw new HttpError(404, 'الصرف غير موجود.');
-    if (isPharmacist(user) && Number(row.pharmacy_id) !== Number(user.provider_id)) throw new HttpError(404, 'الصرف غير موجود.');
+    if (user.role === 'member' && Number(row.member_id) !== Number(user.id)) throw new HttpError(404, 'Dispense not found.');
+    if (isPharmacist(user) && Number(row.pharmacy_id) !== Number(user.provider_id)) throw new HttpError(404, 'Dispense not found.');
     const items = dispenseItems(db, did);
     res.render('pharmacy/detail', {
       title: row.dispense_no, row, items, CLAIM_STATUS,
@@ -183,12 +183,12 @@ export default function pharmacyRoutes(db) {
     });
   });
 
-  // ===== صرف المشترك =====
+  // ===== Member dispenses =====
   r.get('/member/dispenses', requirePerm('pharmacy', 'view'), (req, res) => {
-    if (req.user.role !== 'member') throw new HttpError(403, 'الصفحة دي للمشترك.');
+    if (req.user.role !== 'member') throw new HttpError(403, 'This page is for members.');
     const rows = q.all(db, `
       SELECT d.*, p.name AS pharmacy_name, c.claim_no, pa.auth_no,
-             GROUP_CONCAT(dr.trade_name || ' ×' || CAST(di.quantity AS TEXT), '، ' ORDER BY dr.trade_name) AS drugs
+             GROUP_CONCAT(dr.trade_name || ' ×' || CAST(di.quantity AS TEXT), ', ' ORDER BY dr.trade_name) AS drugs
       FROM dispenses d
       JOIN providers p ON p.id = d.pharmacy_id
       LEFT JOIN claims c ON c.id = d.claim_id
@@ -201,7 +201,7 @@ export default function pharmacyRoutes(db) {
         COALESCE(SUM(patient_share_piasters), 0) AS share,
         COALESCE(SUM(total_public_piasters), 0) AS public_total
       FROM dispenses WHERE member_id = ?`, req.user.id);
-    res.render('member/dispenses', { title: 'صرفاتي', rows, totals: totals || {}, CLAIM_STATUS });
+    res.render('member/dispenses', { title: 'My dispenses', rows, totals: totals || {}, CLAIM_STATUS });
   });
 
   return r;

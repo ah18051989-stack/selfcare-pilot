@@ -23,7 +23,7 @@ export function audit(db, actorId, action, entity, entityId, details) {
     details ? JSON.stringify(details) : null, nowIso());
 }
 
-// إشعار حسابات مقدم الخدمة (والحساب الأب لو الطبيب تابع لمستشفى)
+// Notify the provider accounts (and the parent account when the doctor belongs to a hospital)
 export function notifyProvider(db, providerId, payload, { includeParent = true } = {}) {
   if (!providerId) return;
   const ids = [Number(providerId)];
