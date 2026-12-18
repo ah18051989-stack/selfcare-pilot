@@ -1259,4 +1259,6 @@ export default {
   'admin.test_as_provider': 'Test as a provider',
   'admin.a_switch_to_a_provider_to_open_their_screens_and_crea': 'Switch to a provider to open their screens and create on their behalf.',
   'admin.choose_a_provider': 'Choose a provider',
+  'msg.choose_the_provider_this_encounter_belongs_to': 'Choose the provider this encounter belongs to.',
+  'msg.only_an_administrator_can_switch_provider_context': 'Only an administrator can switch provider context.',
 };

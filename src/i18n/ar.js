@@ -1259,4 +1259,6 @@ export default {
   'admin.test_as_provider': 'الاختبار كمقدم خدمة',
   'admin.a_switch_to_a_provider_to_open_their_screens_and_crea': 'بدّل لمقدم خدمة عشان تفتح شاشاته وتنشئ بالنيابة عنه.',
   'admin.choose_a_provider': 'اختار مقدم خدمة',
+  'msg.choose_the_provider_this_encounter_belongs_to': 'اختار مقدم الخدمة اللي الكشف بيتبعه.',
+  'msg.only_an_administrator_can_switch_provider_context': 'التبديل بين مقدمي الخدمة متاح للأدمن بس.',
 };
