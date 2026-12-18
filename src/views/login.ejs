@@ -3,7 +3,7 @@
   <div class="card login-card">
     <div class="login-head">
       <div>
-        <img class="login-logo" src="/static/brand/elaraby-logo.png?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : 'dev' %>" alt="Elaraby Healthcare">
+        <img class="login-logo" src="/static/brand/elaraby-logo.png?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : 'dev' %>" alt="<%= t('app.name') %>">
         <p class="pilot-note-ar" dir="rtl" lang="ar">نظام تجريبي تعليمي — لا يدعم أي أنشطة تجارية أو دعائية</p>
         <p class="muted"><%= t('login.subtitle') %></p>
       </div>
@@ -25,20 +25,20 @@
     <p class="muted small"><%= t('app.disclaimer') %></p>
     <% if (showDemoHint) { %>
     <details class="demo-accounts">
-      <summary>Demo accounts (staff password: Pilot@12345)</summary>
+      <summary><%= t('login.demo_summary') %></summary>
       <ul>
-        <li><code>admin@demo.local</code> — Administrator</li>
-        <li><code>approvals@demo.local</code> — Approvals</li>
-        <li><code>claims@demo.local</code> — Claims</li>
-        <li><code>member@demo.local</code> — Member</li>
+        <li><code>admin@demo.local</code> — <%= t('role.admin') %></li>
+        <li><code>approvals@demo.local</code> — <%= t('role.approvals') %></li>
+        <li><code>claims@demo.local</code> — <%= t('role.claims') %></li>
+        <li><code>member@demo.local</code> — <%= t('role.member') %></li>
       </ul>
-      <p class="muted small" style="margin-top:.6rem">Provider accounts (password: Provider@2026)</p>
+      <p class="muted small" style="margin-top:.6rem"><%= t('login.demo_provider_note') %></p>
       <ul>
         <li><code>hospital@demo.local</code> — Nile Specialist Hospital</li>
         <li><code>doctor.ortho@demo.local</code> — Dr. Ahmed Samir (Orthopedics)</li>
         <li><code>doctor.internal@demo.local</code> — Dr. Mona Fathy (Internal Medicine)</li>
       </ul>
-      <p class="muted small">Demo data for the pilot only. Change the passwords before any real use.</p>
+      <p class="muted small"><%= t('login.demo_warning') %></p>
     </details>
     <% } %>
   </div>

@@ -35,10 +35,10 @@
   var isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var isAndroid = /Android/i.test(ua);
   var manualHint = isIos
-    ? 'To install: tap Share, then "Add to Home Screen".'
+    ? <%= JSON.stringify(t('install.manual_ios')) %>
     : isAndroid
-      ? 'To install: open the browser menu (⋮), then "Add to home screen" → "Install app".'
-      : 'To install: use your browser menu → "Install app" (or "Add to Home screen").';
+      ? <%= JSON.stringify(t('install.manual_android')) %>
+      : <%= JSON.stringify(t('install.manual_other')) %>;
 
   var deferred = null;
 
@@ -51,7 +51,7 @@
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
     deferred = event;
-    if (hint) hint.textContent = 'Add the app to your home screen and open it full screen.';
+    if (hint) hint.textContent = <%= JSON.stringify(t('install.hint')) %>;
     if (btn) btn.hidden = false;
     banner.hidden = false;
   });

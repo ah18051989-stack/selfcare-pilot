@@ -102,4 +102,10 @@ export default {
   "install.hint": "Add the app to your home screen and open it full screen.",
   "install.button": "Install app",
   "install.dismiss": "Not now",
+  "install.manual_ios": "To install: tap Share, then \"Add to Home Screen\".",
+  "install.manual_android": "To install: open the browser menu (⋮), then \"Add to home screen\" → \"Install app\".",
+  "install.manual_other": "To install: use your browser menu → \"Install app\" (or \"Add to Home screen\").",
+  "login.demo_summary": "Demo accounts (staff password: Pilot@12345)",
+  "login.demo_provider_note": "Provider accounts (password: Provider@2026)",
+  "login.demo_warning": "Demo data for the pilot only. Change the passwords before any real use.",
 };
