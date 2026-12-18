@@ -108,6 +108,7 @@ const COLUMN_UPGRADES = [
   ['providers', 'specialty', 'TEXT'],
   ['providers', 'specialty_id', 'INTEGER'],
   ['visits', 'specialty_id', 'INTEGER'],
+  ['visits', 'coverage', "TEXT NOT NULL DEFAULT 'chargeable'"],
   ['visits', 'follow_up_of_visit_id', 'INTEGER'],
   ['approval_requests', 'coverage', "TEXT NOT NULL DEFAULT 'chargeable'"],
   ['claims', 'coverage', "TEXT NOT NULL DEFAULT 'chargeable'"],
