@@ -1,7 +1,7 @@
 /* SelfCare Platform service worker.
    Static assets: cache-first. Pages: network-first with an offline fallback.
    Never caches POST requests, /healthz, or anything outside GET. */
-const VERSION = 'selfcare-v1';
+const VERSION = 'selfcare-__BUILD__';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = '/offline';
