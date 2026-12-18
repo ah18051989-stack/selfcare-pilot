@@ -27,7 +27,7 @@ test('PWA: the manifest is served as JSON with the installable icon set', async 
     assert.match(res.headers.get('content-type') || '', /manifest\+json/);
     const manifest = await res.json();
     assert.equal(manifest.name, 'Elaraby Healthcare');
-    assert.equal(manifest.short_name, 'Elaraby');
+    assert.equal(manifest.short_name, 'Elaraby Healthcare');
     assert.equal(manifest.display, 'standalone');
     assert.equal(manifest.start_url, '/');
     assert.equal(manifest.lang, 'en');

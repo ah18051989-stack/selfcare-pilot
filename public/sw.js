@@ -10,8 +10,8 @@ const PRECACHE = [
   OFFLINE_URL,
   '/static/styles.css',
   '/static/app.js',
-  '/static/icons/icon-192.png',
-  '/static/icons/icon-512.png',
+  '/static/icons/icon-192-v2.png',
+  '/static/icons/icon-512-v2.png',
   '/manifest.webmanifest',
 ];
 
