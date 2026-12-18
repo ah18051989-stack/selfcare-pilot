@@ -341,6 +341,27 @@ export default function adminRoutes(db) {
     res.redirect(303, `/admin/policies/${pid}`);
   });
 
+  // إنشاء مشترك جديد على الوثيقة بباسورد افتراضي (Member@2026)
+  r.post('/policies/:id/members/new', requirePerm('policies', 'edit'), async (req, res) => {
+    const pid = id(req.params.id, { field: 'policy' });
+    const policy = q.get(db, 'SELECT * FROM policies WHERE id = ?', pid);
+    if (!policy) throw new HttpError(404, 'Policy not found.');
+    const fullName = text(req.body.full_name, { field: 'member name', max: 120, min: 3 });
+    const email = text(req.body.email, { field: 'email', max: 120, min: 5 }).toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, 'Write a valid email address.');
+    if (q.get(db, 'SELECT id FROM users WHERE email = ?', email)) throw new HttpError(400, 'The email address is already in use.');
+    const employeeNo = text(req.body.employee_no, { field: 'employee number', max: 40 }) || null;
+    const gender = req.body.gender ? oneOf(req.body.gender, ['male', 'female'], { field: 'gender' }) : null;
+    const password = 'Member@2026';
+    const hash = await hashPassword(password);
+    const ins = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, policy_id, gender, locale, created_at)
+                           VALUES (?,?,?,'member',?,?,?, 'ar', ?)`,
+      email, hash, fullName, employeeNo, pid, gender, nowIso());
+    audit(db, req.user.id, 'member.created', 'user', ins.lastId, { email, policy_id: pid });
+    setFlash(db, req, `${fullName} was created on this policy. The default password is ${password}.`);
+    res.redirect(303, `/admin/policies/${pid}`);
+  });
+
   r.post('/policies/:id/members/:memberId/unlink', requirePerm('policies', 'edit'), (req, res) => {
     const pid = id(req.params.id, { field: 'policy' });
     const memberId = id(req.params.memberId, { field: 'member' });

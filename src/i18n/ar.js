@@ -983,4 +983,9 @@ export default {
   "provider_rates.tax": "الضرائب %",
   "provider_rates.contract_discount": "خصم التعاقد %",
   "settle.charges_hint": "المصاريف الإدارية والضرائب بنسبة عقد مقدم الخدمة على الصافي بعد خصم التعاقد وتحمّل المريض، ومش بتأثر على رصيد المشترك.",
+  "policy.create_member": "إنشاء مشترك جديد على الوثيقة",
+  "policy.member_name": "اسم المشترك",
+  "policy.employee_no_optional": "رقم الموظف (اختياري)",
+  "policy.create_member_btn": "إنشاء المشترك",
+  "policy.create_member_hint": "المشترك الجديد بيدخل بالإيميل اللي هتكتبه هنا وبالباسورد الافتراضي Member@2026، ويقدر يغيّره بعد كده.",
 };

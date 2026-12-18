@@ -983,4 +983,9 @@ export default {
   "provider_rates.tax": "Tax %",
   "provider_rates.contract_discount": "Contract discount %",
   "settle.charges_hint": "The admin fee and tax are the provider contract rates on the net after contract discount and patient share; they do not touch the member balance.",
+  "policy.create_member": "Create a new member on this policy",
+  "policy.member_name": "Member name",
+  "policy.employee_no_optional": "Employee no. (optional)",
+  "policy.create_member_btn": "Create member",
+  "policy.create_member_hint": "The new member signs in with the email you write here and the default password Member@2026, and can change it later.",
 };
