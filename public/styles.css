@@ -619,3 +619,6 @@ h1 { overflow-wrap: anywhere; }
 /* The action column holds a small button: keep it inside its cell instead of clipping. */
 .table-wrap th:last-child, .table-wrap td:last-child { min-width: 5.2rem; }
 .table-wrap td:last-child .btn { padding-inline: .5rem; }
+
+/* Badges inside table cells may wrap: a full Arabic status label is longer than an English one. */
+.table-wrap td .badge { white-space: normal; }

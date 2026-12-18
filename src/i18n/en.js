@@ -225,4 +225,9 @@ export default {
   "method.cash": "Cash",
   "common.review": "Review",
   "common.view": "View",
+  "approvals_list.subtitle": "Review the medical recommendation and the share calculation before approving, rejecting or requesting documents.",
+  "claims_list.subtitle": "Claims arriving from Approvals: pricing, contract discount, admin fee, patient share, then payment.",
+  "approvals_detail.submitted_by_on": "Submitted by",
+  "approvals_detail.on": "on",
+  "approvals_detail.recorded_via_label": "recorded via",
 };

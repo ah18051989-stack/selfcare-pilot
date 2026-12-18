@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1><%= t('approvals_list.approval_requests') %></h1>
-    <p class="muted">Review the medical recommendation and the share calculation before approving, rejecting or requesting documents.</p>
+    <p class="muted"><%= t('approvals_list.subtitle') %></p>
   </div>
   <% if (can('preauth', 'create')) { %>
   <div class="actions-row">

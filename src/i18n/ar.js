@@ -225,4 +225,9 @@ export default {
   "method.cash": "نقدي",
   "common.review": "مراجعة",
   "common.view": "عرض",
+  "approvals_list.subtitle": "راجع التوصية الطبية وحساب التحمّل قبل الموافقة أو الرفض أو طلب مستندات.",
+  "claims_list.subtitle": "مطالبات واردة من الموافقات: التسعير، خصم العقد، الرسوم الإدارية، تحمّل المريض، ثم السداد.",
+  "approvals_detail.submitted_by_on": "مقدَّم من",
+  "approvals_detail.on": "في",
+  "approvals_detail.recorded_via_label": "مسجّل عبر",
 };

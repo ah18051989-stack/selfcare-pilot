@@ -2,9 +2,9 @@
 <div class="page-head">
   <div>
     <h1><%= t('approvals_detail.request') %> <span class="num"><%= request.request_no %></span></h1>
-    <p class="muted">Submitted by <%= request.member_name %><% if (request.employee_no) { %> — employee no. <span class="num"><%= request.employee_no %></span><% } %> on <%= formatDateTime(request.created_at) %>
+    <p class="muted"><%= t('approvals_detail.submitted_by_on') %> <%= request.member_name %><% if (request.employee_no) { %> <%= t('approvals_detail.employee_no') %> <span class="num"><%= request.employee_no %></span><% } %> <%= t('approvals_detail.on') %> <%= formatDateTime(request.created_at) %>
       <% if (request.source === 'provider') { %>
-        — <span class="badge info">recorded via <%= request.provider_name %><%= request.created_by_name ? ' (' + request.created_by_name + ')' : '' %></span>
+        — <span class="badge info"><%= t('approvals_detail.recorded_via_label') %> <%= request.provider_name %><%= request.created_by_name ? ' (' + request.created_by_name + ')' : '' %></span>
       <% } %>
     </p>
   </div>
