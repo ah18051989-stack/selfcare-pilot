@@ -26,14 +26,17 @@ const CODE_MAP = {
   '40001': 'SQLITE_BUSY',
 };
 
-const client = new pg.Client({ connectionString, keepAlive: true });
 let connecting = null;
 let broken = null;
+const client = new pg.Client({ connectionString, keepAlive: true });
+client.on('error', (e) => { broken = e; });
 
 async function ensure() {
   if (broken) throw broken;
   if (!connecting) {
-    connecting = client.connect().catch((e) => { broken = e; connecting = null; throw e; });
+    connecting = client.connect()
+      .then(() => client.query("SET lock_timeout = '30s'; SET idle_in_transaction_session_timeout = '120s'; SET statement_timeout = '120s'"))
+      .catch((e) => { broken = e; connecting = null; throw e; });
   }
   await connecting;
 }
@@ -52,10 +55,18 @@ function reply(seq, obj) {
   Atomics.notify(ctrl, 0);
 }
 
+let inTx = false;
+const DDL = /^\s*(TRUNCATE|DROP|ALTER|CREATE)\b/i;
+
 parentPort.on('message', async (msg) => {
   const { seq, sql, params } = msg;
   try {
     await ensure();
+    const head = sql.trim().slice(0, 8).toUpperCase();
+    // معاملة اتسابت مفتوحة من خطوة سابقة: بنرجّعها قبل أي DDL عشان ماتقفلش الجداول
+    if (inTx && DDL.test(sql)) { await client.query('ROLLBACK'); inTx = false; }
+    if (head === 'BEGIN') inTx = true;
+    else if (head === 'COMMIT' || head === 'ROLLBACK') inTx = false;
     const res = await client.query(sql, params && params.length ? params : undefined);
     reply(seq, { ok: true, rows: res.rows || [], rowCount: typeof res.rowCount === 'number' ? res.rowCount : 0 });
   } catch (e) {

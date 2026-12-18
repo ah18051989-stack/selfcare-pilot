@@ -57,7 +57,7 @@ export default function paymentRoutes(db) {
         COALESCE(SUM(c.net_payable_piasters - c.paid_piasters), 0) AS due
       FROM providers p
       LEFT JOIN claims c ON c.provider_id = p.id AND c.status IN ('calculated','partially_paid')
-      GROUP BY p.id HAVING claims_count > 0
+      GROUP BY p.id HAVING COUNT(c.id) > 0
       ORDER BY due DESC`);
     res.render('payments/index', {
       title: 'الدفع',

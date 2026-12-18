@@ -25,7 +25,7 @@ export function activeAuths(db, memberId) {
                           LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
                           LEFT JOIN services s ON s.id = ps.service_id
                           WHERE pa.member_id = ? AND pa.status = 'active'
-                          GROUP BY pa.id
+                          GROUP BY pa.id, p.name
                           ORDER BY CASE pa.kind WHEN 'chronic' THEN 0 ELSE 1 END, pa.valid_to ASC`, memberId);
   return rows.map((a) => ({ ...a, state: authState(a) })).filter((a) => a.state === 'active');
 }

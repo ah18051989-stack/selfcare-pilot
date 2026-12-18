@@ -51,7 +51,7 @@ export default function memberRoutes(db) {
                              LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
                              LEFT JOIN services s ON s.id = ps.service_id
                              WHERE pa.member_id = ?
-                             GROUP BY pa.id ORDER BY pa.valid_to DESC LIMIT 10`, req.user.id);
+                             GROUP BY pa.id, p.name ORDER BY pa.valid_to DESC LIMIT 10`, req.user.id);
     const appointments = q.all(db, `SELECT a.*, p.name AS provider_name, s.name AS service_name
                                     FROM appointments a
                                     JOIN providers p ON p.id = a.provider_id
@@ -78,7 +78,7 @@ export default function memberRoutes(db) {
                                           LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
                                           LEFT JOIN services s ON s.id = ps.service_id
                                           WHERE pa.member_id = ? AND pa.status = 'active'
-                                          GROUP BY pa.id ORDER BY pa.valid_to ASC`, memberId)
+                                          GROUP BY pa.id, p.name ORDER BY pa.valid_to ASC`, memberId)
     .map((a) => ({ ...a, state: authState(a) }))
     .filter((a) => a.state === 'active');
 

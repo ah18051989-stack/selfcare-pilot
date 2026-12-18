@@ -112,7 +112,7 @@ export default function portalRoutes(db) {
                              LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
                              LEFT JOIN services s ON s.id = ps.service_id
                              WHERE pa.status = 'active' AND (pa.provider_id IN (${m}) OR pa.provider_id IS NULL)
-                             GROUP BY pa.id ORDER BY pa.valid_to ASC LIMIT 8`, ...scope);
+                             GROUP BY pa.id, u.full_name, u.employee_no ORDER BY pa.valid_to ASC LIMIT 8`, ...scope);
     const appointments = q.all(db, `SELECT a.*, u.full_name AS member_name, s.name AS service_name
                                     FROM appointments a
                                     JOIN users u ON u.id = a.member_id

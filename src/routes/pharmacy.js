@@ -89,7 +89,7 @@ export default function pharmacyRoutes(db) {
                    LEFT JOIN dispense_items di ON di.dispense_id = d.id
                    LEFT JOIN drugs dr ON dr.id = di.drug_id
                    WHERE d.member_id = ?
-                   GROUP BY d.id ORDER BY d.created_at DESC LIMIT 5`, member.id)
+                   GROUP BY d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name ORDER BY d.created_at DESC LIMIT 5`, member.id)
       : [];
     res.render('pharmacy/new', {
       title: 'صرف أدوية', code, term, member, auths, drugs, recent,
@@ -112,7 +112,7 @@ export default function pharmacyRoutes(db) {
                    FROM dispenses d JOIN providers p ON p.id = d.pharmacy_id
                    LEFT JOIN dispense_items di ON di.dispense_id = d.id
                    LEFT JOIN drugs dr ON dr.id = di.drug_id
-                   WHERE d.member_id = ? GROUP BY d.id ORDER BY d.created_at DESC LIMIT 5`, member.id) : [],
+                   WHERE d.member_id = ? GROUP BY d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name ORDER BY d.created_at DESC LIMIT 5`, member.id) : [],
         DRUG_FORMS, PACK_TYPES, UNIT_LABELS,
         error, form: req.body,
       });
@@ -196,7 +196,7 @@ export default function pharmacyRoutes(db) {
       LEFT JOIN dispense_items di ON di.dispense_id = d.id
       LEFT JOIN drugs dr ON dr.id = di.drug_id
       WHERE d.member_id = ?
-      GROUP BY d.id ORDER BY d.created_at DESC, d.id DESC`, req.user.id);
+      GROUP BY d.id, p.name, c.claim_no, pa.auth_no ORDER BY d.created_at DESC, d.id DESC`, req.user.id);
     const totals = q.get(db, `SELECT COUNT(*) AS total,
         COALESCE(SUM(patient_share_piasters), 0) AS share,
         COALESCE(SUM(total_public_piasters), 0) AS public_total
