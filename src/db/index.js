@@ -180,6 +180,24 @@ const COLUMN_UPGRADES = [
   ['users', 'drug_loading_bps', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
+// قواعد تعارض التشخيصات الافتراضية: تُضاف لو مش موجودة، من غير ما تلمس قاعدة عدّلها المستخدم
+const DEFAULT_DIAGNOSIS_CONFLICTS = [
+  ['E10.9', 'E11.9', 'Type 1 diabetes (E10.9) and type 2 diabetes (E11.9) cannot both be recorded on the same encounter.',
+    'سكري نوع 1 (E10.9) ونوع 2 (E11.9) مش ممكن يتسجلوا في نفس الكشف — راجع التشخيص.'],
+  ['I10', 'I95.9', 'Hypertension (I10) and hypotension (I95.9) cannot both be recorded on the same encounter.',
+    'ضغط عالي (I10) وضغط واطي (I95.9) مش ممكن يتسجلوا في نفس الكشف — راجع التشخيص.'],
+];
+
+function seedDiagnosisConflicts(db) {
+  for (const [a, b, en, ar] of DEFAULT_DIAGNOSIS_CONFLICTS) {
+    const row = q.get(db, 'SELECT id FROM diagnosis_conflicts WHERE code_a = ? AND code_b = ?', a, b);
+    if (!row) {
+      q.run(db, `INSERT INTO diagnosis_conflicts (code_a, code_b, reason_en, reason_ar, active, created_at)
+                 VALUES (?,?,?,?,1,?)`, a, b, en, ar, new Date().toISOString());
+    }
+  }
+}
+
 export function migrate(db) {
   const schema = fs.readFileSync(path.join(here, 'schema.sql'), 'utf8');
   if (db.driver === 'pg') {
@@ -189,6 +207,8 @@ export function migrate(db) {
     const applied = (db.query('SELECT value FROM schema_meta WHERE key = $1', ['schema']).rows[0] || {}).value;
     if (applied === hash && !db.forceRebuild) {
       if (db.resetOnMigrate) db.exec(`TRUNCATE ${ALL_TABLES.join(', ')} RESTART IDENTITY CASCADE;`);
+      // قاعدة شغالة بالفعل: نتأكد بس إن قواعد التعارض موجودة (رخيص، وبيسكت لو الجداول لسه مش موجودة)
+      try { seedDiagnosisConflicts(db); } catch { /* الجداول هتتعمل في النشر اللي بعده */ }
       return;
     }
     if (db.resetOnMigrate) db.exec(`DROP TABLE IF EXISTS ${ALL_TABLES.join(', ')} CASCADE;`);
@@ -221,6 +241,7 @@ export function migrate(db) {
     db.exec("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','approvals','claims','member','provider','policy_owner'));");
     for (const st of rest) db.exec(`${st};`);
     db.exec(`INSERT INTO schema_meta (key, value) VALUES ('schema', '${hash}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;`);
+    seedDiagnosisConflicts(db);
     return;
   }
   // 1) الجداول بس الأول: الفهارس بتشاور على أعمدة جديدة، ومينفعش تتعمل قبل الترقية
@@ -229,21 +250,8 @@ export function migrate(db) {
   upgradeTable(db, schema, 'providers', "'doctor'", { stripSelfFk: true });
   upgradeTable(db, schema, 'approval_requests', 'estimated_amount_piasters >= 0');
   for (const [table, column, definition] of COLUMN_UPGRADES) addColumn(db, table, column, definition);
+  seedDiagnosisConflicts(db);
 
-  // قواعد تعارض التشخيصات الافتراضية: تُضاف لو مش موجودة، من غير ما تلمس قاعدة عدّلها المستخدم
-  const conflicts = [
-    ['E10.9', 'E11.9', 'Type 1 diabetes (E10.9) and type 2 diabetes (E11.9) cannot both be recorded on the same encounter.',
-      'سكري نوع 1 (E10.9) ونوع 2 (E11.9) مش ممكن يتسجلوا في نفس الكشف — راجع التشخيص.'],
-    ['I10', 'I95.9', 'Hypertension (I10) and hypotension (I95.9) cannot both be recorded on the same encounter.',
-      'ضغط عالي (I10) وضغط واطي (I95.9) مش ممكن يتسجلوا في نفس الكشف — راجع التشخيص.'],
-  ];
-  for (const [a, b, en, ar] of conflicts) {
-    const row = q.get(db, 'SELECT id FROM diagnosis_conflicts WHERE code_a = ? AND code_b = ?', a, b);
-    if (!row) {
-      q.run(db, `INSERT INTO diagnosis_conflicts (code_a, code_b, reason_en, reason_ar, active, created_at)
-                 VALUES (?,?,?,?,1,?)`, a, b, en, ar, new Date().toISOString());
-    }
-  }
   // 2) الفهارس بعد ما الأعمدة والجداول بقت بالشكل الجديد
   db.exec(schema);
 }
