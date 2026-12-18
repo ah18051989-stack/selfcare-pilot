@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= title %> | SelfCare Platform</title>
+  <title><%= title %> | Elaraby Healthcare</title>
   <link rel="stylesheet" href="/static/styles.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : 'dev' %>">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0b5563">
-  <meta name="application-name" content="SelfCare">
+  <meta name="theme-color" content="#004B93">
+  <meta name="application-name" content="Elaraby">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="SelfCare">
+  <meta name="apple-mobile-web-app-title" content="Elaraby">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
@@ -25,7 +25,7 @@
     <a class="brand" href="<%= ROLE_HOME[user.role] %>">
       <span class="brand-mark">+</span>
       <span class="brand-text">
-        <strong>SelfCare</strong>
+        <strong>Elaraby</strong>
         <small><%= user.role === 'provider' && user.provider_name ? user.provider_name : 'Pilot' %></small>
       </span>
     </a>

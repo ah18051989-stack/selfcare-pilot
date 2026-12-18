@@ -1,6 +1,7 @@
 :root {
-  --brand: #0b5563;
-  --brand-2: #0f7d8c;
+  --brand: #004B93;
+  --brand-2: #003A73;
+  --brand-soft: #E8F0F9;
   --ink: #16232b;
   --muted: #64748b;
   --line: #e2e8ec;
@@ -12,7 +13,7 @@
   --warn-bg: #fdf3dc;
   --bad: #a52121;
   --bad-bg: #fdeaea;
-  --info: #0b5563;
+  --info: #004B93;
   --info-bg: #e5f1f3;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(16, 40, 50, .06), 0 8px 24px rgba(16, 40, 50, .05);

@@ -26,8 +26,8 @@ test('PWA: the manifest is served as JSON with the installable icon set', async 
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type') || '', /manifest\+json/);
     const manifest = await res.json();
-    assert.equal(manifest.name, 'SelfCare Platform');
-    assert.equal(manifest.short_name, 'SelfCare');
+    assert.equal(manifest.name, 'Elaraby Healthcare');
+    assert.equal(manifest.short_name, 'Elaraby');
     assert.equal(manifest.display, 'standalone');
     assert.equal(manifest.start_url, '/');
     assert.equal(manifest.lang, 'en');
@@ -86,6 +86,7 @@ test('PWA: every page carries the manifest, the theme colour and the install ban
     const home = await fetch(`${app.base}/`);
     const homeHtml = await home.text();
     assert.ok(homeHtml.includes('id="pwa-install"'), 'the install banner is in the layout');
+    assert.ok(homeHtml.includes('Elaraby Healthcare'), 'the brand name is on the page');
     assert.ok(homeHtml.includes("navigator.serviceWorker.register('/sw.js')"), 'the worker is registered');
   } finally { await app.close(); }
 });

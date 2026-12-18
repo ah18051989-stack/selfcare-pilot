@@ -99,7 +99,7 @@ export function createApp({ db, config }) {
     res.locals.unread = req.user ? unreadCount(db, req.user.id) : 0;
     res.locals.nav = req.user ? buildNav(db, req.user, req.path) : [];
     res.locals.appVersion = pkg.version;
-    res.locals.title = 'SelfCare Platform';
+    res.locals.title = 'Elaraby Healthcare';
     res.locals.showDemoHint = config.nodeEnv !== 'production';
     res.locals.tone = (status) => TONE[status] || 'info';
     next();

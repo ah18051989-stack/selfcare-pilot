@@ -45,7 +45,7 @@ if (stillDefault.length) {
 
 const app = createApp({ db, config });
 const server = app.listen(config.port, () => {
-  console.log(`SelfCare platform (pilot) listening on port ${config.port}`);
+  console.log(`Elaraby Healthcare (pilot) listening on port ${config.port}`);
   console.log(`Database: ${db.driver === 'pg' ? 'Postgres (DATABASE_URL)' : config.dbPath}`);
 });
 

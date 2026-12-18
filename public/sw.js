@@ -1,4 +1,4 @@
-/* SelfCare Platform service worker.
+/* Elaraby Healthcare service worker.
    Static assets: cache-first. Pages: network-first with an offline fallback.
    Never caches POST requests, /healthz, or anything outside GET. */
 const VERSION = 'selfcare-__BUILD__';
