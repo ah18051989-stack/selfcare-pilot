@@ -1261,4 +1261,6 @@ export default {
   'admin.choose_a_provider': 'اختار مقدم خدمة',
   'msg.choose_the_provider_this_encounter_belongs_to': 'اختار مقدم الخدمة اللي الكشف بيتبعه.',
   'msg.only_an_administrator_can_switch_provider_context': 'التبديل بين مقدمي الخدمة متاح للأدمن بس.',
+  'ui.e_g_recurring_headache_for_two_weeks': 'مثال: صداع متكرر من أسبوعين',
+  'ui.treatment_and_orders_drugs_imaging_labs_follow_up': 'العلاج والطلبات: أدوية، أشعة، تحاليل، متابعة…',
 };

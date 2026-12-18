@@ -1261,4 +1261,6 @@ export default {
   'admin.choose_a_provider': 'Choose a provider',
   'msg.choose_the_provider_this_encounter_belongs_to': 'Choose the provider this encounter belongs to.',
   'msg.only_an_administrator_can_switch_provider_context': 'Only an administrator can switch provider context.',
+  'ui.e_g_recurring_headache_for_two_weeks': 'e.g. Recurring headache for two weeks',
+  'ui.treatment_and_orders_drugs_imaging_labs_follow_up': 'Treatment and orders: drugs, imaging, labs, follow-up…',
 };

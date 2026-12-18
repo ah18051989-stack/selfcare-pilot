@@ -64,7 +64,7 @@
       </div>
 
       <label><span><%= t('ui.complaint') %></span>
-        <input name="complaint" maxlength="500" data-dictate value="<%= form.complaint || '' %>" placeholder="e.g. Recurring headache for two weeks">
+        <input name="complaint" maxlength="500" data-dictate value="<%= form.complaint || '' %>" placeholder="<%= t('ui.e_g_recurring_headache_for_two_weeks') %>">
         <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="complaint" hidden><%= t('ui.dictate') %></button>
       </label>
 
@@ -108,7 +108,7 @@
       </script>
 
       <label><span><%= t('ui.treatment_plan_medical_orders') %></span>
-        <textarea name="plan" maxlength="1200" data-dictate placeholder="Treatment and orders: drugs, imaging, labs, follow-up…"><%= form.plan || '' %></textarea>
+        <textarea name="plan" maxlength="1200" data-dictate placeholder="<%= t('ui.treatment_and_orders_drugs_imaging_labs_follow_up') %>"><%= form.plan || '' %></textarea>
         <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="plan" hidden><%= t('ui.dictate') %></button>
         <small class="hint"><%= t('ui.the_mic_button_dictates_when_the_browser') %></small>
       </label>
