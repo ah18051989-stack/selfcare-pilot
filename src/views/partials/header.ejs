@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %> | SelfCare Platform</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : 'dev' %>">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0b5563">
   <meta name="application-name" content="SelfCare">

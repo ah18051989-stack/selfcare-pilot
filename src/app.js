@@ -44,6 +44,7 @@ export function createApp({ db, config }) {
   app.set('views', path.join(here, 'views'));
   app.set('trust proxy', 1);
 
+  app.locals.assetVersion = String(process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || '').slice(0, 8) || 'dev';
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
   app.use('/static', express.static(path.join(here, '..', 'public'), { maxAge: '1h' }));
   app.use('/', pwaRoutes());
