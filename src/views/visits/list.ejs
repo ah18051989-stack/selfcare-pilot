@@ -39,7 +39,7 @@
           <td class="num"><%= v.services_count %></td>
           <td class="num"><%= formatEGP(v.total_piasters || 0) %></td>
           <td class="num"><%= v.claims_count %></td>
-          <td><span class="badge <%= v.status === 'open' ? 'ok' : 'info' %>"><%= VISIT_STATUS[v.status] %></span></td>
+          <td><span class="badge <%= v.status === 'open' ? 'ok' : 'info' %>"><%= statusLabel(v.status) %></span></td>
           <td><a class="btn btn-outline btn-sm" href="/visits/<%= v.id %>"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>

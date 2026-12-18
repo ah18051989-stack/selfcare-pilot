@@ -9,7 +9,7 @@
     </p>
   </div>
   <div>
-    <span class="badge <%= visit.status === 'open' ? 'ok' : 'info' %>"><%= VISIT_STATUS[visit.status] %></span>
+    <span class="badge <%= visit.status === 'open' ? 'ok' : 'info' %>"><%= statusLabel(visit.status) %></span>
     <span class="badge <%= visit.coverage === 'free_follow_up' ? 'ok' : 'info' %>">
       <%= (typeof COVERAGE !== 'undefined' && COVERAGE[visit.coverage]) || (visit.coverage === 'free_follow_up' ? 'Free follow-up' : 'Chargeable') %>
     </span>

@@ -885,4 +885,6 @@ export default {
   "auth_state.canceled": "ملغاة",
   "auth_state.not_started": "لم تبدأ بعد",
   "auth_state.missing": "غير موجودة",
+  "status.open": "مفتوحة",
+  "status.closed": "مغلقة",
 };

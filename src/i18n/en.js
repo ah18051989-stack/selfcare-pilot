@@ -885,4 +885,6 @@ export default {
   "auth_state.canceled": "Cancelled",
   "auth_state.not_started": "Not started yet",
   "auth_state.missing": "Not found",
+  "status.open": "Open",
+  "status.closed": "Closed",
 };
