@@ -1237,4 +1237,12 @@ export default {
   "print.reason_diagnosis": "السبب / التشخيص",
   "print.recommendation": "التوصية الطبية",
   "print.no_services": "لا توجد خدمات على هذا المستند",
+  "coverage.chargeable": "بمقابل",
+  "coverage.free_follow_up": "متابعة مجانية",
+  "preauth_state.active": "سارية",
+  "preauth_state.expired": "منتهية",
+  "preauth_state.exhausted": "استُهلكت الكمية",
+  "preauth_state.canceled": "ملغاة",
+  "preauth_state.not_started": "لم تبدأ بعد",
+  "preauth_state.missing": "غير موجودة",
 };

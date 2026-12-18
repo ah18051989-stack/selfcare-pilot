@@ -12,7 +12,7 @@
   <div><dt><%= t('print.valid_to') %></dt><dd><%= formatDate(auth.valid_to) %></dd></div>
   <div><dt><%= t('print.quantity') %></dt><dd class="num"><%= auth.quantity_used %> / <%= auth.quantity_limit %></dd></div>
   <div><dt><%= t('print.cap') %></dt><dd class="num"><%= auth.amount_cap_piasters ? formatEGP(auth.amount_used_piasters) + ' / ' + formatEGP(auth.amount_cap_piasters) : t('print.no_cap') %></dd></div>
-  <div><dt><%= t('print.status') %></dt><dd><%= authStateLabel(state) %></dd></div>
+  <div><dt><%= t('print.status') %></dt><dd><%= t('preauth_state.' + state) %></dd></div>
   <% if (auth.created_by_name) { %>
   <div><dt><%= t('print.issued_by') %></dt><dd><%= auth.created_by_name %></dd></div>
   <% } %>

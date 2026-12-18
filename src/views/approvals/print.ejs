@@ -1,7 +1,7 @@
 <%- include('../partials/print-head', { doc: {
   title: t('print.request_title'),
   no: request.request_no,
-  subtitle: STATUS_LABEL[request.status] || request.status,
+  subtitle: t('status.' + request.status),
   back: '/approvals/' + request.id,
 } }) %>
 
@@ -11,7 +11,7 @@
   <div><dt><%= t('print.service') %></dt><dd><%= request.service_name %><%= request.service_code ? ' · ' + request.service_code : '' %></dd></div>
   <div><dt><%= t('print.category') %></dt><dd><%= categoryLabel(request.category) %></dd></div>
   <div><dt><%= t('print.date') %></dt><dd><%= formatDate(request.created_at) %></dd></div>
-  <div><dt><%= t('print.status') %></dt><dd><%= STATUS_LABEL[request.status] || request.status %></dd></div>
+  <div><dt><%= t('print.status') %></dt><dd><%= t('status.' + request.status) %></dd></div>
   <div><dt><%= t('print.amount') %></dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd></div>
   <div><dt><%= t('print.patient_share') %></dt><dd class="num"><%= formatEGP(estimate.patientShare) %></dd></div>
 </dl>

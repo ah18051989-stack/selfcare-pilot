@@ -11,7 +11,7 @@
   <div>
     <span class="badge <%= visit.status === 'open' ? 'ok' : 'info' %>"><%= statusLabel(visit.status) %></span>
     <span class="badge <%= visit.coverage === 'free_follow_up' ? 'ok' : 'info' %>">
-      <%= (typeof COVERAGE !== 'undefined' && COVERAGE[visit.coverage]) || (visit.coverage === 'free_follow_up' ? 'Free follow-up' : 'Chargeable') %>
+      <%= t('coverage.' + visit.coverage) %>
     </span>
   </div>
 </div>
@@ -37,7 +37,7 @@
     <dl class="kv">
       <dt><%= t('ui.complaint') %></dt><dd style="font-weight:400"><%= visit.complaint || '—' %></dd>
       <dt><%= t('ui.specialty') %></dt><dd><%= visit.specialty_name || '—' %></dd>
-      <dt><%= t('claims_detail.coverage') %></dt><dd><%= (typeof COVERAGE !== 'undefined' && COVERAGE[visit.coverage]) || visit.coverage %></dd>
+      <dt><%= t('claims_detail.coverage') %></dt><dd><%= t('coverage.' + visit.coverage) %></dd>
       <dt><%= t('admin.diagnosis') %></dt><dd style="font-weight:400"><%= visit.diagnosis || '—' %><% if (visit.diagnosis_code) { %><br><span class="chip"><%= visit.diagnosis_code %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></span><% } %></dd>
       <dt><%= t('ui.treatment_plan_medical_orders') %></dt><dd style="font-weight:400; white-space:pre-line"><%= visit.plan || '—' %></dd>
       <% if (visit.notes) { %><dt><%= t('approvals_detail.notes') %></dt><dd style="font-weight:400"><%= visit.notes %></dd><% } %>

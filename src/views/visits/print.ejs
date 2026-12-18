@@ -15,7 +15,7 @@
   <div><dt><%= t('print.specialty') %></dt><dd><%= visit.specialty_name %></dd></div>
   <% } %>
   <div><dt><%= t('print.date') %></dt><dd><%= formatDate(visit.visit_date) %></dd></div>
-  <div><dt><%= t('print.coverage') %></dt><dd><%= COVERAGE[visit.coverage] || visit.coverage %></dd></div>
+  <div><dt><%= t('print.coverage') %></dt><dd><%= t('coverage.' + visit.coverage) %></dd></div>
 </dl>
 
 <% const dxRows = (typeof diagnosisRows !== 'undefined' && diagnosisRows && diagnosisRows.length)

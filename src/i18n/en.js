@@ -1237,4 +1237,12 @@ export default {
   "print.reason_diagnosis": "Reason / diagnosis",
   "print.recommendation": "Medical recommendation",
   "print.no_services": "No services on this document",
+  "coverage.chargeable": "Chargeable",
+  "coverage.free_follow_up": "Free follow-up",
+  "preauth_state.active": "Active",
+  "preauth_state.expired": "Expired",
+  "preauth_state.exhausted": "Exhausted",
+  "preauth_state.canceled": "Cancelled",
+  "preauth_state.not_started": "Not started yet",
+  "preauth_state.missing": "Not found",
 };
