@@ -577,7 +577,8 @@ h1 { overflow-wrap: anywhere; }
 .table-wrap tbody tr:hover td:first-child { background: #f7fafb; }
 
 @media (max-width: 900px) {
-  /* Each row is its own card: label on one side, value on the other. No sideways scroll. */
+  /* Each row is its own card: the label sits above the value, so a long value gets the
+     full card width and can never be squeezed into one character per line. */
   .table-wrap.is-cards { overflow-x: visible; margin-inline: 0; padding-inline: 0; }
   .table-wrap table.table-cards { min-width: 0; width: 100%; display: block; }
   .table-wrap table.table-cards thead { display: none; }
@@ -587,16 +588,19 @@ h1 { overflow-wrap: anywhere; }
     padding: .35rem .7rem; margin-bottom: .6rem;
   }
   .table-wrap table.table-cards td {
-    display: flex; gap: .6rem; align-items: baseline; justify-content: space-between;
-    width: auto; min-width: 0; border: 0; padding: .3rem 0; text-align: end;
-    white-space: normal; overflow-wrap: anywhere;
+    display: block; width: auto; min-width: 0; border: 0; padding: .3rem 0;
+    text-align: start; white-space: normal; overflow-wrap: break-word; word-break: normal;
+    background: transparent;
   }
   .table-wrap table.table-cards td::before {
-    content: attr(data-label); color: var(--muted); font-size: .8rem; font-weight: 600;
-    text-align: start; flex: 0 0 42%;
+    content: attr(data-label); display: block; color: var(--muted);
+    font-size: .78rem; font-weight: 600; line-height: 1.3;
   }
+  .table-wrap table.table-cards td > * { min-width: 0; max-width: 100%; }
+  .table-wrap table.table-cards td.num, .table-wrap table.table-cards td .num { white-space: normal; }
   .table-wrap table.table-cards td:first-child { position: static; background: transparent; }
   .table-wrap table.table-cards td:empty { display: none; }
+  .table-wrap table.table-cards tr:hover td, .table-wrap table.table-cards tr:hover td:first-child { background: transparent; }
 }
 /* A column never collapses to zero width. */
 .table-wrap th { min-width: 4.5rem; }
