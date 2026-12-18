@@ -1,33 +1,32 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Pre-Approvals</h1>
+    <h1><%= t('title.pre_approvals') %></h1>
     <p class="muted">
-      Approvals issued by the approvals desk without a provider request: they set the member, services, validity, quantity and financial cap,
-      and are visible to the member and the provider, and deducted automatically when used.
+      <%= t('ui.approvals_issued_by_the_approvals_desk_w') %>
     </p>
   </div>
-  <% if (canIssue) { %><a class="btn btn-primary" href="#issue-form">+ Issue pre-approval</a><% } %>
+  <% if (canIssue) { %><a class="btn btn-primary" href="#issue-form"><%= t('approvals_list.issue_pre_approval') %></a><% } %>
 </div>
 
 <%- include('../partials/approvals-tabs') %>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Active</div><div class="value"><%= counts.active || 0 %></div></div>
-  <div class="stat"><div class="label">Cancelled</div><div class="value"><%= counts.canceled || 0 %></div></div>
-  <div class="stat"><div class="label">Total</div><div class="value"><%= counts.total || 0 %></div></div>
-  <div class="stat"><div class="label">Today</div><div class="value sm num"><%= today %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.active') %></div><div class="value"><%= counts.active || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.cancelled') %></div><div class="value"><%= counts.canceled || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_payments.total') %></div><div class="value"><%= counts.total || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.today') %></div><div class="value sm num"><%= today %></div></div>
 </div>
 
 <div class="tabs">
-  <a href="/preauth" class="<%= status ? '' : 'active' %>">All</a>
-  <a href="/preauth?status=active" class="<%= status === 'active' ? 'active' : '' %>">Active</a>
-  <a href="/preauth?status=canceled" class="<%= status === 'canceled' ? 'active' : '' %>">Cancelled</a>
+  <a href="/preauth" class="<%= status ? '' : 'active' %>"><%= t('approvals_list.all') %></a>
+  <a href="/preauth?status=active" class="<%= status === 'active' ? 'active' : '' %>"><%= t('ui.active') %></a>
+  <a href="/preauth?status=canceled" class="<%= status === 'canceled' ? 'active' : '' %>"><%= t('ui.cancelled') %></a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">No pre-approvals in this section.</div>
+    <div class="empty"><%= t('ui.no_pre_approvals_in_this_section') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
@@ -45,7 +44,7 @@
           <td><%= row.provider_name || 'Any provider' %></td>
           <td><span class="badge <%= state === 'active' ? 'ok' : state === 'canceled' ? 'bad' : 'warn' %>"><%= authStateLabel(state) %></span></td>
           <td><%= row.created_by_name || '—' %><br><small class="muted num"><%= formatDate(row.created_at) %></small></td>
-          <td><a class="btn btn-outline btn-sm" href="/preauth/<%= row.id %>">Details</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/preauth/<%= row.id %>"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>
       </tbody>
@@ -56,52 +55,52 @@
 
 <% if (canIssue) { %>
 <div class="card" id="issue-form">
-  <h2>Issue a pre-approval</h2>
+  <h2><%= t('ui.issue_a_pre_approval') %></h2>
   <form method="post" action="/preauth" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
-      <label><span>Member</span>
+      <label><span><%= t('role.member') %></span>
         <select name="member_id" required>
-          <option value="">— Select —</option>
+          <option value=""><%= t('member_new-request.select') %></option>
           <% members.forEach((m) => { %>
             <option value="<%= m.id %>"><%= m.full_name %><%= m.employee_no ? ' — ' + m.employee_no : '' %></option>
           <% }) %>
         </select>
       </label>
-      <label><span>Provider (optional — empty means any provider)</span>
+      <label><span><%= t('ui.provider_optional_empty_means_any_provid') %></span>
         <select name="provider_id">
-          <option value="">Any provider</option>
+          <option value=""><%= t('ui.any_provider') %></option>
           <% providers.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
         </select>
       </label>
-      <label><span>Approval type</span>
+      <label><span><%= t('ui.approval_type') %></span>
         <select name="kind" id="pa-kind" required>
           <% Object.entries(PREAUTH_KIND).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %>
         </select>
       </label>
-      <label><span>Valid from</span><input type="date" name="valid_from" dir="ltr" required value="<%= today %>"></label>
-      <label><span>Valid to</span><input type="date" name="valid_to" dir="ltr" required></label>
-      <label id="pa-quantity-wrap"><span>Allowed uses</span><input name="quantity_limit" dir="ltr" inputmode="numeric" value="1"></label>
-      <label id="pa-monthly-wrap" style="display:none"><span>Dispenses per month</span><input name="monthly_count" dir="ltr" inputmode="numeric" value="1"></label>
-      <label><span>Financial cap (EGP, optional)</span><input name="amount_cap" dir="ltr" inputmode="decimal" placeholder="5000"></label>
+      <label><span><%= t('ui.valid_from') %></span><input type="date" name="valid_from" dir="ltr" required value="<%= today %>"></label>
+      <label><span><%= t('ui.valid_to') %></span><input type="date" name="valid_to" dir="ltr" required></label>
+      <label id="pa-quantity-wrap"><span><%= t('ui.allowed_uses') %></span><input name="quantity_limit" dir="ltr" inputmode="numeric" value="1"></label>
+      <label id="pa-monthly-wrap" style="display:none"><span><%= t('ui.dispenses_per_month') %></span><input name="monthly_count" dir="ltr" inputmode="numeric" value="1"></label>
+      <label><span><%= t('ui.financial_cap_egp_optional') %></span><input name="amount_cap" dir="ltr" inputmode="decimal" placeholder="5000"></label>
     </div>
 
-    <label><span>Services (select one or more with Ctrl)</span>
+    <label><span><%= t('ui.services_select_one_or_more_with_ctrl') %></span>
       <select name="service_ids" multiple size="7" required>
         <% services.forEach((s) => { %>
           <option value="<%= s.id %>"><%= s.name %> — <%= categoryLabel(s.category) %></option>
         <% }) %>
       </select>
-      <small class="hint">The approval covers every selected service, and one use is deducted per utilisation.</small>
+      <small class="hint"><%= t('ui.the_approval_covers_every_selected_servi') %></small>
     </label>
 
-    <label><span>Reason / diagnosis</span>
+    <label><span><%= t('ui.reason_diagnosis') %></span>
       <textarea name="reason" maxlength="500" required placeholder="e.g. Chronic hypertension — monthly prescription for 6 months"></textarea>
         <%- include('../partials/icd10-field', { value: (typeof form !== 'undefined' && form) ? form.diagnosis_code : '' }) %>
     </label>
-    <label><span>Notes (optional)</span><input name="notes" maxlength="500" placeholder="e.g. Approved by the department head"></label>
+    <label><span><%= t('portal_new-request.notes_optional') %></span><input name="notes" maxlength="500" placeholder="e.g. Approved by the department head"></label>
 
-    <div class="form-actions"><button class="btn btn-primary" type="submit">Issue approval</button></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.issue_approval') %></button></div>
     <p class="hint">
       Chronic recurring approval: you set the dispenses per month and the system calculates the total quantity from the approval period
       (months × dispenses). Example: 6 months × one monthly dispense = 6 dispenses.

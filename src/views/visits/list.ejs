@@ -1,34 +1,33 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Encounters</h1>
+    <h1><%= t('title.encounters') %></h1>
     <p class="muted">
-      Every encounter gets a single code (such as <span class="num">VIS-2026-0001</span>), and every service the doctor orders
-      — consultation, imaging, labs, drugs — is linked to that encounter and gets its own service code.
+      <%= t('ui.every_encounter_gets_a_single_code_such_') %> <span class="num">VIS-2026-0001</span><%= t('ui.and_every_service_the_doctor_orders_cons') %>
     </p>
   </div>
-  <% if (canCreate) { %><a class="btn btn-primary" href="/visits/new">+ New encounter</a><% } %>
+  <% if (canCreate) { %><a class="btn btn-primary" href="/visits/new"><%= t('ui.new_encounter') %></a><% } %>
 </div>
 
 <div class="grid cols-3">
-  <div class="stat"><div class="label">Open encounters</div><div class="value"><%= counts.open || 0 %></div></div>
-  <div class="stat"><div class="label">Total encounters</div><div class="value"><%= counts.total || 0 %></div></div>
-  <div class="stat"><div class="label">Encounters flow into every service and claim</div><div class="value sm">One code per encounter</div></div>
+  <div class="stat"><div class="label"><%= t('ui.open_encounters') %></div><div class="value"><%= counts.open || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.total_encounters') %></div><div class="value"><%= counts.total || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.encounters_flow_into_every_service_and_c') %></div><div class="value sm"><%= t('ui.one_code_per_encounter') %></div></div>
 </div>
 
 <div class="tabs">
-  <a href="/visits" class="<%= status ? '' : 'active' %>">All</a>
-  <a href="/visits?status=open" class="<%= status === 'open' ? 'active' : '' %>">Open</a>
-  <a href="/visits?status=closed" class="<%= status === 'closed' ? 'active' : '' %>">Closed</a>
+  <a href="/visits" class="<%= status ? '' : 'active' %>"><%= t('approvals_list.all') %></a>
+  <a href="/visits?status=open" class="<%= status === 'open' ? 'active' : '' %>"><%= t('portal_requests.open') %></a>
+  <a href="/visits?status=closed" class="<%= status === 'closed' ? 'active' : '' %>"><%= t('ui.closed') %></a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">No encounters in this section yet.</div>
+    <div class="empty"><%= t('ui.no_encounters_in_this_section_yet') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Encounter no.</th><th>Member</th><th>Provider</th><th>Doctor</th><th>Date</th><th>Services</th><th>Estimated value</th><th>Claims</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th><%= t('approvals_detail.encounter_no') %></th><th><%= t('role.member') %></th><th><%= t('role.provider') %></th><th><%= t('provider_type.doctor') %></th><th><%= t('approvals_list.date') %></th><th><%= t('member_dashboard.services') %></th><th><%= t('ui.estimated_value') %></th><th><%= t('title.claims') %></th><th><%= t('approvals_list.status') %></th><th></th></tr></thead>
       <tbody>
         <% rows.forEach((v) => { %>
         <tr>
@@ -41,7 +40,7 @@
           <td class="num"><%= formatEGP(v.total_piasters || 0) %></td>
           <td class="num"><%= v.claims_count %></td>
           <td><span class="badge <%= v.status === 'open' ? 'ok' : 'info' %>"><%= VISIT_STATUS[v.status] %></span></td>
-          <td><a class="btn btn-outline btn-sm" href="/visits/<%= v.id %>">Details</a></td>
+          <td><a class="btn btn-outline btn-sm" href="/visits/<%= v.id %>"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>
       </tbody>

@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Approval <span class="num"><%= auth.auth_no %></span></h1>
+    <h1><%= t('member_dispenses.approval') %> <span class="num"><%= auth.auth_no %></span></h1>
     <p class="muted">
       <%= PREAUTH_KIND[auth.kind] %> — <%= auth.member_name %><% if (auth.employee_no) { %> (employee no. <span class="num"><%= auth.employee_no %></span>)<% } %>
       — <%= auth.provider_name || 'Any provider' %>
@@ -11,37 +11,37 @@
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Validity</div><div class="value sm num"><%= auth.valid_from %> → <%= auth.valid_to %></div></div>
-  <div class="stat"><div class="label">Quantity used</div><div class="value"><%= t('common.n_of_m', { n: auth.quantity_used, m: auth.quantity_limit }) %></div></div>
-  <div class="stat"><div class="label">Financial cap</div><div class="value sm num"><%= auth.amount_cap_piasters === null ? 'No cap' : formatEGP(auth.amount_cap_piasters) %></div></div>
-  <div class="stat"><div class="label">Amount consumed</div><div class="value sm num"><%= formatEGP(auth.amount_used_piasters) %></div></div>
+  <div class="stat"><div class="label"><%= t('member_dashboard.validity') %></div><div class="value sm num"><%= auth.valid_from %> → <%= auth.valid_to %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.quantity_used') %></div><div class="value"><%= t('common.n_of_m', { n: auth.quantity_used, m: auth.quantity_limit }) %></div></div>
+  <div class="stat"><div class="label"><%= t('preauth.financial_cap') %></div><div class="value sm num"><%= auth.amount_cap_piasters === null ? 'No cap' : formatEGP(auth.amount_cap_piasters) %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.amount_consumed') %></div><div class="value sm num"><%= formatEGP(auth.amount_used_piasters) %></div></div>
 </div>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Approval details</h2>
+    <h2><%= t('ui.approval_details') %></h2>
     <dl class="kv">
-      <dt>Type</dt><dd><%= PREAUTH_KIND[auth.kind] %><% if (auth.kind === 'chronic' && auth.monthly_count) { %> — <%= auth.monthly_count %> dispenses per month<% } %></dd>
-      <dt>Services</dt><dd><%= services.map((s) => s.name).join(', ') %></dd>
-      <dt>Reason / diagnosis</dt><dd style="font-weight:400"><%= auth.reason %></dd>
-      <dt>Diagnosis code</dt><dd><%= auth.diagnosis_code || "—" %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></dd>
-      <% if (auth.notes) { %><dt>Notes</dt><dd style="font-weight:400"><%= auth.notes %></dd><% } %>
-      <dt>Issued by</dt><dd><%= auth.created_by_name || '—' %> — <span class="num"><%= formatDateTime(auth.created_at) %></span></dd>
+      <dt><%= t('approvals_detail.type') %></dt><dd><%= PREAUTH_KIND[auth.kind] %><% if (auth.kind === 'chronic' && auth.monthly_count) { %> — <%= auth.monthly_count %> dispenses per month<% } %></dd>
+      <dt><%= t('member_dashboard.services') %></dt><dd><%= services.map((s) => s.name).join(', ') %></dd>
+      <dt><%= t('ui.reason_diagnosis') %></dt><dd style="font-weight:400"><%= auth.reason %></dd>
+      <dt><%= t('approvals_detail.diagnosis_code') %></dt><dd><%= auth.diagnosis_code || "—" %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></dd>
+      <% if (auth.notes) { %><dt><%= t('approvals_detail.notes') %></dt><dd style="font-weight:400"><%= auth.notes %></dd><% } %>
+      <dt><%= t('preauth.issued_by') %></dt><dd><%= auth.created_by_name || '—' %> — <span class="num"><%= formatDateTime(auth.created_at) %></span></dd>
       <% if (auth.canceled_at) { %>
-        <dt>Cancelled by</dt><dd><%= auth.canceled_by_name || '—' %> — <span class="num"><%= formatDateTime(auth.canceled_at) %></span></dd>
-        <dt>Cancellation reason</dt><dd><%= auth.cancel_reason %></dd>
+        <dt><%= t('ui.cancelled_by') %></dt><dd><%= auth.canceled_by_name || '—' %> — <span class="num"><%= formatDateTime(auth.canceled_at) %></span></dd>
+        <dt><%= t('ui.cancellation_reason') %></dt><dd><%= auth.cancel_reason %></dd>
       <% } %>
     </dl>
   </div>
 
   <div class="card">
-    <h2>Usage</h2>
+    <h2><%= t('ui.usage') %></h2>
     <% if (!usage.length) { %>
-      <div class="empty">Not used on any request yet.</div>
+      <div class="empty"><%= t('ui.not_used_on_any_request_yet') %></div>
     <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Request</th><th>Service</th><th>Provider</th><th>Status</th><th>Date</th></tr></thead>
+        <thead><tr><th><%= t('approvals_detail.request') %></th><th><%= t('approvals_list.service') %></th><th><%= t('role.provider') %></th><th><%= t('approvals_list.status') %></th><th><%= t('approvals_list.date') %></th></tr></thead>
         <tbody>
           <% usage.forEach((u) => { %>
           <tr>
@@ -56,40 +56,40 @@
       </table>
     </div>
     <% } %>
-    <p class="hint">Every request that uses the approval deducts one use from the quantity and its value from the financial cap.</p>
+    <p class="hint"><%= t('ui.every_request_that_uses_the_approval_ded') %></p>
   </div>
 </div>
 
 <% if (canIssue && auth.status === 'active') { %>
 <div class="grid cols-2">
   <div class="card">
-    <h2>Edit the approval</h2>
+    <h2><%= t('ui.edit_the_approval') %></h2>
     <form method="post" action="/preauth/<%= auth.id %>/update" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="form-grid">
-        <label><span>Valid to</span><input type="date" name="valid_to" dir="ltr" required value="<%= auth.valid_to %>"></label>
-        <label><span>Uses</span><input name="quantity_limit" dir="ltr" inputmode="numeric" value="<%= auth.quantity_limit %>" required></label>
-        <label><span>Financial cap (EGP)</span><input name="amount_cap" dir="ltr" inputmode="decimal" value="<%= auth.amount_cap_piasters === null ? '' : (auth.amount_cap_piasters / 100).toFixed(2) %>"></label>
+        <label><span><%= t('ui.valid_to') %></span><input type="date" name="valid_to" dir="ltr" required value="<%= auth.valid_to %>"></label>
+        <label><span><%= t('ui.uses') %></span><input name="quantity_limit" dir="ltr" inputmode="numeric" value="<%= auth.quantity_limit %>" required></label>
+        <label><span><%= t('ui.financial_cap_egp') %></span><input name="amount_cap" dir="ltr" inputmode="decimal" value="<%= auth.amount_cap_piasters === null ? '' : (auth.amount_cap_piasters / 100).toFixed(2) %>"></label>
       </div>
-      <label><span>Reason / diagnosis</span><input name="reason" maxlength="500" required value="<%= auth.reason %>"></label>
-      <label><span>Notes</span><input name="notes" maxlength="500" value="<%= auth.notes || '' %>"></label>
-      <div class="form-actions"><button class="btn btn-primary" type="submit">Save changes</button></div>
+      <label><span><%= t('ui.reason_diagnosis') %></span><input name="reason" maxlength="500" required value="<%= auth.reason %>"></label>
+      <label><span><%= t('approvals_detail.notes') %></span><input name="notes" maxlength="500" value="<%= auth.notes || '' %>"></label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.save_changes') %></button></div>
     </form>
   </div>
 
   <div class="card">
-    <h2>Cancel the approval</h2>
+    <h2><%= t('ui.cancel_the_approval') %></h2>
     <form method="post" action="/preauth/<%= auth.id %>/cancel" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <label><span>Cancellation reason</span>
+      <label><span><%= t('ui.cancellation_reason') %></span>
         <textarea name="cancel_reason" maxlength="400" required placeholder="e.g. The member's treatment plan changed"></textarea>
       </label>
-      <div class="form-actions"><button class="btn btn-danger" type="submit">Cancel approval</button></div>
-      <p class="hint">Cancelling stops it immediately and notifies the member and the provider.</p>
+      <div class="form-actions"><button class="btn btn-danger" type="submit"><%= t('ui.cancel_approval') %></button></div>
+      <p class="hint"><%= t('ui.cancelling_stops_it_immediately_and_noti') %></p>
     </form>
   </div>
 </div>
 <% } %>
 
-<div class="form-actions"><a class="btn btn-outline" href="/preauth">Back to pre-approvals</a></div>
+<div class="form-actions"><a class="btn btn-outline" href="/preauth"><%= t('ui.back_to_pre_approvals') %></a></div>
 <%- include('../partials/footer') %>

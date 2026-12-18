@@ -1,10 +1,10 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>New encounter</h1>
-    <p class="muted">Enter the complaint, diagnosis and treatment plan, then choose the services requested — every service is linked to the encounter code.</p>
+    <h1><%= t('title.new_encounter') %></h1>
+    <p class="muted"><%= t('ui.enter_the_complaint_diagnosis_and_treatm') %></p>
   </div>
-  <a class="btn btn-outline" href="/visits">Back</a>
+  <a class="btn btn-outline" href="/visits"><%= t('error.back') %></a>
 </div>
 
 <div class="grid cols-2">
@@ -13,58 +13,58 @@
     <form method="post" action="/visits" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="form-grid">
-        <label><span>Member</span>
+        <label><span><%= t('role.member') %></span>
           <select name="member_id" required>
-            <option value="">— Select —</option>
+            <option value=""><%= t('member_new-request.select') %></option>
             <% members.forEach((m) => { %>
             <option value="<%= m.id %>" <%= String(form.member_id || '') === String(m.id) ? 'selected' : '' %>>
               <%= m.full_name %><%= m.employee_no ? ' — ' + m.employee_no : '' %>
             </option>
             <% }) %>
           </select>
-          <% if (provider.type === 'doctor') { %><small class="hint">Only your own members appear (those with a request, claim or appointment with you).</small><% } %>
+          <% if (provider.type === 'doctor') { %><small class="hint"><%= t('ui.only_your_own_members_appear_those_with_') %></small><% } %>
         </label>
-        <label><span>Encounter date</span>
+        <label><span><%= t('ui.encounter_date') %></span>
           <input type="date" name="visit_date" dir="ltr" required value="<%= form.visit_date || today %>">
         </label>
-        <label><span>Specialty</span>
+        <label><span><%= t('ui.specialty') %></span>
           <% if (typeof fixedSpecialtyId !== 'undefined' && fixedSpecialtyId) { %>
             <% const own = (specialties || []).find((s) => Number(s.id) === Number(fixedSpecialtyId)); %>
             <input type="text" value="<%= own ? own.name : '—' %>" disabled>
             <input type="hidden" name="specialty_id" value="<%= fixedSpecialtyId %>">
-            <small class="hint">A doctor account always runs encounters under its own specialty.</small>
+            <small class="hint"><%= t('ui.a_doctor_account_always_runs_encounters_') %></small>
           <% } else { %>
             <select name="specialty_id" required>
-              <option value="">— Select —</option>
+              <option value=""><%= t('member_new-request.select') %></option>
               <% (specialties || []).forEach((s) => { %>
                 <option value="<%= s.id %>" <%= String(form.specialty_id || '') === String(s.id) ? 'selected' : '' %>><%= s.name %></option>
               <% }) %>
             </select>
-            <small class="hint">The specialty this encounter was run under. It also drives the 7-day free follow-up rule.</small>
+            <small class="hint"><%= t('ui.the_specialty_this_encounter_was_run_und') %></small>
           <% } %>
         </label>
       </div>
 
-      <label><span>Complaint</span>
+      <label><span><%= t('ui.complaint') %></span>
         <input name="complaint" maxlength="500" data-dictate value="<%= form.complaint || '' %>" placeholder="e.g. Recurring headache for two weeks">
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="complaint" hidden>🎤 Dictate</button>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="complaint" hidden><%= t('ui.dictate') %></button>
       </label>
 
-      <label><span>Diagnosis</span>
+      <label><span><%= t('admin.diagnosis') %></span>
         <textarea name="diagnosis" maxlength="900" data-dictate placeholder="Initial diagnosis…"><%= form.diagnosis || '' %></textarea>
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="diagnosis" hidden>🎤 Dictate</button>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="diagnosis" hidden><%= t('ui.dictate') %></button>
       </label>
 
       <%- include('../partials/icd10-field', { value: form.diagnosis_code }) %>
 
-      <label><span>Treatment plan / medical orders</span>
+      <label><span><%= t('ui.treatment_plan_medical_orders') %></span>
         <textarea name="plan" maxlength="1200" data-dictate placeholder="Treatment and orders: drugs, imaging, labs, follow-up…"><%= form.plan || '' %></textarea>
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="plan" hidden>🎤 Dictate</button>
-        <small class="hint">The mic button dictates when the browser supports the Web Speech API; otherwise type as usual.</small>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="plan" hidden><%= t('ui.dictate') %></button>
+        <small class="hint"><%= t('ui.the_mic_button_dictates_when_the_browser') %></small>
       </label>
 
       <div>
-        <span class="label">Services requested on this encounter</span>
+        <span class="label"><%= t('ui.services_requested_on_this_encounter') %></span>
         <div class="check-grid">
           <% services.forEach((s) => { %>
           <label class="check">
@@ -74,24 +74,24 @@
           </label>
           <% }) %>
         </div>
-        <small class="hint">You can open the encounter without services and add them later from the encounter page.</small>
+        <small class="hint"><%= t('ui.you_can_open_the_encounter_without_servi') %></small>
       </div>
 
       <div class="form-actions">
-        <button class="btn btn-primary" type="submit">Open encounter</button>
-        <a class="btn btn-outline" href="/visits">Cancel</a>
+        <button class="btn btn-primary" type="submit"><%= t('admin.open_encounter') %></button>
+        <a class="btn btn-outline" href="/visits"><%= t('common.cancel') %></a>
       </div>
     </form>
   </div>
 
   <div class="card">
-    <h2>How it works</h2>
+    <h2><%= t('ui.how_it_works') %></h2>
     <ol class="steps">
-      <li>The encounter gets a single code such as <span class="num">VIS-2026-0001</span>.</li>
-      <li>Every service added to the encounter gets a service code such as <span class="num">SVC-2026-0001</span> and is linked to the encounter.</li>
-      <li>A service that needs no approval, or is covered by a pre-approval, is approved instantly and creates a claim; anything else goes to Approvals.</li>
-      <li>The provider submits claims in a batch, and each service gets an invoice number by its position in the batch.</li>
-      <li>Claims show the encounter code, service code and invoice number, and each opens its own page.</li>
+      <li><%= t('ui.the_encounter_gets_a_single_code_such_as') %> <span class="num"><%= t('ui.vis_2026_0001') %></span>.</li>
+      <li><%= t('ui.every_service_added_to_the_encounter_get') %> <span class="num">SVC-2026-0001</span> <%= t('ui.and_is_linked_to_the_encounter') %></li>
+      <li><%= t('ui.a_service_that_needs_no_approval_or_is_c') %></li>
+      <li><%= t('ui.the_provider_submits_claims_in_a_batch_a') %></li>
+      <li><%= t('ui.claims_show_the_encounter_code_service_c') %></li>
     </ol>
   </div>
 </div>

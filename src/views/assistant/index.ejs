@@ -1,12 +1,12 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Your assistant</h1>
+    <h1><%= t('title.your_assistant') %></h1>
     <p class="muted">
-      One assistant per account. It understands what you ask in plain language, takes real actions on your data, and can message another account's assistant when you ask.
+      <%= t('ui.one_assistant_per_account_it_understands') %>
     </p>
   </div>
-  <a class="btn btn-outline" href="<%= ROLE_HOME[user.role] %>">Back to dashboard</a>
+  <a class="btn btn-outline" href="<%= ROLE_HOME[user.role] %>"><%= t('admin.back_to_dashboard') %></a>
 </div>
 
 
@@ -26,7 +26,7 @@
 
 <div class="assistant">
   <aside class="assistant-side card">
-    <h2 style="font-size:1rem">Conversations</h2>
+    <h2 style="font-size:1rem"><%= t('admin.conversations') %></h2>
     <div class="thread-list">
       <% threads.forEach((t) => { %>
         <a class="thread-item <%= Number(t.id) === Number(active.id) ? 'active' : '' %>" href="/assistant?thread=<%= t.id %>">
@@ -38,18 +38,18 @@
 
     <% if (peerTargets.length) { %>
     <details class="inline-details" style="margin-top:.8rem">
-      <summary>New conversation with an account assistant</summary>
+      <summary><%= t('ui.new_conversation_with_an_account_assista') %></summary>
       <form method="post" action="/assistant/actions/send" class="stack" style="margin-top:.7rem">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <label><span>Which assistant?</span>
+        <label><span><%= t('ui.which_assistant') %></span>
           <select name="peer_user_id" required>
             <% peerTargets.forEach((p) => { %>
               <option value="<%= p.id %>"><%= p.provider_name ? p.provider_name + ' — ' : '' %><%= p.full_name %></option>
             <% }) %>
           </select>
         </label>
-        <label><span>Message</span><textarea name="body" rows="3" maxlength="600" required placeholder="e.g. Send the lab results to the doctor"></textarea></label>
-        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Send</button></div>
+        <label><span><%= t('ui.message') %></span><textarea name="body" rows="3" maxlength="600" required placeholder="e.g. Send the lab results to the doctor"></textarea></label>
+        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit"><%= t('ui.send') %></button></div>
       </form>
     </details>
     <% } %>
@@ -75,30 +75,30 @@
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="hidden" name="thread_id" value="<%= active.id %>">
         <input name="body" maxlength="600" required placeholder="Write to your assistant… e.g. account summary, MRI rules, create a consultation request at Al-Shifa Clinics for 450">
-        <button class="btn btn-primary" type="submit">Send</button>
+        <button class="btn btn-primary" type="submit"><%= t('ui.send') %></button>
       </form>
     </div>
 
 
     <div class="card" id="assistant-inbox">
       <div class="section-title">
-        <h2>Assistant conversations on encounter numbers</h2>
-        <span class="muted small">Every question and reply is logged — and each account only sees what it is allowed to</span>
+        <h2><%= t('ui.assistant_conversations_on_encounter_num') %></h2>
+        <span class="muted small"><%= t('ui.every_question_and_reply_is_logged_and_e') %></span>
       </div>
 
       <% if (user.role === 'member') { %>
       <form method="post" action="/assistant/ask-results" class="stack" style="margin-bottom:1rem">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="form-grid">
-          <label><span>Encounter no. (VIS)</span>
+          <label><span><%= t('ui.encounter_no_vis') %></span>
             <input name="visit_code" dir="ltr" required placeholder="VIS-2026-0001">
             <small class="muted">Your encounters: <% myVisits.slice(0,5).forEach((v,i) => { %><%= i ? ' · ' : '' %><%= v.visit_no %><% }) %></small>
           </label>
-          <label><span>Your question to the doctor's assistant</span>
+          <label><span><%= t('ui.your_question_to_the_doctor_s_assistant') %></span>
             <input name="question" maxlength="600" required placeholder="I want the lab results for this encounter">
           </label>
         </div>
-        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Ask the doctor's assistant</button></div>
+        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit"><%= t('ui.ask_the_doctor_s_assistant') %></button></div>
       </form>
       <% } %>
 
@@ -111,7 +111,7 @@
         <% exchanges.forEach((e) => { %>
         <article class="conv">
           <header class="conv-head">
-            <strong>Conversation on encounter <span dir="ltr"><%= e.visit_no %></span></strong>
+            <strong><%= t('ui.conversation_on_encounter') %> <span dir="ltr"><%= e.visit_no %></span></strong>
             <span class="muted small"><%= e.provider_name || '' %> · <%= e.visit_date %></span>
             <span class="badge <%= e.status === 'answered' ? 'ok' : e.status === 'refused' ? 'danger' : 'info' %>"><%= e.status === 'answered' ? 'Answered' : e.status === 'refused' ? 'Reply refused' : 'Awaiting reply' %></span>
           </header>
@@ -132,7 +132,7 @@
 
           <% if (e.drug_note) { %>
           <div class="conv-step">
-            <span class="step-label">3. The doctor wrote a prescription from this conversation</span>
+            <span class="step-label"><%= t('admin.3_the_doctor_wrote_a_prescription_from_t') %></span>
             <div class="msg msg-peer"><div class="msg-bubble"><%= e.drug_note %><% if (e.prescribed_service_name) { %> — added to the encounter as a service: <%= e.prescribed_service_name %><% } %></div></div>
           </div>
           <% } %>
@@ -142,7 +142,7 @@
             <% if (e.status === 'pending') { %>
             <form method="post" action="/assistant/exchanges/<%= e.id %>/answer">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <button class="btn btn-primary btn-sm" type="submit">Let your assistant reply</button>
+              <button class="btn btn-primary btn-sm" type="submit"><%= t('ui.let_your_assistant_reply') %></button>
             </form>
             <% } %>
             <% if (user.role === 'provider') { %>
@@ -152,7 +152,7 @@
               <select name="service_id">
                 <% drugServices.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %> (<%= d.code %>)</option><% }) %>
               </select>
-              <button class="btn btn-outline btn-sm" type="submit">Write a prescription on the encounter</button>
+              <button class="btn btn-outline btn-sm" type="submit"><%= t('ui.write_a_prescription_on_the_encounter') %></button>
             </form>
             <% } %>
           </div>
@@ -168,113 +168,113 @@
     <% if (user.role === 'member') { %>
     <div class="grid cols-2">
       <div class="card">
-        <h2>New approval request</h2>
+        <h2><%= t('title.new_approval_request') %></h2>
         <form method="post" action="/assistant/actions/request" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <div class="form-grid">
-            <label><span>Service</span>
+            <label><span><%= t('approvals_list.service') %></span>
               <select name="service_id" required>
                 <% services.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %> — <%= categoryLabel(s.category) %></option><% }) %>
               </select>
             </label>
-            <label><span>Provider</span>
+            <label><span><%= t('role.provider') %></span>
               <select name="provider_id" required>
                 <% providers.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
               </select>
             </label>
-            <label><span>Estimated amount (EGP)</span><input name="amount" dir="ltr" inputmode="decimal" required placeholder="450"></label>
-            <label><span>Medical recommendation</span><input name="recommendation" maxlength="1000" required placeholder="Complaint and doctor request"></label>
+            <label><span><%= t('member_new-request.estimated_amount_egp') %></span><input name="amount" dir="ltr" inputmode="decimal" required placeholder="450"></label>
+            <label><span><%= t('approvals_detail.medical_recommendation') %></span><input name="recommendation" maxlength="1000" required placeholder="Complaint and doctor request"></label>
           </div>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">Create request</button></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.create_request') %></button></div>
         </form>
       </div>
 
       <div class="card">
-        <h2>Book an appointment</h2>
+        <h2><%= t('ui.book_an_appointment') %></h2>
         <form method="post" action="/assistant/actions/appointment" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <div class="form-grid">
-            <label><span>Provider</span>
+            <label><span><%= t('role.provider') %></span>
               <select name="provider_id" required>
                 <% providers.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
               </select>
             </label>
-            <label><span>Service (optional)</span>
+            <label><span><%= t('ui.service_optional') %></span>
               <select name="service_id">
-                <option value="">— None —</option>
+                <option value=""><%= t('ui.none') %></option>
                 <% services.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %></option><% }) %>
               </select>
             </label>
-            <label><span>Date</span><input name="date" type="date" dir="ltr" required></label>
-            <label><span>Time</span><input name="time" type="time" dir="ltr" required></label>
+            <label><span><%= t('approvals_list.date') %></span><input name="date" type="date" dir="ltr" required></label>
+            <label><span><%= t('admin.time') %></span><input name="time" type="time" dir="ltr" required></label>
           </div>
-          <label><span>Notes</span><input name="note" maxlength="300" placeholder="e.g. Morning if available"></label>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">Book appointment</button></div>
+          <label><span><%= t('approvals_detail.notes') %></span><input name="note" maxlength="300" placeholder="e.g. Morning if available"></label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.book_appointment') %></button></div>
         </form>
       </div>
     </div>
 
     <div class="card">
       <div class="section-title">
-        <h2>Send to the provider's assistant</h2>
-        <span class="muted small">Request details and documents go with the message</span>
+        <h2><%= t('ui.send_to_the_provider_s_assistant') %></h2>
+        <span class="muted small"><%= t('ui.request_details_and_documents_go_with_th') %></span>
       </div>
       <form method="post" action="/assistant/actions/send" class="stack">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="form-grid">
-          <label><span>Which assistant?</span>
+          <label><span><%= t('ui.which_assistant') %></span>
             <select name="peer_user_id" required>
               <% peerTargets.forEach((p) => { %>
                 <option value="<%= p.id %>"><%= p.provider_name ? p.provider_name + ' — ' : '' %><%= p.full_name %></option>
               <% }) %>
             </select>
           </label>
-          <label><span>Request</span>
+          <label><span><%= t('approvals_detail.request') %></span>
             <select name="entity_id">
-              <option value="">— Not linked —</option>
+              <option value=""><%= t('ui.not_linked') %></option>
               <% myEntities.forEach((e) => { %>
                 <option value="<%= e.id %>"><%= e.no %> — <%= e.service_name %> (<%= e.provider_name %>)</option>
               <% }) %>
             </select>
           </label>
         </div>
-        <label><span>Message</span><textarea name="body" rows="2" maxlength="600" required placeholder="e.g. Send the lab results to the doctor and ask him to reply"></textarea></label>
-        <div class="form-actions"><button class="btn btn-primary" type="submit">Send</button></div>
+        <label><span><%= t('ui.message') %></span><textarea name="body" rows="2" maxlength="600" required placeholder="e.g. Send the lab results to the doctor and ask him to reply"></textarea></label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.send') %></button></div>
       </form>
     </div>
     <% } else if (user.role === 'provider' && peerTargets.length) { %>
     <div class="card">
-      <h2>Send to the internal team</h2>
+      <h2><%= t('ui.send_to_the_internal_team') %></h2>
       <form method="post" action="/assistant/actions/send" class="stack">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="form-grid">
-          <label><span>Which assistant?</span>
+          <label><span><%= t('ui.which_assistant') %></span>
             <select name="peer_user_id" required>
               <% peerTargets.forEach((p) => { %><option value="<%= p.id %>"><%= p.full_name %></option><% }) %>
             </select>
           </label>
         </div>
-        <label><span>Message</span><textarea name="body" rows="2" maxlength="600" required placeholder="e.g. Claim INV-2026-0731 needs a price review"></textarea></label>
-        <div class="form-actions"><button class="btn btn-primary" type="submit">Send</button></div>
+        <label><span><%= t('ui.message') %></span><textarea name="body" rows="2" maxlength="600" required placeholder="e.g. Claim INV-2026-0731 needs a price review"></textarea></label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.send') %></button></div>
       </form>
     </div>
     <% } %>
 
     <% if (openRequests.length) { %>
     <div class="card">
-      <h2>Suggest a decision on a request</h2>
-      <p class="muted small">The assistant reads the request alongside the member's active pre-approvals, the service price on the provider's price list, and similar past requests, then gives a one-line decision suggestion with reasons. The decision stays yours.</p>
+      <h2><%= t('ui.suggest_a_decision_on_a_request') %></h2>
+      <p class="muted small"><%= t('ui.the_assistant_reads_the_request_alongsid') %></p>
       <form method="post" action="/assistant/actions/advise" class="stack">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <label><span>Open request</span>
+        <label><span><%= t('ui.open_request') %></span>
           <select name="request_id" required>
             <% openRequests.forEach((r) => { %>
             <option value="<%= r.id %>"><%= r.request_no %> — <%= r.service_name %> — <%= r.member_name %><%= r.status === 'documents_requested' ? ' (documents requested)' : '' %></option>
             <% }) %>
           </select>
         </label>
-        <div class="form-actions"><button class="btn btn-primary" type="submit">Suggest decision</button></div>
-        <p class="hint">You can also type the request number in the chat (e.g. REQ-2026-0001) and I will reply with the suggestion and reasons.</p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.suggest_decision') %></button></div>
+        <p class="hint"><%= t('ui.you_can_also_type_the_request_number_in_') %></p>
       </form>
     </div>
     <% } %>
@@ -283,38 +283,38 @@
     <div class="grid cols-2">
       <% if (pricingClaims.length) { %>
       <div class="card">
-        <h2>Suggest claim pricing</h2>
-        <p class="muted small">The assistant reads the service price at the provider, the gap from the claimed amount, the patient share and net payable, and earlier rejection reasons for the same service.</p>
+        <h2><%= t('ui.suggest_claim_pricing') %></h2>
+        <p class="muted small"><%= t('ui.the_assistant_reads_the_service_price_at') %></p>
         <form method="post" action="/assistant/actions/price-advise" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <label><span>Claim</span>
+          <label><span><%= t('approvals_detail.claim') %></span>
             <select name="claim_id" required>
               <% pricingClaims.forEach((c) => { %>
               <option value="<%= c.id %>"><%= c.claim_no %> — <%= c.service_name %> — <%= c.provider_name %><%= c.status === 'received' ? ' (not priced yet)' : '' %></option>
               <% }) %>
             </select>
           </label>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">Suggest pricing</button></div>
-          <p class="hint">Or type the claim number in the chat (e.g. CLM-2026-0001).</p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.suggest_pricing') %></button></div>
+          <p class="hint"><%= t('ui.or_type_the_claim_number_in_the_chat_e_g') %></p>
         </form>
       </div>
       <% } %>
 
       <% if (batchProviders.length) { %>
       <div class="card">
-        <h2>Prepare a batch payment</h2>
-        <p class="muted small">The assistant tells you which claims are ready to pay for the provider, which are excluded and why, and the total remaining.</p>
+        <h2><%= t('ui.prepare_a_batch_payment') %></h2>
+        <p class="muted small"><%= t('ui.the_assistant_tells_you_which_claims_are') %></p>
         <form method="post" action="/assistant/actions/batch-advise" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <label><span>Provider</span>
+          <label><span><%= t('role.provider') %></span>
             <select name="provider_id" required>
               <% batchProviders.forEach((p) => { %>
               <option value="<%= p.id %>"><%= p.name %><%= p.ready ? ` — ${p.ready} claims ready` : ' — nothing ready' %></option>
               <% }) %>
             </select>
           </label>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">Prepare the list</button></div>
-          <p class="hint">Execution happens on the Payments screen after review.</p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.prepare_the_list') %></button></div>
+          <p class="hint"><%= t('ui.execution_happens_on_the_payments_screen') %></p>
         </form>
       </div>
       <% } %>
@@ -325,48 +325,48 @@
     <div class="grid cols-2">
       <% if (dictionary) { %>
       <div class="card">
-        <h2>Audit the service dictionary</h2>
-        <p class="muted small">The assistant reviews service names and codes in the catalog and flags a code that does not match its category, a name repeated in another form, or a service missing a unit or description.</p>
+        <h2><%= t('ui.audit_the_service_dictionary') %></h2>
+        <p class="muted small"><%= t('ui.the_assistant_reviews_service_names_and_') %></p>
         <p><span class="badge <%= dictionary.advice.tone %>"><%= dictionary.advice.label %></span> <%= dictionary.advice.headline %></p>
         <form method="post" action="/assistant/actions/dictionary-advise" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <div class="form-actions"><button class="btn btn-primary" type="submit">Audit the dictionary</button></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.audit_the_dictionary') %></button></div>
         </form>
       </div>
       <% } %>
 
       <% if (networkServices.length) { %>
       <div class="card">
-        <h2>Compare service prices</h2>
-        <p class="muted small">Lowest price, highest price, the gap between them, and where a given provider's price sits in the range.</p>
+        <h2><%= t('ui.compare_service_prices') %></h2>
+        <p class="muted small"><%= t('ui.lowest_price_highest_price_the_gap_betwe') %></p>
         <form method="post" action="/assistant/actions/price-compare" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <label><span>Service</span>
+          <label><span><%= t('approvals_list.service') %></span>
             <select name="service_id" required>
               <% networkServices.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %> — <%= s.code %></option><% }) %>
             </select>
           </label>
-          <label><span>Provider (optional — its position in the range)</span>
+          <label><span><%= t('ui.provider_optional_its_position_in_the_ra') %></span>
             <select name="provider_id">
-              <option value="">— None —</option>
+              <option value=""><%= t('ui.none') %></option>
               <% networkProviders.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
             </select>
           </label>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">Compare prices</button></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.compare_prices') %></button></div>
         </form>
       </div>
 
       <div class="card">
-        <h2>Review a provider's prices</h2>
-        <p class="muted small">Its prices against the network, services with no provider-specific price, and services where its price is above everyone else.</p>
+        <h2><%= t('ui.review_a_provider_s_prices') %></h2>
+        <p class="muted small"><%= t('ui.its_prices_against_the_network_services_') %></p>
         <form method="post" action="/assistant/actions/provider-network" class="stack">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <label><span>Provider</span>
+          <label><span><%= t('role.provider') %></span>
             <select name="provider_id" required>
               <% networkProviders.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
             </select>
           </label>
-          <div class="form-actions"><button class="btn btn-primary" type="submit">Review its prices</button></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.review_its_prices') %></button></div>
         </form>
       </div>
       <% } %>
@@ -375,10 +375,10 @@
 
     <% if (appointments.length) { %>
     <div class="card">
-      <h2>Appointments</h2>
+      <h2><%= t('ui.appointments') %></h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Date</th><th><%= user.role === 'member' ? 'Provider' : 'Member' %></th><th>Service</th><th>Status</th></tr></thead>
+          <thead><tr><th><%= t('approvals_list.date') %></th><th><%= user.role === 'member' ? 'Provider' : 'Member' %></th><th><%= t('approvals_list.service') %></th><th><%= t('approvals_list.status') %></th></tr></thead>
           <tbody>
             <% appointments.forEach((a) => { %>
             <tr>

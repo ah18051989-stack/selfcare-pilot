@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeT } from '../i18n/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(here, '..', '..', 'public');
@@ -41,7 +42,7 @@ export default function pwaRoutes() {
   });
 
   r.get('/offline', (req, res) => {
-    res.render('offline', { title: 'Offline' });
+    res.render('offline', { title: 'Offline', t: makeT('en') });
   });
 
   return r;

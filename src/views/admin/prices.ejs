@@ -45,7 +45,7 @@
     <li class="advice-step tone-<%= r.tone %>">
       <span class="advice-num"><%= i + 1 %></span>
       <span class="advice-body">
-        <span class="advice-text"><%= t(r.key, r.params) %></span>
+        <span class="advice-text"><%= t(r.key, r.sourceKey ? { ...r.params, source: t(r.sourceKey) } : r.params) %></span>
         <span class="chip advice-source"><%= t('portal_dashboard.source') %>: <%= t('price_source.' + (r.source === 'Provider price lists' ? 'provider_plural' : 'contract')) %></span>
       </span>
     </li>

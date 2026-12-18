@@ -1,24 +1,24 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Batch payment <span class="num"><%= batch.batch_no %></span></h1>
+    <h1><%= t('ui.batch_payment') %> <span class="num"><%= batch.batch_no %></span></h1>
     <p class="muted"><%= batch.provider_name %> — <%= formatDateTime(batch.created_at) %><% if (batch.by_name) { %> — recorded <%= batch.by_name %><% } %></p>
   </div>
-  <a class="btn btn-outline" href="/payments">Back for payment</a>
+  <a class="btn btn-outline" href="/payments"><%= t('ui.back_for_payment') %></a>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Total</div><div class="value sm num"><%= formatEGP(batch.total_piasters) %></div></div>
-  <div class="stat"><div class="label">Count Claims</div><div class="value"><%= batch.claims_count %></div></div>
-  <div class="stat"><div class="label">Method</div><div class="value sm"><%= methodLabel(batch.method) || batch.method %></div></div>
-  <div class="stat"><div class="label">Reference</div><div class="value sm num"><%= batch.reference || '—' %></div></div>
+  <div class="stat"><div class="label"><%= t('portal_payments.total') %></div><div class="value sm num"><%= formatEGP(batch.total_piasters) %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.count_claims') %></div><div class="value"><%= batch.claims_count %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_detail.method') %></div><div class="value sm"><%= methodLabel(batch.method) || batch.method %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_detail.reference') %></div><div class="value sm num"><%= batch.reference || '—' %></div></div>
 </div>
 
 <div class="card">
-  <h2>Claims paid in this batch</h2>
+  <h2><%= t('ui.claims_paid_in_this_batch') %></h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Claim</th><th>Member</th><th>Service</th><th>Net payable</th><th>Paid in batch</th></tr></thead>
+      <thead><tr><th><%= t('approvals_detail.claim') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th><th><%= t('claims_list.net_payable') %></th><th><%= t('ui.paid_in_batch') %></th></tr></thead>
       <tbody>
         <% items.forEach((i) => { %>
         <tr>

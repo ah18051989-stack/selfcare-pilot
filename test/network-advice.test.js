@@ -149,7 +149,7 @@ test('مساعد الشبكة: الشاشات والمحادثة، والمشت�
     const assistant = await admin.get('/assistant');
   assert.ok(assistant.text.includes('Audit the service dictionary'));
   assert.ok(assistant.text.includes('Compare service prices'));
-  assert.ok(assistant.text.includes("Review a provider's prices"));
+  assert.ok(assistant.text.replace(/&#39;/g, "'").includes("Review a provider's prices"));
 
     const dict = await admin.post('/assistant/actions/dictionary-advise', {});
     assert.equal(dict.status, 303);

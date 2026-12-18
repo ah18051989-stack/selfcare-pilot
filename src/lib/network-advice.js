@@ -269,6 +269,7 @@ export function providerNetworkBrief(db, providerId) {
       text: `${gaps.length} catalog service(s) have no own price at ${provider.name} (billed ${gaps[0].sourceLabel})${gapsWithSaving.length ? `, and ${gapsWithSaving.length} of them are cheaper at another provider` : ''}.`,
       key: gapsWithSaving.length ? 'advice.gaps_with_saving' : 'advice.gaps',
       params: { provider: provider.name, n: gaps.length, source: gaps[0].sourceLabel, saving: gapsWithSaving.length },
+      sourceKey: 'price_source.' + (gaps[0].source === 'provider' ? 'provider' : gaps[0].source === 'parent' ? 'parent' : 'contract'),
       source: 'Provider price lists',
       tone: gapsWithSaving.length ? 'warn' : 'info',
     });

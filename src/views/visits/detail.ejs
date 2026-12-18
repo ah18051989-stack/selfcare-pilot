@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Encounter <span class="num"><%= visit.visit_no %></span></h1>
+    <h1><%= t('ui.encounter') %> <span class="num"><%= visit.visit_no %></span></h1>
     <p class="muted">
       <%= visit.member_name %><% if (visit.employee_no) { %> (employee no. <span class="num"><%= visit.employee_no %></span>)<% } %>
       — <%= visit.provider_name %><% if (visit.doctor_name) { %> / <%= visit.doctor_name %><% } %>
@@ -25,39 +25,38 @@
 <% } %>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Services</div><div class="value"><%= services.length %></div></div>
-  <div class="stat"><div class="label">Estimated value</div><div class="value sm num"><%= formatEGP(totals) %></div></div>
-  <div class="stat"><div class="label">Encounter code</div><div class="value sm num"><%= visit.visit_no %></div></div>
-  <div class="stat"><div class="label">Opened by</div><div class="value sm"><%= visit.created_by_name || '—' %></div></div>
+  <div class="stat"><div class="label"><%= t('member_dashboard.services') %></div><div class="value"><%= services.length %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.estimated_value') %></div><div class="value sm num"><%= formatEGP(totals) %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.encounter_code') %></div><div class="value sm num"><%= visit.visit_no %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.opened_by') %></div><div class="value sm"><%= visit.created_by_name || '—' %></div></div>
 </div>
 
 <div class="grid cols-2">
   <div class="card">
-    <h2>Encounter details</h2>
+    <h2><%= t('ui.encounter_details') %></h2>
     <dl class="kv">
-      <dt>Complaint</dt><dd style="font-weight:400"><%= visit.complaint || '—' %></dd>
-      <dt>Specialty</dt><dd><%= visit.specialty_name || '—' %></dd>
-      <dt>Coverage</dt><dd><%= (typeof COVERAGE !== 'undefined' && COVERAGE[visit.coverage]) || visit.coverage %></dd>
-      <dt>Diagnosis</dt><dd style="font-weight:400"><%= visit.diagnosis || '—' %><% if (visit.diagnosis_code) { %><br><span class="chip"><%= visit.diagnosis_code %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></span><% } %></dd>
-      <dt>Treatment plan / medical orders</dt><dd style="font-weight:400; white-space:pre-line"><%= visit.plan || '—' %></dd>
-      <% if (visit.notes) { %><dt>Notes</dt><dd style="font-weight:400"><%= visit.notes %></dd><% } %>
-      <dt>Opened on</dt><dd class="num"><%= formatDateTime(visit.created_at) %></dd>
+      <dt><%= t('ui.complaint') %></dt><dd style="font-weight:400"><%= visit.complaint || '—' %></dd>
+      <dt><%= t('ui.specialty') %></dt><dd><%= visit.specialty_name || '—' %></dd>
+      <dt><%= t('claims_detail.coverage') %></dt><dd><%= (typeof COVERAGE !== 'undefined' && COVERAGE[visit.coverage]) || visit.coverage %></dd>
+      <dt><%= t('admin.diagnosis') %></dt><dd style="font-weight:400"><%= visit.diagnosis || '—' %><% if (visit.diagnosis_code) { %><br><span class="chip"><%= visit.diagnosis_code %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></span><% } %></dd>
+      <dt><%= t('ui.treatment_plan_medical_orders') %></dt><dd style="font-weight:400; white-space:pre-line"><%= visit.plan || '—' %></dd>
+      <% if (visit.notes) { %><dt><%= t('approvals_detail.notes') %></dt><dd style="font-weight:400"><%= visit.notes %></dd><% } %>
+      <dt><%= t('ui.opened_on') %></dt><dd class="num"><%= formatDateTime(visit.created_at) %></dd>
     </dl>
   </div>
 
   <div class="card">
-    <h2>Quick links</h2>
+    <h2><%= t('ui.quick_links') %></h2>
     <p class="hint">
-      The encounter code <span class="num"><%= visit.visit_no %></span> is the same code on every account:
-      member, provider, Approvals and Claims. Every service under it has a service code that opens its approval and its claim.
+      <%= t('ui.the_encounter_code') %> <span class="num"><%= visit.visit_no %></span> <%= t('ui.is_the_same_code_on_every_account_member') %>
     </p>
     <div class="actions-row">
-      <a class="btn btn-outline" href="/visits">All encounters</a>
-      <% if (isStaff && can('claims', 'view')) { %><a class="btn btn-outline" href="/claims">Claims</a><% } else if (user.role === 'member') { %><a class="btn btn-outline" href="/member/claims">My claims</a><% } %>
+      <a class="btn btn-outline" href="/visits"><%= t('ui.all_encounters') %></a>
+      <% if (isStaff && can('claims', 'view')) { %><a class="btn btn-outline" href="/claims"><%= t('title.claims') %></a><% } else if (user.role === 'member') { %><a class="btn btn-outline" href="/member/claims"><%= t('title.my_claims') %></a><% } %>
       <% if (visit.status === 'open' && canOrder) { %>
       <form method="post" action="/visits/<%= visit.id %>/close" style="display:inline">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn btn-outline" type="submit">Close encounter</button>
+        <button class="btn btn-outline" type="submit"><%= t('ui.close_encounter') %></button>
       </form>
       <% } %>
     </div>
@@ -66,15 +65,15 @@
 
 <div class="card">
   <div class="section-title">
-    <h2>Encounter services</h2>
+    <h2><%= t('ui.encounter_services') %></h2>
     <span class="muted small"><%= services.length %> service(s) — each with its own code</span>
   </div>
   <% if (!services.length) { %>
-    <div class="empty">No services on this encounter yet.</div>
+    <div class="empty"><%= t('ui.no_services_on_this_encounter_yet') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Service code</th><th>Service</th><th>Result / note</th><th>Provider</th><th>Status</th><th>Value</th><th>Request</th><th>Claim</th><th>Invoice no.</th><th>Batch</th></tr></thead>
+      <thead><tr><th><%= t('approvals_detail.service_code') %></th><th><%= t('approvals_list.service') %></th><th><%= t('ui.result_note') %></th><th><%= t('role.provider') %></th><th><%= t('approvals_list.status') %></th><th><%= t('ui.value') %></th><th><%= t('approvals_detail.request') %></th><th><%= t('approvals_detail.claim') %></th><th><%= t('claims_list.invoice_no') %></th><th><%= t('ui.batch') %></th></tr></thead>
       <tbody>
         <% services.forEach((s) => { %>
         <tr>
@@ -98,25 +97,25 @@
 
 <% if (canOrder) { %>
 <div class="card">
-  <h2>Add a service to the encounter</h2>
+  <h2><%= t('ui.add_a_service_to_the_encounter') %></h2>
   <form method="post" action="/visits/<%= visit.id %>/services" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">
-      <label><span>Service</span>
+      <label><span><%= t('approvals_list.service') %></span>
         <select name="service_id" required>
-          <option value="">— Select —</option>
+          <option value=""><%= t('member_new-request.select') %></option>
           <% servicesCatalog.forEach((s) => { %>
           <option value="<%= s.id %>"><%= s.name %> — <%= categoryLabel(s.category) %> (<%= s.code %>)</option>
           <% }) %>
         </select>
       </label>
-      <label><span>Note on the service (optional)</span>
+      <label><span><%= t('ui.note_on_the_service_optional') %></span>
         <input name="note" maxlength="300" data-dictate placeholder="e.g. MRI of the lumbar spine">
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="note" hidden>🎤 Dictate</button>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="note" hidden><%= t('ui.dictate') %></button>
       </label>
     </div>
-    <div class="form-actions"><button class="btn btn-primary" type="submit">Add service</button></div>
-    <p class="hint">The service gets a code immediately, is priced from your price list, and if an active pre-approval covers it, it is approved automatically and a claim is created.</p>
+    <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.add_service') %></button></div>
+    <p class="hint"><%= t('ui.the_service_gets_a_code_immediately_is_p') %></p>
   </form>
 </div>
 <% } %>

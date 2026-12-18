@@ -15,15 +15,15 @@
       <div class="login-head">
         <div>
           <img class="login-logo" src="/static/brand/elaraby-logo.png?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : 'dev' %>" alt="Elaraby Healthcare">
-          <p class="muted">You are offline</p>
+          <p class="muted"><%= t('ui.you_are_offline') %></p>
         </div>
       </div>
-      <p>The app could not reach the server. Check your connection and try again — pages you opened before will still load from the device.</p>
+      <p><%= t('ui.the_app_could_not_reach_the_server_check') %></p>
       <div class="form-actions">
-        <button class="btn btn-primary" type="button" onclick="location.reload()">Try again</button>
+        <button class="btn btn-primary" type="button" onclick="location.reload()"><%= t('ui.try_again') %></button>
       </div>
-      <p class="muted small">Nothing is saved while you are offline. Any form you submitted needs to be sent again once you are back online.</p>
-      <p class="muted small">Pilot version — for evaluation only. Not for commercial or promotional use.</p>
+      <p class="muted small"><%= t('ui.nothing_is_saved_while_you_are_offline_a') %></p>
+      <p class="muted small"><%= t('app.disclaimer') %></p>
     </div>
   </div>
 </body>
