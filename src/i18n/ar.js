@@ -1301,4 +1301,5 @@ export default {
   'ui.search_by_employee_no_or_name': 'دوّر بالرقم الوظيفي أو الاسم',
   'ui.search_covers_every_member_in_your_scope_type_at_least_two_characters': 'البحث بيغطي كل الأعضاء في نطاقك — اكتب حرفين على الأقل.',
   'ui.no_member_matches_this_search': 'مفيش عضو مطابق للبحث ده.',
+  'ui.choose_the_provider_first': 'اختار مقدم الخدمة الأول، وبعدين دوّر على العضو.',
 };

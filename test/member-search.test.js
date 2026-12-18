@@ -98,6 +98,25 @@ test('the doctor finds a member by employee number or name, server-side, with co
     const tooShort = await doc.json('/visits/members?q=N');
     assert.equal(tooShort.members.length, 0);
 
+    // كود بصيغة EMP-1001 برضه بيتلاقى (الصيغتين في الديمو)
+    const empCode = await doc.json('/visits/members?q=EMP-1001');
+    assert.equal(empCode.members.length, 1, 'EMP-1001 style codes are found too');
+    assert.equal(empCode.members[0].full_name, 'Mona Ibrahim');
+
+    // الأدمن شغّال نيابة عن مقدم خدمة: البحث لازم يمشي بمقدم الخدمة اللي في الصفحة
+    const admin = new Client(app.base);
+    await admin.login('ahmed@demo.local', PASSWORD);
+    const doctorProvider = q.get(app.db, "SELECT * FROM providers WHERE name LIKE 'Dr. Ahmed%' LIMIT 1");
+    const adminNoProvider = await admin.json('/visits/members?q=NILE-2011');
+    assert.equal(adminNoProvider.error, 'no_provider', 'without a provider the search says which provider to pick');
+    assert.equal(adminNoProvider.members.length, 0);
+    const adminForm = await admin.get('/visits/new?provider=' + doctorProvider.id);
+    assert.equal(adminForm.status, 200);
+    assert.ok(adminForm.text.includes('data-provider="' + doctorProvider.id + '"'), 'the page carries the chosen provider into the search');
+    const adminSearch = await admin.json('/visits/members?q=NILE-2011&provider=' + doctorProvider.id);
+    assert.equal(adminSearch.members.length, 1, 'the admin acting as a provider finds members');
+    assert.equal(adminSearch.members[0].employee_no, 'NILE-2011');
+
     // الفورم نفسه مبقى فيه قائمة محمّلة — بحث بس
     const form = await doc.get('/visits/new');
     assert.equal(form.status, 200);

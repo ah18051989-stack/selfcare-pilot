@@ -34,6 +34,8 @@
         <div class="member-pick" data-member-pick>
           <span class="member-pick-label"><%= t('role.member') %></span>
           <input type="search" data-member-search data-url="/visits/members" autocomplete="off"
+                 data-provider="<%= provider ? provider.id : '' %>"
+                 data-need-provider="<%= t('ui.choose_the_provider_first') %>"
                  data-hint="<%= t('ui.search_covers_every_member_in_your_scope_type_at_least_two_characters') %>"
                  data-empty="<%= t('ui.no_member_matches_this_search') %>"
                  placeholder="<%= t('ui.search_by_employee_no_or_name') %>"
@@ -184,6 +186,7 @@
     var chosen = pick.querySelector('[data-member-chosen]');
     var hint = pick.querySelector('[data-member-hint]');
     var url = box.getAttribute('data-url');
+    var providerId = box.getAttribute('data-provider') || '';
     var timer = null;
     var seq = 0;
 
@@ -232,9 +235,18 @@
       var term = box.value.trim();
       if (term.length < 2) { clearList(); hint.textContent = box.getAttribute('data-hint'); return; }
       var mine = ++seq;
-      fetch(url + '?q=' + encodeURIComponent(term), { headers: { accept: 'application/json' } })
+      var full = url + '?q=' + encodeURIComponent(term) + (providerId ? '&provider=' + encodeURIComponent(providerId) : '');
+      fetch(full, { headers: { accept: 'application/json' } })
         .then(function (r) { return r.ok ? r.json() : { members: [] }; })
-        .then(function (data) { if (mine === seq) render(data.members || [], term); })
+        .then(function (data) {
+          if (mine !== seq) return;
+          if (data.error === 'no_provider') {
+            clearList();
+            hint.textContent = box.getAttribute('data-need-provider');
+            return;
+          }
+          render(data.members || [], term);
+        })
         .catch(function () { if (mine === seq) { clearList(); hint.textContent = box.getAttribute('data-empty'); } });
     }
 

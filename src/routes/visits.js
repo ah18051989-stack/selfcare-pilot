@@ -93,7 +93,9 @@ export default function visitRoutes(db) {
     if (!canOpenEncounter(req.user)) throw new HttpError(403, 'Opening encounters is available to provider accounts.');
     const provider = actingProvider(req);
     const term = String(req.query.q || '').trim().slice(0, 60);
-    const rows = provider ? searchMembers(db, provider, term) : [];
+    // الأدمن بيشتغل نيابة عن مقدم خدمة، فلازم الصفحة تبعت مقدم الخدمة مع البحث
+    if (!provider) return res.json({ term, count: 0, members: [], error: 'no_provider' });
+    const rows = searchMembers(db, provider, term);
     res.json({ term, count: rows.length, members: rows });
   });
 

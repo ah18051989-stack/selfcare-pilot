@@ -1301,4 +1301,5 @@ export default {
   'ui.search_by_employee_no_or_name': 'Search by employee number or name',
   'ui.search_covers_every_member_in_your_scope_type_at_least_two_characters': 'Searches every member in your scope — type at least two characters.',
   'ui.no_member_matches_this_search': 'No member matches this search.',
+  'ui.choose_the_provider_first': 'Choose the provider first, then search for the member.',
 };
