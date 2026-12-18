@@ -54,5 +54,9 @@ const shutdown = (sig) => {
   server.close(() => { try { db.close(); } catch { /* ignore */ } process.exit(0); });
   setTimeout(() => process.exit(0), 5000).unref();
 };
+// Safety net: a stray rejection is logged, not allowed to take the platform down.
+process.on('unhandledRejection', (err) => { console.error('[unhandledRejection]', err); });
+process.on('uncaughtException', (err) => { console.error('[uncaughtException]', err); });
+
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));

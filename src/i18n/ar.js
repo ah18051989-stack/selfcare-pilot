@@ -1181,6 +1181,6 @@ export default {
   "msg.the_field_field_is_required": "الحقل \"{field}\" مطلوب.",
   "msg.the_field_field_is_too_short": "الحقل \"{field}\" قصير جداً.",
   "msg.the_field_field_is_longer_than_max_characters": "الحقل \"{field}\" أطول من {max} حرف.",
-  "msg.field_is_not_valid": "{field} غير صحيح.",
+  "msg.field_is_not_valid": "{field}: قيمة غير صحيحة.",
   "msg.the_selected_value_for_field_is_not_allowed": "القيمة المختارة لـ \"{field}\" غير مسموحة.",
 };

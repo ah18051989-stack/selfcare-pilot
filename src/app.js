@@ -12,6 +12,7 @@ import { formatEGP, formatPct } from './lib/money.js';
 import { formatDate, formatDateTime } from './lib/dates.js';
 import { PROVIDER_TYPES, PRICE_SOURCE_LABEL } from './lib/pricing.js';
 import { HttpError, jsonForScript, safeBack } from './lib/validate.js';
+import { patchExpressAsync } from './lib/async-route.js';
 import authRoutes from './routes/auth.js';
 import memberRoutes from './routes/member.js';
 import approvalsRoutes from './routes/approvals.js';
@@ -54,6 +55,8 @@ const TONE = {
 };
 
 export function createApp({ db, config }) {
+  // A rejected promise from an async handler must reach the error page, not kill the process.
+  patchExpressAsync();
   setSessionSecret(config.sessionSecret);
   const app = express();
   app.disable('x-powered-by');
