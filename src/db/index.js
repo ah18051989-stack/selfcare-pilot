@@ -184,6 +184,9 @@ export function migrate(db) {
     // A free follow-up consultation carries a zero amount, so the old "> 0" check has to be relaxed
     db.exec('ALTER TABLE approval_requests DROP CONSTRAINT IF EXISTS approval_requests_estimated_amount_piasters_check;');
     db.exec('ALTER TABLE approval_requests ADD CONSTRAINT approval_requests_estimated_amount_piasters_check CHECK (estimated_amount_piasters >= 0);');
+    // The role list gained the policy owner: rebuild the check constraint on existing databases
+    db.exec('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;');
+    db.exec("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','approvals','claims','member','provider','policy_owner'));");
     for (const st of rest) db.exec(`${st};`);
     db.exec(`INSERT INTO schema_meta (key, value) VALUES ('schema', '${hash}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;`);
     return;
