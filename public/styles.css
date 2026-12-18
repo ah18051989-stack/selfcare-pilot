@@ -566,6 +566,12 @@ h1 { overflow-wrap: anywhere; }
 [dir="rtl"] :is(.badge, .pill, .tag, .chip) { white-space: nowrap; }
 /* Mirrored tables: header labels stay on one line; cells wrap (see the wide-table block). */
 [dir="rtl"] .table-wrap th { white-space: nowrap; }
+/* Arabic header labels wrap rather than push the table past its container (which cut the
+   action button off the edge of every wide table). */
+@media (min-width: 901px) {
+  [dir="rtl"] .table-wrap th { white-space: normal; }
+  .table-wrap th, .table-wrap td { padding-inline: .45rem; }
+}
 
 /* ===== Wide tables: sticky first column on a wide screen, cards on a narrow one ===== */
 .table-wrap { position: relative; }
