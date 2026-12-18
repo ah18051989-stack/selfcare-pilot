@@ -59,13 +59,20 @@ class Client {
 }
 
 // شاشات بتتفتح من جوه شاشة تانية (مش لازم تكون في القائمة) لكن لازم تفتح
-const EXTRA_OPEN = { 'admin@demo.local': ['/catalog'] };
+const EXTRA_OPEN = {
+  'admin@demo.local': ['/catalog'],
+  // المساعد موجود في قائمة الحساب مش في مجموعة الإدارة، وبيتأكد إنه بيفتح
+  'ahmed@demo.local': ['/catalog', '/assistant'],
+};
 
 // كل شاشة أساسية مع الدور اللي لازم يشوفها
 const SCREENS = [
   ['admin@demo.local', PASSWORD, ['/claims', '/settlement', '/approvals', '/preauth', '/visits', '/documents',
     '/payments', '/admin', '/admin/providers', '/admin/prices', '/admin/services', '/admin/users',
     '/admin/policies', '/reports/diagnoses', '/admin/audit']],
+  ['ahmed@demo.local', PASSWORD, ['/claims', '/settlement', '/approvals', '/preauth', '/visits', '/documents',
+    '/payments', '/admin', '/admin/providers', '/admin/prices', '/admin/services', '/admin/users',
+    '/admin/policies', '/reports/diagnoses', '/admin/audit', '/dispense', '/drugs']],
   ['claims@demo.local', PASSWORD, ['/claims', '/settlement', '/payments', '/visits', '/documents']],
   ['approvals@demo.local', PASSWORD, ['/approvals', '/preauth', '/visits', '/documents']],
   ['member@demo.local', PASSWORD, ['/member/claims', '/preauth', '/visits', '/documents', '/assistant']],

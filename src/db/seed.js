@@ -62,6 +62,8 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
     // ===== Users =====
     const users = [
       ['admin@demo.local', 'Mahmoud Abdel Hamid', 'admin', null, null, hash],
+      // الحساب الرئيسي اللي المستخدم بيختبر منه كل حاجة
+      ['ahmed@demo.local', 'أحمد حسني', 'admin', null, null, hash],
       ['approvals@demo.local', 'Dr. Hala Samy', 'approvals', null, null, hash],
       ['claims@demo.local', 'Karim Fouad', 'claims', null, null, hash],
       ['member@demo.local', 'Mona Ibrahim', 'member', 'EMP-1001', null, hash],
