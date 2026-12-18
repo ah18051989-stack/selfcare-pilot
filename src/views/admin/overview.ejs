@@ -18,6 +18,22 @@
   </div>
 </div>
 
+<% if (user && user.role === 'admin') { %>
+<div class="card" style="margin-bottom:14px">
+  <h3 style="margin:0 0 8px"><%= t('admin.test_as_provider') %></h3>
+  <p class="muted" style="margin:0 0 10px"><%= t('admin.a_switch_to_a_provider_to_open_their_screens_and_crea') %></p>
+  <form method="get" action="/admin/act-as/0" class="actions-row" style="gap:8px;align-items:center">
+    <select name="__ignore" onchange="window.location='/admin/act-as/'+this.value+'?back=/admin'">
+      <option value="0"><%= t('admin.choose_a_provider') %></option>
+      <% (typeof swProviders !== 'undefined' ? swProviders : []).forEach(function (p) { %>
+        <option value="<%= p.id %>" <%= user.acting_as && user.provider_id === p.id ? 'selected' : '' %>><%= p.name %></option>
+      <% }); %>
+    </select>
+    <% if (user.acting_as) { %><a class="btn btn-outline" href="/admin/act-as/0?back=/admin"><%= t('ui.stop') %></a><% } %>
+  </form>
+</div>
+<% } %>
+
 <div class="grid cols-4">
   <div class="stat"><div class="label"><%= t('portal_dashboard.open_requests') %></div><div class="value"><%= stats.open_requests || 0 %></div></div>
   <div class="stat"><div class="label"><%= t('admin.approval_rate') %></div><div class="value"><%= approvalRate %>%</div></div>

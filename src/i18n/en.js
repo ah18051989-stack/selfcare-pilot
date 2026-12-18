@@ -1250,4 +1250,13 @@ export default {
   "print.not_recorded": "Not recorded",
   "claims.net_before_fees": "Net before fees and taxes",
   "settle.net_after_fees": "Net after fees and taxes",
+  "ui.provider": "Provider",
+  "ui.continue": "Continue",
+  "ui.change": "Change",
+  "ui.an_admin_opens_the_encounter_for_the_chosen_provider": "As an administrator you open the encounter for the provider you choose, so every screen can be tested.",
+  'ui.acting_as_provider': 'Acting as provider: {name}',
+  'ui.stop': 'Stop',
+  'admin.test_as_provider': 'Test as a provider',
+  'admin.a_switch_to_a_provider_to_open_their_screens_and_crea': 'Switch to a provider to open their screens and create on their behalf.',
+  'admin.choose_a_provider': 'Choose a provider',
 };

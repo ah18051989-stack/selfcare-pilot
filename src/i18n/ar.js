@@ -1250,4 +1250,13 @@ export default {
   "print.not_recorded": "غير مسجل",
   "claims.net_before_fees": "الصافي قبل الرسوم والضرايب",
   "settle.net_after_fees": "الصافي بعد الرسوم والضرايب",
+  "ui.provider": "مقدم الخدمة",
+  "ui.continue": "متابعة",
+  "ui.change": "تغيير",
+  "ui.an_admin_opens_the_encounter_for_the_chosen_provider": "كأدمن بتفتح الكشف باسم مقدم الخدمة اللي تختاره، عشان تقدر تجرب كل الشاشات.",
+  'ui.acting_as_provider': 'أنت شغّال باسم مقدم الخدمة: {name}',
+  'ui.stop': 'إيقاف',
+  'admin.test_as_provider': 'الاختبار كمقدم خدمة',
+  'admin.a_switch_to_a_provider_to_open_their_screens_and_crea': 'بدّل لمقدم خدمة عشان تفتح شاشاته وتنشئ بالنيابة عنه.',
+  'admin.choose_a_provider': 'اختار مقدم خدمة',
 };

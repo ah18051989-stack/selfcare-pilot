@@ -1,13 +1,13 @@
 import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q } from '../db/index.js';
-import { requireAuth, setFlash, hashPassword, ROLES, ROLE_LABEL } from '../lib/auth.js';
+import { requireAuth, setFlash, hashPassword, ROLES, ROLE_LABEL, ACT_AS_COOKIE } from '../lib/auth.js';
 import { requirePerm, MODULES, LEVELS, LEVEL_LABEL, PRESETS, permsOf } from '../lib/perms.js';
 import { audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, parsePercentToBps } from '../lib/money.js';
 import { PROVIDER_TYPES, PARENT_TYPES, priceListFor } from '../lib/pricing.js';
-import { text, id, oneOf, email as emailV, password as passwordV, HttpError } from '../lib/validate.js';
+import { text, id, oneOf, email as emailV, password as passwordV, HttpError, safeBack } from '../lib/validate.js';
 import { listExchanges, engineName } from '../lib/assistant.js';
 import { providerNetworkBrief } from '../lib/network-advice.js';
 
@@ -33,6 +33,7 @@ export default function adminRoutes(db) {
         (SELECT COUNT(*) FROM claims WHERE status IN ('received','calculated','partially_paid')) AS open_claims,
         (SELECT COALESCE(SUM(net_payable_piasters), 0) FROM claims WHERE status IN ('paid','partially_paid')) AS billed,
         (SELECT COALESCE(SUM(paid_piasters), 0) FROM claims) AS paid_out`);
+    const swProviders = q.all(db, 'SELECT id, name FROM providers WHERE active = 1 ORDER BY name LIMIT 200');
     const recentEvents = q.all(db, `SELECT a.*, u.full_name AS actor_name FROM audit_events a
                                     LEFT JOIN users u ON u.id = a.actor_id
                                     ORDER BY a.id DESC LIMIT 8`);
@@ -74,6 +75,7 @@ export default function adminRoutes(db) {
                                      (SELECT COUNT(*) FROM price_list_items pl WHERE pl.provider_id = p.id) AS prices
                               FROM providers p ORDER BY p.active DESC, ${PROVIDER_ORDER}, p.name`);
     res.render('admin/overview', {
+    swProviders,
       title: 'Administration dashboard',
       stats: stats || {}, recentEvents, recentRequests, network,
       monthly, byCategory, topProviders, decisions: decisions || {}, docStats: docStats || {},
@@ -82,6 +84,17 @@ export default function adminRoutes(db) {
   });
 
   // ===== Users =====
+  // Admin testing aid: act as a provider (and stop acting).
+  r.get('/act-as/:id', requirePerm('users', 'view'), (req, res) => {
+    if (req.user.role !== 'admin') throw new HttpError(403, 'Only an administrator can switch provider context.');
+    const id = Number(req.params.id);
+    const secure = req.secure || String(req.headers['x-forwarded-proto'] || '').includes('https');
+    const bits = [`${ACT_AS_COOKIE}=${id > 0 ? encodeURIComponent(String(id)) : ''}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${id > 0 ? 43200 : 0}`];
+    if (secure) bits.push('Secure');
+    res.setHeader('Set-Cookie', bits.join('; '));
+    res.redirect(safeBack(req.query.back, '/admin'));
+  });
+
   r.get('/users', requirePerm('users', 'view'), (req, res) => {
     const users = q.all(db, `SELECT u.*, p.name AS provider_name, p.type AS provider_type
                              FROM users u LEFT JOIN providers p ON p.id = u.provider_id

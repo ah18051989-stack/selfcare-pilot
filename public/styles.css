@@ -622,3 +622,9 @@ h1 { overflow-wrap: anywhere; }
 
 /* Badges inside table cells may wrap: a full Arabic status label is longer than an English one. */
 .table-wrap td .badge { white-space: normal; }
+
+/* Admin acting-as-provider banner */
+.acting-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: #fff4d6; border-bottom: 1px solid #f0dcae; color: #7a5a10;
+  padding: .55rem 1rem; font-size: .88rem; font-weight: 600; }
+.acting-banner a { color: #7a5a10; text-decoration: underline; font-weight: 700; }

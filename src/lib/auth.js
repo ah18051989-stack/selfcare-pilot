@@ -38,6 +38,7 @@ const sha256 = (s) => crypto.createHash('sha256').update(pepper + ':' + s).diges
 export const newToken = () => crypto.randomBytes(32).toString('base64url');
 
 export const COOKIE_NAME = 'sc_session';
+export const ACT_AS_COOKIE = 'sc_act_as';
 
 function readCookie(req, name) {
   const raw = req.headers.cookie || '';
@@ -128,6 +129,18 @@ export function attachUser(db, config) {
         res.setHeader('Set-Cookie', clearCookie(config.cookieSecure));
       }
     }
+    // Admin testing aid: an administrator can act as any provider so every
+    // provider-side screen and create button can be exercised from one login.
+    if (req.user && req.user.role === 'admin') {
+      const rawAs = readCookie(req, ACT_AS_COOKIE);
+      const pid = rawAs ? Number(rawAs) : 0;
+      if (pid) {
+        const pv = q.get(db, 'SELECT id, name, type FROM providers WHERE id = ?', pid);
+        if (pv) {
+          req.user = { ...req.user, provider_id: pv.id, provider_name: pv.name, provider_type: pv.type, acting_as: true };
+        }
+      }
+    }
     res.locals.user = req.user;
     res.locals.csrf = req.sessionRow ? req.sessionRow.csrf : '';
     res.locals.currentPath = req.path;
@@ -145,7 +158,7 @@ export function requireAuth(req, res, next) {
 
 export function requireProvider(req, res, next) {
   if (!req.user) return res.redirect(302, `/login?next=${encodeURIComponent(req.originalUrl || '/')}`);
-  if (req.user.role !== 'provider') {
+  if (req.user.role !== 'provider' && !(req.user.role === 'admin' && req.user.acting_as)) {
     return res.status(403).render('error', { title: 'Not allowed', code: 403, message: 'This page is for providers only.' });
   }
   if (!req.user.provider_id) {

@@ -10,8 +10,26 @@
 <div class="grid cols-2">
   <div class="card">
     <% if (error) { %><div class="flash flash-bad"><%= error %></div><% } %>
+    <% if (needsProvider) { %>
+      <form method="get" action="/visits/new" class="stack">
+        <label><span><%= t('ui.provider') %></span>
+          <select name="provider" required>
+            <option value=""><%= t('member_new-request.select') %></option>
+            <% providers.forEach((pv) => { %>
+            <option value="<%= pv.id %>"><%= pv.name %> — <%= pv.type %></option>
+            <% }) %>
+          </select>
+        </label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.continue') %></button></div>
+        <p class="hint"><%= t('ui.an_admin_opens_the_encounter_for_the_chosen_provider') %></p>
+      </form>
+    <% } else { %>
     <form method="post" action="/visits" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <% if (typeof providers !== 'undefined' && providers.length) { %>
+      <input type="hidden" name="provider_id" value="<%= provider.id %>">
+      <p class="hint"><%= t('ui.provider') %>: <strong><%= provider.name %></strong> · <a href="/visits/new"><%= t('ui.change') %></a></p>
+      <% } %>
       <div class="form-grid">
         <label><span><%= t('role.member') %></span>
           <select name="member_id" required>
@@ -114,6 +132,7 @@
         <a class="btn btn-outline" href="/visits"><%= t('common.cancel') %></a>
       </div>
     </form>
+    <% } %>
   </div>
 
   <div class="card">

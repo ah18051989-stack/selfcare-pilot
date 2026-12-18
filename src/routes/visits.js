@@ -30,6 +30,17 @@ export default function visitRoutes(db) {
   r.use(requireAuth);
 
   const providerScopeOf = (user) => (user.role === 'provider' ? providerScope(db, user.provider_id) : null);
+  const isAdmin = (user) => user.role === 'admin';
+  // الأدمن بيختبر كل الشاشات، فبيعمل الكشف "نيابة عن" مقدم خدمة يختاره
+  const actingProvider = (req) => {
+    if (req.user.role === 'provider') {
+      return q.get(db, 'SELECT * FROM providers WHERE id = ?', req.user.provider_id);
+    }
+    const pid = Number(req.body.provider_id || req.query.provider || 0);
+    if (!pid) return null;
+    return q.get(db, 'SELECT * FROM providers WHERE id = ? AND active = 1', pid);
+  };
+  const canOpenEncounter = (user) => user.role === 'provider' || user.role === 'admin';
   const canSeeVisit = (user, visit) => {
     if (user.role === 'member') return Number(visit.member_id) === Number(user.id);
     if (user.role === 'provider') return providerScopeOf(user).includes(Number(visit.provider_id));
@@ -70,34 +81,38 @@ export default function visitRoutes(db) {
       title: 'Encounters',
       rows, status, counts: counts || {},
       VISIT_STATUS,
-      canCreate: user.role === 'provider',
+      canCreate: canOpenEncounter(user),
     });
   });
 
   // ===== New encounter =====
   r.get('/visits/new', requirePerm('visits', 'view'), (req, res) => {
-    if (req.user.role !== 'provider') throw new HttpError(403, 'Opening encounters is available to provider accounts.');
-    const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', req.user.provider_id);
-    const members = membersFor(db, provider);
+    if (!canOpenEncounter(req.user)) throw new HttpError(403, 'Opening encounters is available to provider accounts.');
+    const provider = actingProvider(req);
+    const providers = isAdmin(req.user)
+      ? q.all(db, "SELECT * FROM providers WHERE active = 1 ORDER BY type, name") : [];
+    const members = provider ? membersFor(db, provider) : [];
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
     const specialties = q.all(db, 'SELECT * FROM specialties WHERE active = 1 ORDER BY name');
     res.render('visits/new', {
       title: 'New encounter',
-      provider, members, services, form: {}, error: null, today: todayIso(),
-      specialties, fixedSpecialtyId: provider.type === 'doctor' ? provider.specialty_id : null, COVERAGE,
+      provider, providers, members, services, form: {}, error: null, today: todayIso(),
+      specialties, fixedSpecialtyId: provider && provider.type === 'doctor' ? provider.specialty_id : null, COVERAGE,
+      needsProvider: !provider,
     });
   });
 
   r.post('/visits', requirePerm('visits', 'create'), (req, res) => {
-    if (req.user.role !== 'provider') throw new HttpError(403, 'Opening encounters is available to provider accounts.');
-    const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', req.user.provider_id);
+    if (!canOpenEncounter(req.user)) throw new HttpError(403, 'Opening encounters is available to provider accounts.');
+    const provider = actingProvider(req);
+    if (!provider) throw new HttpError(400, 'Choose the provider this encounter belongs to.');
     const members = membersFor(db, provider);
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
     const specialties = q.all(db, 'SELECT * FROM specialties WHERE active = 1 ORDER BY name');
     const fixedSpecialtyId = provider.type === 'doctor' ? provider.specialty_id : null;
     const render = (error) => res.status(400).render('visits/new', {
       title: 'New encounter', provider, members, services, form: req.body, error, today: todayIso(),
-      specialties, fixedSpecialtyId, COVERAGE,
+      specialties, fixedSpecialtyId, COVERAGE, needsProvider: false, providers: [],
     });
 
     let memberId; let visitDate; let complaint; let diagnosis; let plan; let diagnosisCode; let diagnosisCodes; let specialtyId;
@@ -191,8 +206,9 @@ export default function visitRoutes(db) {
       title: visit.visit_no,
       visit, services, totals, VISIT_STATUS, REQUEST_STATUS, CLAIM_STATUS, diagnosisItem, diagnosisRows, COVERAGE,
       servicesCatalog,
-      canOrder: req.user.role === 'provider'
-        && providerScopeOf(req.user).includes(Number(visit.provider_id))
+      canOrder: (req.user.role === 'provider'
+        ? providerScopeOf(req.user).includes(Number(visit.provider_id))
+        : isAdmin(req.user))
         && visit.status === 'open',
       isStaff: ['approvals', 'claims', 'admin'].includes(req.user.role),
     });
@@ -217,7 +233,7 @@ export default function visitRoutes(db) {
   });
 
   r.post('/visits/:id/services', requirePerm('visits', 'edit'), (req, res) => {
-    if (req.user.role !== 'provider') throw new HttpError(403, 'Adding services is available to provider accounts.');
+    if (!canOpenEncounter(req.user)) throw new HttpError(403, 'Adding services is available to provider accounts.');
     const vid = id(req.params.id, { field: 'encounter' });
     const visit = loadVisit(db, vid);
     if (!visit) throw new HttpError(404, 'Encounter not found.');
@@ -239,7 +255,7 @@ export default function visitRoutes(db) {
 
   // Close the encounter
   r.post('/visits/:id/close', requirePerm('visits', 'edit'), (req, res) => {
-    if (req.user.role !== 'provider') throw new HttpError(403, 'Closing an encounter is available to provider accounts.');
+    if (!canOpenEncounter(req.user)) throw new HttpError(403, 'Closing an encounter is available to provider accounts.');
     const vid = id(req.params.id, { field: 'encounter' });
     const visit = loadVisit(db, vid);
     if (!visit) throw new HttpError(404, 'Encounter not found.');

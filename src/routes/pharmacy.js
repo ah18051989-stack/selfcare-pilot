@@ -26,7 +26,7 @@ export default function pharmacyRoutes(db) {
   const r = express.Router();
   r.use(requireAuth);
 
-  const isPharmacist = (user) => user.role === 'provider'
+  const isPharmacist = (user) => (user.role === 'provider' || (user.role === 'admin' && user.acting_as))
     && q.get(db, 'SELECT type FROM providers WHERE id = ?', user.provider_id)?.type === 'pharmacy';
 
   const requirePharmacist = (req) => {

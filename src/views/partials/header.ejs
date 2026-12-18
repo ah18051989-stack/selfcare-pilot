@@ -16,6 +16,12 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192-v2.png">
 </head>
 <body>
+<% if (user && user.acting_as) { %>
+<div class="acting-banner">
+  <span><%= t('ui.acting_as_provider', { name: user.provider_name || '' }) %></span>
+  <a href="/admin/act-as/0?back=/admin"><%= t('ui.stop') %></a>
+</div>
+<% } %>
 <% if (user) { %>
 <header class="topbar">
   <div class="topbar-inner">
