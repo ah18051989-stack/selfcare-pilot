@@ -7,6 +7,7 @@ import { unreadCount } from './lib/notify.js';
 import { buildNav } from './lib/nav.js';
 import { can, MODULES, LEVEL_LABEL, permsOf, PRESETS } from './lib/perms.js';
 import { makeT, makeMsg, localeOf, dirOf, normalizeLocale, LOCALE_LABEL, LOCALES } from './i18n/index.js';
+import { fieldLabel } from './i18n/field-labels.js';
 import { formatEGP, formatPct } from './lib/money.js';
 import { formatDate, formatDateTime } from './lib/dates.js';
 import { PROVIDER_TYPES, PRICE_SOURCE_LABEL } from './lib/pricing.js';
@@ -193,7 +194,11 @@ export function createApp({ db, config }) {
       const code = err instanceof HttpError ? err.status : status;
       const msgOf = typeof res.locals.msg === 'function' ? res.locals.msg : (x) => x;
       return res.status(code).render('error', {
-        title: code === 404 ? 'Not found' : 'Error', code, message: msgOf(err.message, err.params),
+        title: code === 404 ? 'Not found' : 'Error',
+        code,
+        message: msgOf(err.message, err.params && err.params.field !== undefined
+          ? { ...err.params, field: fieldLabel(res.locals.locale, err.params.field) }
+          : err.params),
       });
     }
     console.error('[unhandled]', err);
