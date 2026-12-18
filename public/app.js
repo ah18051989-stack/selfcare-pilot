@@ -5,6 +5,11 @@ document.addEventListener('click', function (e) {
     document.body.classList.toggle('nav-open');
     return;
   }
+  // choosing an item closes the mobile menu
+  if (e.target.closest('#sidebar a')) {
+    document.body.classList.remove('nav-open');
+    return;
+  }
   var inSidebar = e.target.closest('#sidebar');
   if (!inSidebar && document.body.classList.contains('nav-open')) {
     document.body.classList.remove('nav-open');

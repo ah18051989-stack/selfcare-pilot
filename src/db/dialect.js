@@ -49,7 +49,8 @@ export function toPg(sql) {
   s = s.replace(/datetime\s*\(\s*'now'\s*,\s*(\$\d+)\s*\)/gi, `to_char((now() AT TIME ZONE 'UTC') + ($1)::interval, 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`);
   s = s.replace(/datetime\s*\(\s*'now'\s*\)/gi, NOW_ISO);
   s = s.replace(/date\s*\(\s*'now'\s*\)/gi, NOW_DAY);
-  s = s.replace(/julianday\s*\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\)/gi, 'EXTRACT(EPOCH FROM ($1)::timestamptz)');
+  // julianday() returns DAYS in SQLite, so the Postgres equivalent divides the epoch seconds by 86400
+  s = s.replace(/julianday\s*\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\)/gi, '(EXTRACT(EPOCH FROM ($1)::timestamptz) / 86400.0)');
   // مقارنة نصية غير حساسة لحالة الأحرف زي SQLite
   s = s.replace(/\s+COLLATE\s+NOCASE/gi, '');
   s = s.replace(/\bNOT\s+LIKE\b/gi, 'NOT ILIKE');

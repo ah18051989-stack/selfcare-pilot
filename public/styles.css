@@ -293,11 +293,17 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
   .nav-toggle { display: inline-block; }
   .shell { display: block; }
   .sidebar {
-    position: fixed; top: 0; inset-inline-start: 0; height: 100vh; z-index: 40;
-    transform: translateX(100%); transition: transform .2s ease; max-height: none;
-    box-shadow: -8px 0 30px rgba(16, 40, 50, .18);
+    position: fixed; top: 0; inset-inline-start: 0; height: 100vh; z-index: 60;
+    width: min(280px, 84vw); flex-basis: auto;
+    transform: translateX(-100%); transition: transform .2s ease; max-height: none;
+    box-shadow: 8px 0 30px rgba(16, 40, 50, .18);
   }
+  [dir="rtl"] .sidebar { transform: translateX(100%); }
   body.nav-open .sidebar { transform: translateX(0); }
+  body.nav-open { overflow: hidden; }
+  body.nav-open::after {
+    content: ''; position: fixed; inset: 0; background: rgba(16, 24, 32, .38); z-index: 55;
+  }
   .container { max-width: none; }
 }
 

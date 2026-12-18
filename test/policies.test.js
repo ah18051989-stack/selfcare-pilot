@@ -333,3 +333,28 @@ test('policies admin: only staff with the policies module reach the screens', as
     assert.equal(claimsView.status, 403, 'the claims role has no policies module by default');
   } finally { await app.close(); }
 });
+
+test('dashboard: the average decision time is in hours, from real decisions only', async () => {
+  const app = await boot();
+  try {
+    const admin = new Client(app.base);
+    await admin.login('admin@demo.local');
+    const res = await admin.get('/admin');
+    assert.equal(res.status, 200);
+    const shown = res.text.match(/Average decision time<\/div><div class="value sm">([^<]*)</);
+    assert.ok(shown, 'the metric is on the dashboard');
+    const value = shown[1].trim();
+    assert.ok(value === '—' || /^\d+(\.\d)?\s*h$/.test(value), `unexpected value: ${value}`);
+    if (value !== '—') {
+      const hours = Number(value.replace('h', '').trim());
+      assert.ok(hours >= 0 && hours < 8760, `decision time looks impossible: ${value}`);
+    }
+    // a decision dated before the request must never produce a negative or huge number
+    q.run(app.db, "UPDATE approval_requests SET decided_at = '2000-01-01T00:00:00Z', created_at = '2026-12-18T00:00:00Z' WHERE status = 'approved'");
+    const res2 = await admin.get('/admin');
+    assert.equal(res2.status, 200);
+    const shown2 = res2.text.match(/Average decision time<\/div><div class="value sm">([^<]*)</);
+    assert.ok(shown2, 'the metric still renders');
+    assert.ok(!/^-/.test(shown2[1].trim()), 'no negative duration is shown');
+  } finally { await app.close(); }
+});

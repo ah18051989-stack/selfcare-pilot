@@ -21,7 +21,8 @@
 <div class="grid cols-4">
   <div class="stat"><div class="label">Open requests</div><div class="value"><%= stats.open_requests || 0 %></div></div>
   <div class="stat"><div class="label">Approval rate</div><div class="value"><%= approvalRate %>%</div></div>
-  <div class="stat"><div class="label">Average decision time</div><div class="value sm"><%= decisions.avg_hours ? decisions.avg_hours + ' h' : '—' %></div></div>
+  <% const avgHours = Number(decisions.avg_hours); const saneAvg = Number.isFinite(avgHours) && avgHours > 0 && avgHours < 8760; %>
+  <div class="stat"><div class="label">Average decision time</div><div class="value sm"><%= saneAvg ? avgHours.toFixed(1) + ' h' : '—' %></div></div>
   <div class="stat"><div class="label">Open claims</div><div class="value"><%= stats.open_claims || 0 %></div></div>
 </div>
 

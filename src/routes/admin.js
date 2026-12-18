@@ -53,7 +53,11 @@ export default function adminRoutes(db) {
         SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
         SUM(CASE WHEN status IN ('pending','documents_requested') THEN 1 ELSE 0 END) AS open_count,
-        ROUND(AVG(CASE WHEN decided_at IS NOT NULL THEN (julianday(decided_at) - julianday(created_at)) * 24 END), 1) AS avg_hours
+        ROUND(AVG(CASE WHEN decided_at IS NOT NULL AND created_at IS NOT NULL
+                            AND julianday(decided_at) >= julianday(created_at)
+                       THEN (julianday(decided_at) - julianday(created_at)) * 24 END), 1) AS avg_hours,
+        COUNT(CASE WHEN decided_at IS NOT NULL AND created_at IS NOT NULL
+                        AND julianday(decided_at) >= julianday(created_at) THEN 1 END) AS decided_count
       FROM approval_requests`);
     const docStats = q.get(db, `SELECT
         SUM(CASE WHEN status = 'requested' THEN 1 ELSE 0 END) AS requested,
