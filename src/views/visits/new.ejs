@@ -50,12 +50,44 @@
         <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="complaint" hidden><%= t('ui.dictate') %></button>
       </label>
 
-      <label><span><%= t('admin.diagnosis') %></span>
-        <textarea name="diagnosis" maxlength="900" data-dictate placeholder="Initial diagnosis…"><%= form.diagnosis || '' %></textarea>
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="diagnosis" hidden><%= t('ui.dictate') %></button>
-      </label>
-
-      <%- include('../partials/icd10-field', { value: form.diagnosis_code }) %>
+      <div data-diagnoses>
+      <%- include('../partials/icd10-field', {
+        value: form.diagnosis_code,
+        comment: {
+          name: 'diagnosis',
+          label: t('ui.additional_diagnosis_optional'),
+          value: form.diagnosis || '',
+          hidden: true,
+          maxlength: 900,
+          placeholder: t('ui.additional_diagnosis_placeholder'),
+        },
+      }) %>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-outline btn-sm" type="button" data-add-diagnosis><%= t('ui.add_another_diagnosis') %></button>
+      </div>
+      <script>
+        (function () {
+          var btn = document.querySelector('[data-add-diagnosis]');
+          var host = document.querySelector('[data-diagnoses]');
+          if (!btn || !host) return;
+          btn.addEventListener('click', function () {
+            var first = host.querySelector('.icd10-field');
+            if (!first) return;
+            var clone = first.cloneNode(true);
+            delete clone.dataset.ready;
+            var input = clone.querySelector('[data-icd10-input]');
+            if (input) { input.value = ''; input.removeAttribute('required'); }
+            var menu = clone.querySelector('[data-icd10-menu]');
+            if (menu) { menu.innerHTML = ''; menu.hidden = true; }
+            var extra = clone.querySelector('[data-icd10-comment]');
+            if (extra) extra.remove();
+            host.appendChild(clone);
+            if (window.icd10Init) window.icd10Init(clone);
+            if (input) input.focus();
+          });
+        })();
+      </script>
 
       <label><span><%= t('ui.treatment_plan_medical_orders') %></span>
         <textarea name="plan" maxlength="1200" data-dictate placeholder="Treatment and orders: drugs, imaging, labs, follow-up…"><%= form.plan || '' %></textarea>

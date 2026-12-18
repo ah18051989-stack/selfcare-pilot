@@ -115,8 +115,9 @@ export default function preAuthRoutes(db) {
     }
     if (validTo < validFrom) throw new HttpError(400, 'The end date must be after the start date.');
     const reason = text(req.body.reason, { field: 'reason/diagnosis', max: 500, min: 5 });
-    const diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code);
-    const notes = String(req.body.notes || '').trim().slice(0, 500) || null;
+    const diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code, { required: true });
+    const notes = [String(req.body.notes || '').trim(), String(req.body.diagnosis_extra || '').trim()]
+      .filter(Boolean).join(' — ').slice(0, 500) || null;
 
     let quantityLimit;
     let monthlyCount = null;

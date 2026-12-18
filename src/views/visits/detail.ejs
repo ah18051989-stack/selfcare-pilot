@@ -98,6 +98,17 @@
 <% if (canOrder) { %>
 <div class="card">
   <h2><%= t('ui.add_a_service_to_the_encounter') %></h2>
+  <p class="hint" data-encounter-diagnosis>
+    <strong><%= t('ui.diagnosis_on_this_encounter') %>:</strong>
+    <% if (typeof diagnosisRows !== 'undefined' && diagnosisRows && diagnosisRows.length) { %>
+      <% diagnosisRows.forEach((d) => { %>
+        <span class="chip"><span class="num"><%= d.code %></span><%= d.name_en ? ' — ' + d.name_en : '' %><%= d.is_primary ? ' · ' + t('ui.primary') : '' %></span>
+      <% }) %>
+    <% } else { %>
+      <span class="num"><%= visit.diagnosis_code %></span><%= diagnosisItem ? ' — ' + diagnosisItem.name_en : '' %>
+    <% } %>
+    · <%= t('ui.orders_inherit_the_encounter_diagnosis') %>
+  </p>
   <form method="post" action="/visits/<%= visit.id %>/services" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-grid">

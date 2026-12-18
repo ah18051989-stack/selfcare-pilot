@@ -20,7 +20,7 @@ export const REQUEST_STATUS = {
 // ===== Create an encounter =====
 export function createVisit(db, {
   memberId, providerId, doctorId = null, visitDate, complaint = null,
-  diagnosis = null, diagnosisCode = null, plan = null, notes = null, userId,
+  diagnosis = null, diagnosisCode = null, diagnosisCodes = null, plan = null, notes = null, userId,
   specialtyId = null, coverage = 'chargeable', followUpOfVisitId = null,
 }) {
   const now = nowIso();
@@ -31,9 +31,16 @@ export function createVisit(db, {
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?)`,
   visitNo, memberId, providerId, doctorId, visitDate, complaint, diagnosis, diagnosisCode, plan, notes,
   specialtyId, coverage, followUpOfVisitId, userId, now, now);
+  // كل الأكواد بتتسجل صف لكل واحد؛ الأول هو الأساسي و visits.diagnosis_code بيفضل فيه
+  const codes = (Array.isArray(diagnosisCodes) && diagnosisCodes.length ? diagnosisCodes : [diagnosisCode])
+    .filter(Boolean);
+  codes.forEach((code, i) => {
+    q.run(db, `INSERT INTO visit_diagnoses (visit_id, code, name_en, is_primary, position, created_at)
+               VALUES (?,?,?,?,?,?)`, ins.lastId, code, null, i === 0 ? 1 : 0, i + 1, now);
+  });
   audit(db, userId, 'visit.created', 'visit', ins.lastId,
-    { visit_no: visitNo, memberId, providerId, specialtyId, coverage, followUpOfVisitId });
-  return { id: ins.lastId, visitNo };
+    { visit_no: visitNo, memberId, providerId, specialtyId, coverage, followUpOfVisitId, diagnosisCodes: codes });
+  return { id: ins.lastId, visitNo, diagnosisCodes: codes };
 }
 
 // ===== Add a service to the encounter =====
@@ -77,15 +84,17 @@ export function addServiceToVisit(db, {
     freeFollowUp ? 'free follow-up consultation (within 7 days)' : null,
   ].filter(Boolean).join(' — ') + '.';
 
+  // The diagnosis of an order raised on an encounter is the encounter's diagnosis: it is inherited,
+  // never asked again, so an imaging request cannot drift to a different diagnosis.
   const ins = q.run(db, `INSERT INTO approval_requests
     (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
      unit_price_piasters, patient_share_estimate_piasters, status, decided_by, decided_at, decision_reason,
-     created_by, source, visit_id, service_code, pre_auth_id, coverage, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     created_by, source, visit_id, service_code, pre_auth_id, coverage, diagnosis_code, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   'TMP-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8),
   visit.member_id, service.id, providerId, recommendation, chargePrice, chargePrice, freeFollowUp ? 0 : estimate.patientShare,
   'approved', userId, now, decisionReason,
-  userId, source, visit.id, serviceCode, preAuth ? preAuth.id : null, coverageOfRequest, now, now);
+  userId, source, visit.id, serviceCode, preAuth ? preAuth.id : null, coverageOfRequest, visit.diagnosis_code || null, now, now);
 
   const requestNo = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
   q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', requestNo, ins.lastId);

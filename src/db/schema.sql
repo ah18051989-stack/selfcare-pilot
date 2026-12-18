@@ -378,6 +378,33 @@ CREATE TABLE IF NOT EXISTS visits (
   updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
+-- تشخيصات الكشف: الكشف ممكن يحمل أكتر من كود ICD-10، بحد أدنى كود واحد (is_primary = 1 للأول).
+-- visits.diagnosis_code بيفضل فيه الكود الأساسي عشان التقارير والطلبات اللي بتاخده من الكشف.
+CREATE TABLE IF NOT EXISTS visit_diagnoses (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  visit_id    INTEGER NOT NULL REFERENCES visits(id),
+  code        TEXT NOT NULL,
+  name_en     TEXT,
+  is_primary  INTEGER NOT NULL DEFAULT 0,
+  extra_text  TEXT,
+  position    INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+-- قواعد تعارض التشخيصات: أي زوج أكواد متناقض (ضغط عالي مع واطي، سكري نوع 1 مع نوع 2...)
+-- القواعد بتتقرأ من الجدول، مش مكتوبة في الكود، فالإضافة بتحصل من غير نشر جديد.
+CREATE TABLE IF NOT EXISTS diagnosis_conflicts (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  code_a      TEXT NOT NULL,
+  code_b      TEXT NOT NULL,
+  reason_en   TEXT NOT NULL,
+  reason_ar   TEXT,
+  active      INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  UNIQUE (code_a, code_b)
+);
+CREATE INDEX IF NOT EXISTS idx_visit_diagnoses_visit ON visit_diagnoses(visit_id);
+
 -- باتش تقديم المطالبات من مقدم الخدمة: كل خدمة في الباتش بتاخد رقم إنفويس حسب ترتيبها
 CREATE TABLE IF NOT EXISTS claim_batches (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

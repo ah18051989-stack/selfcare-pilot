@@ -615,6 +615,7 @@ test('مقدم الخدمة: بيعمل طلب موافقة حقيقي بيظه�
       member_id: String(member.id),
       service_id: String(service.id),
       amount: '3700',
+      diagnosis_code: 'I10',
       diagnosis: 'صداع شديد مع زغللة — الطبيب طالب رنين على المخ بالصبغة.',
       notes: 'الحالة مستعجلة',
     });
@@ -670,6 +671,7 @@ test('مقدم الخدمة: خدمة مش محتاجة موافقة مسبقة 
       member_id: String(member.id),
       service_id: String(service.id),
       amount: '160',
+      diagnosis_code: 'I10',
       diagnosis: 'متابعة صورة دم كاملة بناءً على طلب الطبيب.',
     });
     assert.equal(made.status, 303);
@@ -700,6 +702,7 @@ test('مقدم الخدمة: الطبيب بيعمل طلبات لمشتركيه
     // مشترك مرتبط بيه (ليه طلب عنده) — مسموح
     const ok = await doctorClient.post('/portal/requests', {
       member_id: String(member.id), service_id: String(service.id), amount: '450',
+      diagnosis_code: 'I10',
       diagnosis: 'متابعة ألم الكتف بعد العلاج الطبيعي.',
     });
     assert.equal(ok.status, 303);
@@ -713,6 +716,7 @@ test('مقدم الخدمة: الطبيب بيعمل طلبات لمشتركيه
     const newMember = q.get(app.db, "SELECT * FROM users WHERE email = 'new.member@demo.local'");
     const refused = await doctorClient.post('/portal/requests', {
       member_id: String(newMember.id), service_id: String(service.id), amount: '450',
+      diagnosis_code: 'I10',
       diagnosis: 'محاولة لمشترك مش من مشتركي الطبيب.',
     });
     assert.equal(refused.status, 400);
@@ -745,6 +749,7 @@ test('مقدم الخدمة: تجاوز الحد السنوي بيتسجل كت�
 
     const made = await clinicClient.post('/portal/requests', {
       member_id: String(member.id), service_id: String(service.id), amount: '420',
+      diagnosis_code: 'I10',
       diagnosis: 'استشارة إضافية بعد استهلاك الحد السنوي.',
     });
     assert.equal(made.status, 303);
@@ -761,8 +766,9 @@ const isoDay = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOStr
 const issueAuth = (client, {
   memberId, serviceIds, providerId = '', kind = 'standard',
   from = isoDay(-1), to = isoDay(60), quantity = '4', monthly = '1', cap = '2000',
-  reason = 'موافقة تجريبية: حالة محتاجة متابعة.',
+  reason = 'موافقة تجريبية: حالة محتاجة متابعة.', diagnosisCode = 'I10',
 }) => client.post('/preauth', {
+  diagnosis_code: diagnosisCode,
   member_id: String(memberId),
   service_ids: serviceIds.map(String),
   provider_id: providerId ? String(providerId) : '',
@@ -980,9 +986,9 @@ test('موافقة مسبقة: تعديل المدة والعدد بيتسجل �
 // ===== منظومة الكشف الإلكتروني =====
 const dayIso = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
-const openVisit = (client, { memberId, serviceIds, date = dayIso(0), complaint = 'ألم ومتابعة', diagnosis = 'تشخيص مبدئي', plan = 'خطة علاج', specialtyId = '1' }) =>
+const openVisit = (client, { memberId, serviceIds, date = dayIso(0), complaint = 'ألم ومتابعة', diagnosis = 'تشخيص مبدئي', plan = 'خطة علاج', specialtyId = '1', diagnosisCode = 'M54.5' }) =>
   client.post('/visits', {
-    member_id: String(memberId), visit_date: date, complaint, diagnosis, plan,
+    member_id: String(memberId), visit_date: date, complaint, diagnosis, plan, diagnosis_code: diagnosisCode,
     specialty_id: String(specialtyId),
     service_ids: serviceIds.map(String),
   });
@@ -1054,7 +1060,7 @@ test('الكشف الإلكتروني: الخدمة المتغطية بمواف�
     await approvals.post('/preauth', {
       member_id: String(member.id), service_ids: [String(service.id)], provider_id: String(hospital.id),
       kind: 'standard', valid_from: dayIso(-1), valid_to: dayIso(60),
-      quantity_limit: '3', amount_cap: '5000', reason: 'موافقة على جلسات العلاج الطبيعي.', notes: '',
+      quantity_limit: '3', amount_cap: '5000', reason: 'موافقة على جلسات العلاج الطبيعي.', notes: '', diagnosis_code: 'I10',
     });
 
     const hosp = new Client(app.base);
@@ -1175,7 +1181,7 @@ test('الصيدلية: صرف بكود المشترك وموافقة مزمنة
     await approvals.post('/preauth', {
       member_id: String(member.id), service_ids: [String(drugService.id)], provider_id: '',
       kind: 'chronic', valid_from: dayIso(0), valid_to: dayIso(150),
-      monthly_count: '1', amount_cap: '3000', reason: 'علاج مزمن: صرف شهري.', notes: '',
+      monthly_count: '1', amount_cap: '3000', reason: 'علاج مزمن: صرف شهري.', notes: '', diagnosis_code: 'E10.9',
     });
     const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
 
@@ -1243,7 +1249,7 @@ test('الصيدلية: منع الصرف المكرر لنفس الروشتة �
     await approvals.post('/preauth', {
       member_id: String(member.id), service_ids: [String(drugService.id)], provider_id: '',
       kind: 'chronic', valid_from: dayIso(0), valid_to: dayIso(150),
-      monthly_count: '1', amount_cap: '3000', reason: 'علاج مزمن للاختبار.', notes: '',
+      monthly_count: '1', amount_cap: '3000', reason: 'علاج مزمن للاختبار.', notes: '', diagnosis_code: 'E10.9',
     });
     const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
     const ph = await pharmacyClient(app);
@@ -1516,7 +1522,7 @@ test('الصرف بالجرعة: بيتحسب على العبوات الكامل
     await approvals.post('/preauth', {
       member_id: String(member.id), service_ids: [String(drugService.id)], provider_id: '',
       kind: 'chronic', valid_from: dayIso(0), valid_to: dayIso(40),
-      monthly_count: '1', amount_cap: '3000', reason: 'صرف شهري واحد للاختبار.', notes: '',
+      monthly_count: '1', amount_cap: '3000', reason: 'صرف شهري واحد للاختبار.', notes: '', diagnosis_code: 'E10.9',
     });
     const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
     assert.equal(Number(auth.quantity_limit), 2);
@@ -1540,7 +1546,7 @@ test('الصرف بالجرعة: بيتحسب على العبوات الكامل
     await approvals.post('/preauth', {
       member_id: String(member.id), service_ids: [String(drugService.id)], provider_id: '',
       kind: 'standard', valid_from: dayIso(0), valid_to: dayIso(20),
-      quantity_limit: '1', amount_cap: '3000', reason: 'موافقة صرف واحد للاختبار.', notes: '',
+      quantity_limit: '1', amount_cap: '3000', reason: 'موافقة صرف واحد للاختبار.', notes: '', diagnosis_code: 'E10.9',
     });
     const auth2 = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');
     const refused = await ph.post('/dispense', {

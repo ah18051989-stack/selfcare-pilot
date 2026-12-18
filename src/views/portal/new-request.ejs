@@ -63,10 +63,18 @@
       </div>
 
       <label>
-        <span><%= t('portal_new-request.diagnosis_and_medical_recommendation') %></span>
-        <textarea name="diagnosis" maxlength="900" required
-          placeholder="Complaint, diagnosis and doctor request…"><%= form.diagnosis || '' %></textarea>
-        <%- include('../partials/icd10-field', { value: form.diagnosis_code }) %>
+        <%- include('../partials/icd10-field', {
+          value: form.diagnosis_code,
+          comment: {
+            name: 'diagnosis',
+            label: t('portal_new-request.diagnosis_and_medical_recommendation'),
+            value: form.diagnosis || '',
+            hidden: false,
+            required: true,
+            maxlength: 900,
+            placeholder: t('ui.additional_diagnosis_placeholder'),
+          },
+        }) %>
 
         <small class="hint"><%= t('portal_new-request.up_to_900_characters_the_request_goes_to') %></small>
       </label>

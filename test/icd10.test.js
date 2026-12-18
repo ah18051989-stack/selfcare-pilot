@@ -109,7 +109,7 @@ test('ICD-10: an encounter saves the diagnosis code and shows it with its name',
     const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
     const form = await ortho.get('/visits/new');
     assert.equal(form.status, 200);
-    assert.ok(form.text.includes('Diagnosis code (ICD-10)'), 'the encounter form has the ICD-10 field');
+    assert.ok(form.text.includes('Diagnosis (ICD-10)'), 'the encounter form has the ICD-10 field');
 
     const created = await ortho.post('/visits', {
       member_id: String(member.id), visit_date: '2026-12-18',

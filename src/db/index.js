@@ -8,7 +8,7 @@ import { openPgSync } from './pg-sync.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // كل الجداول بترتيب الحذف (الأبناء قبل الآباء)
-export const ALL_TABLES = ['policy_exceptions', 'policy_coverages', 'icd10_codes', 'assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
+export const ALL_TABLES = ['visit_diagnoses', 'diagnosis_conflicts', 'policy_exceptions', 'policy_coverages', 'icd10_codes', 'assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
   'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents',
   'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events',
   'price_list_items', 'services', 'users', 'providers', 'specialties', 'policies', 'companies'];
@@ -55,7 +55,7 @@ export function openDb(dbPath, opts = {}) {
 }
 
 // Bump this when the migration adds DDL the schema hash cannot see (constraint rebuilds etc.)
-const SCHEMA_REVISION = 3;
+const SCHEMA_REVISION = 4;
 
 const tableSql = (db, name) => {
   const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
@@ -229,6 +229,21 @@ export function migrate(db) {
   upgradeTable(db, schema, 'providers', "'doctor'", { stripSelfFk: true });
   upgradeTable(db, schema, 'approval_requests', 'estimated_amount_piasters >= 0');
   for (const [table, column, definition] of COLUMN_UPGRADES) addColumn(db, table, column, definition);
+
+  // قواعد تعارض التشخيصات الافتراضية: تُضاف لو مش موجودة، من غير ما تلمس قاعدة عدّلها المستخدم
+  const conflicts = [
+    ['E10.9', 'E11.9', 'Type 1 diabetes (E10.9) and type 2 diabetes (E11.9) cannot both be recorded on the same encounter.',
+      'سكري نوع 1 (E10.9) ونوع 2 (E11.9) مش ممكن يتسجلوا في نفس الكشف — راجع التشخيص.'],
+    ['I10', 'I95.9', 'Hypertension (I10) and hypotension (I95.9) cannot both be recorded on the same encounter.',
+      'ضغط عالي (I10) وضغط واطي (I95.9) مش ممكن يتسجلوا في نفس الكشف — راجع التشخيص.'],
+  ];
+  for (const [a, b, en, ar] of conflicts) {
+    const row = q.get(db, 'SELECT id FROM diagnosis_conflicts WHERE code_a = ? AND code_b = ?', a, b);
+    if (!row) {
+      q.run(db, `INSERT INTO diagnosis_conflicts (code_a, code_b, reason_en, reason_ar, active, created_at)
+                 VALUES (?,?,?,?,1,?)`, a, b, en, ar, new Date().toISOString());
+    }
+  }
   // 2) الفهارس بعد ما الأعمدة والجداول بقت بالشكل الجديد
   db.exec(schema);
 }

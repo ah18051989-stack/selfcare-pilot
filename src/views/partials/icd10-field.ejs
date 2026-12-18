@@ -1,58 +1,165 @@
-<%# ICD-10 diagnosis picker: type a code or a word from the diagnosis name %>
+<%# ICD-10 diagnosis picker — a searchable dropdown, mandatory, with the typed extra diagnosis as its first entry %>
+<% const _name = typeof fieldName === 'string' ? fieldName : 'diagnosis_code'; %>
+<% const _value = typeof value === 'string' ? value : (value || ''); %>
+<% const _comment = (typeof comment === 'object' && comment) ? comment : null; %>
+<% const _required = typeof required === 'boolean' ? required : true; %>
 <div class="icd10-field" data-icd10>
-  <label><span>Diagnosis code (ICD-10)</span>
-    <input name="<%= typeof fieldName === 'string' ? fieldName : 'diagnosis_code' %>" list="icd10-list"
-           value="<%= typeof value === 'string' ? value : (value || '') %>" maxlength="12"
-           placeholder="Type a code (e.g. M54.5) or a word (e.g. low back pain)" autocomplete="off">
+  <label>
+    <span><%= t('ui.diagnosis_icd10') %><%= _required ? ' *' : '' %></span>
+    <input name="<%= _name %>" value="<%= _value %>" maxlength="12" <%= _required ? 'required' : '' %>
+           autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"
+           data-icd10-input placeholder="<%= t('ui.type_a_code_or_a_word') %>">
   </label>
-  <datalist id="icd10-list"></datalist>
-  <small class="hint" data-icd10-name>WHO ICD-10 · leave it empty if the diagnosis is not coded yet.</small>
+  <div class="icd10-menu" data-icd10-menu hidden></div>
+  <small class="hint" data-icd10-name><%= t('ui.icd10_required_hint') %></small>
+  <% if (_comment) { %>
+  <label data-icd10-comment <%= _comment.hidden ? 'hidden' : '' %>>
+    <span><%= _comment.label %></span>
+    <textarea name="<%= _comment.name %>" maxlength="<%= _comment.maxlength || 900 %>"
+      <%= _comment.required ? 'required' : '' %> placeholder="<%= _comment.placeholder || '' %>"><%= _comment.value || '' %></textarea>
+  </label>
+  <% } %>
 </div>
+<style>
+  .icd10-field { position: relative; }
+  .icd10-menu { position: absolute; z-index: 40; inset-inline: 0; top: calc(100% - 1.2rem); max-height: 17rem; overflow: auto;
+    background: #fff; border: 1px solid #cfd8e3; border-radius: 10px; box-shadow: 0 12px 28px rgba(16,32,64,.14); }
+  .icd10-menu[hidden] { display: none; }
+  .icd10-menu button { display: block; width: 100%; text-align: start; background: none; border: 0; padding: .5rem .7rem;
+    font: inherit; color: inherit; cursor: pointer; }
+  .icd10-menu button:hover, .icd10-menu button.is-active { background: #eef3fb; }
+  .icd10-menu .icd10-code { font-weight: 600; margin-inline-end: .4rem; }
+  .icd10-menu .icd10-extra { border-bottom: 1px solid #e5eaf1; color: #1A4FC4; font-weight: 600; }
+  .icd10-menu .icd10-empty { padding: .5rem .7rem; color: #667; }
+</style>
 <script>
 (function () {
-  var box = document.currentScript.previousElementSibling;
-  var wrap = document.querySelector('[data-icd10]');
-  if (!wrap) return;
-  var input = wrap.querySelector('input[name="diagnosis_code"]');
-  var list = wrap.querySelector('#icd10-list');
+  function init(wrap) {
+  if (!wrap || wrap.dataset.ready) return;
+  wrap.dataset.ready = '1';
+  var input = wrap.querySelector('[data-icd10-input]');
+  var menu = wrap.querySelector('[data-icd10-menu]');
   var hint = wrap.querySelector('[data-icd10-name]');
-  if (!input || !list) return;
-  var timer = null;
+  var comment = wrap.querySelector('[data-icd10-comment]');
+  if (!input || !menu) return;
+  var HINT = hint ? hint.textContent : '';
+  var EXTRA = '<%= t("ui.additional_diagnosis_by_typing") %>';
+  var EMPTY = '<%= t("ui.no_diagnosis_matches") %>';
   var cache = {};
-  function fill(items) {
-    list.innerHTML = '';
-    items.forEach(function (item) {
-      var opt = document.createElement('option');
-      opt.value = item.code;
-      opt.label = item.name_en;
-      list.appendChild(opt);
+  var items = [];
+  var active = -1;
+  var timer = null;
+
+  function close() { menu.hidden = true; input.setAttribute('aria-expanded', 'false'); active = -1; }
+  function open() { menu.hidden = false; input.setAttribute('aria-expanded', 'true'); }
+
+  function render(rows) {
+    items = [{ extra: true }].concat(rows || []);
+    menu.innerHTML = '';
+    items.forEach(function (item, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.index = String(i);
+      if (item.extra) {
+        b.className = 'icd10-extra';
+        b.textContent = '✎ ' + EXTRA;
+      } else {
+        var code = document.createElement('span');
+        code.className = 'icd10-code';
+        code.textContent = item.code;
+        b.appendChild(code);
+        b.appendChild(document.createTextNode(item.name_en || ''));
+      }
+      menu.appendChild(b);
     });
+    if (!rows || !rows.length) {
+      var p = document.createElement('div');
+      p.className = 'icd10-empty';
+      p.textContent = EMPTY;
+      menu.appendChild(p);
+    }
+    open();
   }
+
   function search(term) {
-    if (cache[term]) { fill(cache[term]); return; }
-    fetch('/icd10/search?q=' + encodeURIComponent(term), { headers: { accept: 'application/json' } })
+    if (cache[term]) { render(cache[term]); return; }
+    fetch('/icd10/search?q=' + encodeURIComponent(term) + '&limit=30', { headers: { accept: 'application/json' } })
       .then(function (r) { return r.json(); })
-      .then(function (data) { cache[term] = data.results || []; fill(cache[term]); })
-      .catch(function () { /* offline: keep typing the code by hand */ });
+      .then(function (data) { cache[term] = data.results || []; render(cache[term]); })
+      .catch(function () { /* offline: the code can still be typed by hand */ });
   }
+
+  function describe(code) {
+    var clean = String(code || '').trim().toUpperCase();
+    if (!clean) { if (hint) hint.textContent = HINT; return; }
+    fetch('/icd10/lookup/' + encodeURIComponent(clean), { headers: { accept: 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!hint) return;
+        hint.textContent = data.found
+          ? data.item.code + ' — ' + data.item.name_en
+          : '<%= t("ui.this_code_is_not_in_the_local_list") %>';
+      })
+      .catch(function () { /* keep the hint */ });
+  }
+
+  function showComment() {
+    if (!comment) return;
+    comment.hidden = false;
+    var box = comment.querySelector('textarea');
+    if (box) box.focus();
+  }
+
+  function pick(index) {
+    var item = items[index];
+    if (!item) return;
+    if (item.extra) { close(); showComment(); return; }
+    input.value = item.code;
+    if (hint) hint.textContent = item.code + ' — ' + (item.name_en || '');
+    close();
+    input.focus();
+  }
+
   input.addEventListener('input', function () {
     var term = input.value.trim();
     if (timer) clearTimeout(timer);
-    if (term.length < 2) { list.innerHTML = ''; return; }
-    timer = setTimeout(function () { search(term); }, 220);
+    if (term.length < 2) { close(); return; }
+    timer = setTimeout(function () { search(term); }, 200);
   });
-  input.addEventListener('change', function () {
-    var code = input.value.trim().toUpperCase();
-    if (!code) { hint.textContent = 'WHO ICD-10 · leave it empty if the diagnosis is not coded yet.'; return; }
-    fetch('/icd10/lookup/' + encodeURIComponent(code), { headers: { accept: 'application/json' } })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        hint.textContent = data.found
-          ? data.item.code + ' — ' + data.item.name_en
-          : 'This code is not in the local ICD-10 list.';
-      })
-      .catch(function () { /* keep the plain hint */ });
+  input.addEventListener('focus', function () {
+    if (items.length && !menu.hidden) return;
+    var term = input.value.trim();
+    if (term.length >= 2) search(term);
   });
-  if (input.value.trim()) input.dispatchEvent(new Event('change'));
+  input.addEventListener('keydown', function (e) {
+    if (menu.hidden) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); input.dispatchEvent(new Event('focus')); }
+      return;
+    }
+    var buttons = menu.querySelectorAll('button');
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, buttons.length - 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); }
+    else if (e.key === 'Enter') { if (active >= 0) { e.preventDefault(); pick(active); } return; }
+    else if (e.key === 'Escape') { close(); return; }
+    else return;
+    buttons.forEach(function (b, i) { b.classList.toggle('is-active', i === active); });
+    if (buttons[active]) buttons[active].scrollIntoView({ block: 'nearest' });
+  });
+  menu.addEventListener('mousedown', function (e) {
+    var b = e.target.closest('button[data-index]');
+    if (!b) return;
+    e.preventDefault();
+    pick(Number(b.dataset.index));
+  });
+  input.addEventListener('change', function () { describe(input.value); });
+  document.addEventListener('click', function (e) { if (!wrap.contains(e.target)) close(); });
+  if (input.value.trim()) describe(input.value);
+  if (comment && comment.getAttribute('hidden') === null) { /* already visible with a value */ }
+  if (comment && comment.querySelector('textarea') && comment.querySelector('textarea').value.trim()) comment.hidden = false;
+  }
+  window.icd10Init = window.icd10Init || init;
+  var start = document.currentScript.previousElementSibling;
+  while (start && !start.hasAttribute('data-icd10')) start = start.previousElementSibling;
+  init(start);
 })();
 </script>

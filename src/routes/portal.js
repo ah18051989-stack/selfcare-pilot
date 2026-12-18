@@ -166,7 +166,7 @@ export default function portalRoutes(db) {
       memberId = id(req.body.member_id, { field: 'member' });
       serviceId = id(req.body.service_id, { field: 'service' });
       diagnosis = text(req.body.diagnosis, { field: 'diagnosis', max: 900, min: 5 });
-      diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code);
+      diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code, { required: true });
       amount = parseAmountToPiasters(req.body.amount);
       if (!amount) throw new HttpError(400, 'The estimated cost is not valid (for example 1200 or 1200.50).');
     } catch (err) {

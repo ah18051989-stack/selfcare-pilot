@@ -79,7 +79,7 @@ const openVisit = (client, { memberId, serviceIds, specialty, date = dayIso(0), 
   client.post('/visits', {
     member_id: String(memberId),
     visit_date: date,
-    complaint: 'Complaint recorded by the encounter rules test',
+    complaint: 'Complaint recorded by the encounter rules test', diagnosis_code: 'R51',
     diagnosis,
     plan: 'Plan recorded by the encounter rules test',
     specialty_id: specialty === undefined ? '' : String(specialty),

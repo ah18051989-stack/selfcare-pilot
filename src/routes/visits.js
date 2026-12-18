@@ -1,3 +1,4 @@
+import { normalizeCodes, assertNoConflicts, diagnosesOf } from '../lib/diagnosis.js';
 import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
@@ -99,7 +100,7 @@ export default function visitRoutes(db) {
       specialties, fixedSpecialtyId, COVERAGE,
     });
 
-    let memberId; let visitDate; let complaint; let diagnosis; let plan; let diagnosisCode; let specialtyId;
+    let memberId; let visitDate; let complaint; let diagnosis; let plan; let diagnosisCode; let diagnosisCodes; let specialtyId;
     try {
       memberId = id(req.body.member_id, { field: 'member' });
       visitDate = text(req.body.visit_date, { field: 'encounter date', max: 10 });
@@ -107,7 +108,11 @@ export default function visitRoutes(db) {
       complaint = String(req.body.complaint || '').trim().slice(0, 500) || null;
       diagnosis = String(req.body.diagnosis || '').trim().slice(0, 900) || null;
       plan = String(req.body.plan || '').trim().slice(0, 1200) || null;
-      diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code);
+      const rawCodes = normalizeCodes(req.body.diagnosis_code);
+      if (!rawCodes.length) throw new HttpError(400, 'Choose an ICD-10 diagnosis from the list.');
+      diagnosisCodes = rawCodes.map((code) => resolveDiagnosisCode(db, code, { required: true }));
+      assertNoConflicts(db, diagnosisCodes, req.locale);
+      diagnosisCode = diagnosisCodes[0];
       const chosenSpecialty = provider.type === 'doctor'
         ? provider.specialty_id
         : (req.body.specialty_id ? id(req.body.specialty_id, { field: 'specialty' }) : null);
@@ -120,7 +125,7 @@ export default function visitRoutes(db) {
       specialtyId = chosenSpecialty;
       if (!diagnosis && !plan && !complaint) throw new HttpError(400, 'Enter the complaint, diagnosis or treatment plan.');
     } catch (err) {
-      return render(err.message);
+      return render(msgFor(req)(err.message, err.params));
     }
     const member = members.find((m) => Number(m.id) === Number(memberId));
     if (!member) {
@@ -141,7 +146,7 @@ export default function visitRoutes(db) {
     const created = tx(db, () => {
       const visit = createVisit(db, {
         memberId, providerId: provider.id, doctorId: req.user.id, visitDate,
-        complaint, diagnosis, diagnosisCode, plan, userId: req.user.id,
+        complaint, diagnosis, diagnosisCode, diagnosisCodes, plan, userId: req.user.id,
         specialtyId, coverage: coverageInfo.coverage, followUpOfVisitId: coverageInfo.followUpOfVisitId,
       });
       const rows = [];
@@ -149,7 +154,7 @@ export default function visitRoutes(db) {
         const service = services.find((s) => Number(s.id) === Number(sid));
         if (!service) continue;
         rows.push(addServiceToVisit(db, {
-          visit: { ...visit, member_id: memberId, diagnosis, plan, visit_no: visit.visitNo, coverage: coverageInfo.coverage },
+          visit: { ...visit, member_id: memberId, diagnosis, plan, visit_no: visit.visitNo, diagnosis_code: diagnosisCode, coverage: coverageInfo.coverage },
           service, providerId: provider.id, userId: req.user.id,
         }));
       }
@@ -181,9 +186,10 @@ export default function visitRoutes(db) {
       ? q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name') : [];
     const totals = services.reduce((sum, s) => sum + Number(s.estimated_amount_piasters || 0), 0);
     const diagnosisItem = visit.diagnosis_code ? getIcd10(db, visit.diagnosis_code) : null;
+    const diagnosisRows = diagnosesOf(db, visit.id);
     res.render('visits/detail', {
       title: visit.visit_no,
-      visit, services, totals, VISIT_STATUS, REQUEST_STATUS, CLAIM_STATUS, diagnosisItem, COVERAGE,
+      visit, services, totals, VISIT_STATUS, REQUEST_STATUS, CLAIM_STATUS, diagnosisItem, diagnosisRows, COVERAGE,
       servicesCatalog,
       canOrder: req.user.role === 'provider'
         && providerScopeOf(req.user).includes(Number(visit.provider_id))

@@ -87,9 +87,16 @@ export function getIcd10(db, code) {
 }
 
 // Resolve a code that arrived from a form: empty is allowed (no diagnosis code), anything unknown is rejected.
-export function resolveDiagnosisCode(db, raw, { field = 'diagnosis code' } = {}) {
+export function resolveDiagnosisCode(db, raw, { field = 'diagnosis code', required = false } = {}) {
   const clean = String(raw || '').trim().toUpperCase();
-  if (!clean) return null;
+  if (!clean) {
+    if (required) {
+      const err = new Error('Choose an ICD-10 diagnosis from the list.');
+      err.status = 400;
+      throw err;
+    }
+    return null;
+  }
   const hit = getIcd10(db, clean);
   if (!hit) {
     // Suggest the closest codes from the same family so the person can pick a valid one.

@@ -96,7 +96,17 @@
 
     <label><span><%= t('ui.reason_diagnosis') %></span>
       <textarea name="reason" maxlength="500" required placeholder="e.g. Chronic hypertension — monthly prescription for 6 months"></textarea>
-        <%- include('../partials/icd10-field', { value: (typeof form !== 'undefined' && form) ? form.diagnosis_code : '' }) %>
+        <%- include('../partials/icd10-field', {
+          value: (typeof form !== 'undefined' && form) ? form.diagnosis_code : '',
+          comment: {
+            name: 'diagnosis_extra',
+            label: t('ui.additional_diagnosis_optional'),
+            value: '',
+            hidden: true,
+            maxlength: 500,
+            placeholder: t('ui.additional_diagnosis_placeholder'),
+          },
+        }) %>
     </label>
     <label><span><%= t('portal_new-request.notes_optional') %></span><input name="notes" maxlength="500" placeholder="e.g. Approved by the department head"></label>
 
