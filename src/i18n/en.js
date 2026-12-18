@@ -974,7 +974,7 @@ export default {
   "rereview_status.answered": "Answered",
   "rereview_status.closed": "Closed",
   "settle.deductions_total": "Deductions",
-  "settle.net_before_fees": "Net before fees",
+  "settle.net_before_fees": "Net before fees and taxes",
   "nav.settlement": "Settlement",
   "settle.gross": "Gross",
   "settle.tax": "Tax",
@@ -1248,4 +1248,6 @@ export default {
   "preauth_kind.standard": "Standard",
   "preauth_kind.chronic": "Chronic",
   "print.not_recorded": "Not recorded",
+  "claims.net_before_fees": "Net before fees and taxes",
+  "settle.net_after_fees": "Net after fees and taxes",
 };

@@ -30,7 +30,7 @@
     <table>
       <thead>
         <tr><th><%= t('approvals_detail.claim') %></th><th><%= t('approvals_detail.service_code') %></th><th><%= t('approvals_detail.encounter_no') %></th><th><%= t('claims_list.invoice_no') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th>
-        <th><%= t('claims_list.invoice_amount') %></th><th><%= t('claims_list.net_payable') %></th><th><%= t('claims_list.paid') %></th><th><%= t('approvals_list.status') %></th><th></th></tr>
+        <th><%= t('claims_list.invoice_amount') %></th><th><%= t('claims.net_before_fees') %></th><th><%= t('claims_list.paid') %></th><th><%= t('approvals_list.status') %></th><th></th></tr>
       </thead>
       <tbody>
         <% rows.forEach((c) => { %>
@@ -42,7 +42,7 @@
           <td><%= c.member_name %></td>
           <td><%= c.service_name %><br><small class="muted"><%= c.provider_name %></small></td>
           <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
-          <td class="num"><%= c.net_payable_piasters ? formatEGP(c.net_payable_piasters) : '—' %></td>
+          <td class="num"><%= c.net_payable_piasters ? formatEGP(netBeforeFees(c)) : '—' %></td>
           <td class="num"><%= formatEGP(c.paid_piasters) %></td>
           <td><span class="badge <%= tone(c.status) %>"><%= statusLabel(c.status) %></span></td>
           <td><a class="btn <%= c.status === 'received' ? 'btn-primary' : 'btn-outline' %> btn-sm" href="/claims/<%= c.id %>"><%= c.status === 'received' ? 'Price' : 'View' %></a></td>

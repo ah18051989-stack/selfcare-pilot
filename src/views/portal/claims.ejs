@@ -9,7 +9,7 @@
 <div class="grid cols-4">
   <div class="stat"><div class="label"><%= t('claims_list.awaiting_pricing') %></div><div class="value"><%= totals.received || 0 %></div></div>
   <div class="stat"><div class="label"><%= t('portal_claims.open_calculated_partial') %></div><div class="value"><%= totals.open_count || 0 %></div></div>
-  <div class="stat"><div class="label"><%= t('portal_claims.total_net_payable') %></div><div class="value sm num"><%= formatEGP(totals.net_total || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('claims.net_before_fees') %></div><div class="value sm num"><%= formatEGP(totals.net_total || 0) %></div></div>
   <div class="stat"><div class="label"><%= t('claims_list.paid') %></div><div class="value sm num"><%= formatEGP(totals.paid_total || 0) %></div></div>
 </div>
 

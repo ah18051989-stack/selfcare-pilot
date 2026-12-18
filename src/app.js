@@ -101,6 +101,9 @@ export function createApp({ db, config }) {
     res.locals.jsonForScript = jsonForScript;
     res.locals.safeBack = safeBack;
     res.locals.formatPct = formatPct;
+    // صافي المطالبة قبل الرسوم الإدارية والضرايب: الرسوم بتظهر في شاشة السداد بس
+    res.locals.netBeforeFees = (claim) => Number((claim && claim.net_payable_piasters) || 0)
+      + Number((claim && claim.admin_fee_piasters) || 0);
     res.locals.formatDate = formatDate;
     res.locals.formatDateTime = formatDateTime;
     res.locals.unread = req.user ? unreadCount(db, req.user.id) : 0;

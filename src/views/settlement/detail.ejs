@@ -21,7 +21,7 @@
   <div class="stat"><div class="label"><%= t('settle.net_before_fees') %></div><div class="value sm num"><%= formatEGP(calc.net) %></div></div>
   <div class="stat"><div class="label"><%= t('settle.admin_fee') %> (<%= (calc.rates.adminFeeBps / 100).toFixed(2) %>%)</div><div class="value sm num"><%= formatEGP(calc.adminFee) %></div></div>
   <div class="stat"><div class="label"><%= t('settle.tax') %> (<%= (calc.rates.taxBps / 100).toFixed(2) %>%)</div><div class="value sm num"><%= formatEGP(calc.tax) %></div></div>
-  <div class="stat"><div class="label"><%= t('claims_list.net_payable') %></div><div class="value sm num"><%= formatEGP(calc.payable) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.net_after_fees') %></div><div class="value sm num"><%= formatEGP(calc.payable) %></div></div>
   <div class="stat"><div class="label"><%= t('settle.settled') %></div><div class="value sm num"><%= formatEGP(batch.settled_piasters || 0) %></div></div>
   <div class="stat"><div class="label"><%= t('settle.remaining') %></div><div class="value sm num"><%= formatEGP(totals.remaining) %></div></div>
 </div>

@@ -40,7 +40,7 @@
           <td><%= c.member_name %></td>
           <td><span class="badge <%= c.status === 'rejected' ? 'bad' : c.status === 'paid' ? 'ok' : 'info' %>"><%= ({ received: 'Awaiting pricing', calculated: 'Calculated', partially_paid: 'Partially paid', paid: 'Fully paid', rejected: 'Rejected' })[c.status] || c.status %></span></td>
           <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
-          <td class="num"><%= formatEGP(c.net_payable_piasters || 0) %></td>
+          <td class="num"><%= formatEGP(netBeforeFees(c)) %></td>
           <td><%= c.rejection_reason || '—' %></td>
         </tr>
         <% }) %>
@@ -85,7 +85,7 @@
         <tr><td><%= t('claims_detail.contract_discount') %></td><td class="num">- <%= formatEGP(claim.discount_piasters) %></td></tr>
         <tr><td>Admin fee (<%= formatPct(claim.admin_fee_bps) %>)</td><td class="num">- <%= formatEGP(claim.admin_fee_piasters) %></td></tr>
         <tr><td><%= t('claims_detail.patient_share') %></td><td class="num">- <%= formatEGP(claim.patient_share_piasters) %></td></tr>
-        <tr class="total"><td><%= t('claims_list.net_payable') %></td><td class="num"><%= formatEGP(claim.net_payable_piasters) %></td></tr>
+        <tr class="total"><td><%= t('claims.net_before_fees') %></td><td class="num"><%= formatEGP(claim.net_payable_piasters) %></td></tr>
         <tr><td><%= t('claims_list.paid') %></td><td class="num"><%= formatEGP(claim.paid_piasters) %></td></tr>
         <tr class="total"><td><%= t('approvals_detail.remaining') %></td><td class="num"><%= formatEGP(remaining) %></td></tr>
       </tbody>

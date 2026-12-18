@@ -13,7 +13,7 @@
     <table>
       <thead>
         <tr><th><%= t('approvals_detail.claim') %></th><th><%= t('approvals_list.service') %></th><th><%= t('role.provider') %></th><th><%= t('claims_list.invoice_amount') %></th>
-        <th><%= t('member_claims.your_share') %></th><th><%= t('claims_list.net_payable') %></th><th><%= t('claims_list.paid') %></th><th><%= t('approvals_list.status') %></th></tr>
+        <th><%= t('member_claims.your_share') %></th><th><%= t('claims.net_before_fees') %></th><th><%= t('claims_list.paid') %></th><th><%= t('approvals_list.status') %></th></tr>
       </thead>
       <tbody>
         <% claims.forEach((c) => { %>
@@ -23,7 +23,7 @@
           <td><%= c.provider_name %></td>
           <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
           <td class="num"><%= formatEGP(c.patient_share_piasters) %></td>
-          <td class="num"><%= formatEGP(c.net_payable_piasters) %></td>
+          <td class="num"><%= formatEGP(netBeforeFees(c)) %></td>
           <td class="num"><%= formatEGP(c.paid_piasters) %></td>
           <td><span class="badge <%= tone(c.status) %>"><%= c.status === 'received' ? 'Awaiting pricing' : c.status === 'calculated' ? 'Calculated' : c.status === 'partially_paid' ? 'Partially paid' : c.status === 'paid' ? 'Paid' : 'Rejected' %></span></td>
         </tr>
