@@ -11,6 +11,7 @@ export function loadConfig(env = process.env) {
     port: num(env.PORT, 3000),
     dataDir,
     dbPath: env.DB_PATH || path.join(dataDir, 'selfcare.db'),
+    databaseUrl: env.DATABASE_URL || '',
     sessionSecret: env.SESSION_SECRET || '',
     sessionTtlHours: num(env.SESSION_TTL_HOURS, 24),
     cookieSecure: String(env.COOKIE_SECURE || '0') === '1',

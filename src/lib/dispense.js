@@ -19,7 +19,7 @@ export function findMember(db, raw) {
 // الموافقات المسبقة السارية للمشترك (المزمنة أولًا) — عشان الصيدلي يشوف الكمية المتبقية
 export function activeAuths(db, memberId) {
   const rows = q.all(db, `SELECT pa.*, p.name AS provider_name,
-                                 GROUP_CONCAT(s.name, '، ') AS service_names
+                                 GROUP_CONCAT(s.name, '، ' ORDER BY s.name) AS service_names
                           FROM pre_authorizations pa
                           LEFT JOIN providers p ON p.id = pa.provider_id
                           LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id

@@ -45,7 +45,7 @@ export default function memberRoutes(db) {
         COALESCE(SUM(c.patient_share_piasters), 0) AS my_share,
         COALESCE(SUM(c.paid_piasters), 0) AS paid
       FROM claims c WHERE c.member_id = ?`, req.user.id);
-    const auths = q.all(db, `SELECT pa.*, p.name AS provider_name, GROUP_CONCAT(s.name, '، ') AS service_names
+    const auths = q.all(db, `SELECT pa.*, p.name AS provider_name, GROUP_CONCAT(s.name, '، ' ORDER BY s.name) AS service_names
                              FROM pre_authorizations pa
                              LEFT JOIN providers p ON p.id = pa.provider_id
                              LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
@@ -72,7 +72,7 @@ export default function memberRoutes(db) {
   });
 
   const myAuths = (memberId) => q.all(db, `SELECT pa.*, p.name AS provider_name,
-                                                 GROUP_CONCAT(s.name, '، ') AS service_names
+                                                 GROUP_CONCAT(s.name, '، ' ORDER BY s.name) AS service_names
                                           FROM pre_authorizations pa
                                           LEFT JOIN providers p ON p.id = pa.provider_id
                                           LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id

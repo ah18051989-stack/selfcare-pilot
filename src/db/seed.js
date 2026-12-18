@@ -1,7 +1,7 @@
 // بيانات وهمية بالكامل - مفيش أي بيانات حقيقية هنا.
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
-import { q, tx, isEmpty, openDb, migrate } from './index.js';
+import { q, tx, isEmpty, openDb, migrate, wipeTables } from './index.js';
 import { computeClaim } from '../lib/money.js';
 import { loadConfig } from '../config.js';
 import { dispenseDrugs } from '../lib/dispense.js';
@@ -475,12 +475,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
 }
 
 export function wipe(db) {
-  tx(db, () => {
-    for (const t of ['dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits', 'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents', 'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events', 'price_list_items', 'services', 'users', 'providers']) {
-      db.exec(`DELETE FROM ${t};`);
-    }
-    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('dispense_items','dispenses','drugs','claim_batches','visits','pre_authorization_services','pre_authorizations','appointments','assistant_messages','assistant_threads','documents','payments','payment_batches','claims','approval_requests','notifications','sessions','audit_events','price_list_items','services','users','providers');");
-  });
+  wipeTables(db);
 }
 
 // التشغيل المباشر: node src/db/seed.js [--reset]

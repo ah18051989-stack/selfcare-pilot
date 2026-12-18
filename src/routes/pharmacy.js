@@ -83,7 +83,7 @@ export default function pharmacyRoutes(db) {
     const drugs = searchDrugs(db, term).map((d) => ({ ...d, unitShare: lineShare(d, 1).unitShare, packLabel: packLabel(d), pack: computePack(d, { dosePerIntake: 1, timesPerDay: 1, days: 1 }) }));
     const recent = member
       ? q.all(db, `SELECT d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name AS pharmacy_name,
-                          GROUP_CONCAT(dr.trade_name, '، ') AS drugs
+                          GROUP_CONCAT(dr.trade_name, '، ' ORDER BY dr.trade_name) AS drugs
                    FROM dispenses d
                    JOIN providers p ON p.id = d.pharmacy_id
                    LEFT JOIN dispense_items di ON di.dispense_id = d.id
@@ -108,7 +108,7 @@ export default function pharmacyRoutes(db) {
         auths: member ? activeAuths(db, member.id) : [],
         drugs: searchDrugs(db, '').map((d) => ({ ...d, unitShare: lineShare(d, 1).unitShare, packLabel: packLabel(d), pack: computePack(d, { dosePerIntake: 1, timesPerDay: 1, days: 1 }) })),
         recent: member ? q.all(db, `SELECT d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name AS pharmacy_name,
-                          GROUP_CONCAT(dr.trade_name, '، ') AS drugs
+                          GROUP_CONCAT(dr.trade_name, '، ' ORDER BY dr.trade_name) AS drugs
                    FROM dispenses d JOIN providers p ON p.id = d.pharmacy_id
                    LEFT JOIN dispense_items di ON di.dispense_id = d.id
                    LEFT JOIN drugs dr ON dr.id = di.drug_id
@@ -188,7 +188,7 @@ export default function pharmacyRoutes(db) {
     if (req.user.role !== 'member') throw new HttpError(403, 'الصفحة دي للمشترك.');
     const rows = q.all(db, `
       SELECT d.*, p.name AS pharmacy_name, c.claim_no, pa.auth_no,
-             GROUP_CONCAT(dr.trade_name || ' ×' || di.quantity, '، ') AS drugs
+             GROUP_CONCAT(dr.trade_name || ' ×' || CAST(di.quantity AS TEXT), '، ' ORDER BY dr.trade_name) AS drugs
       FROM dispenses d
       JOIN providers p ON p.id = d.pharmacy_id
       LEFT JOIN claims c ON c.id = d.claim_id

@@ -5,7 +5,7 @@ import { openDb, migrate, isEmpty, q } from './db/index.js';
 import { seed } from './db/seed.js';
 
 const config = loadConfig();
-const db = openDb(config.dbPath);
+const db = openDb(config.dbPath, { databaseUrl: config.databaseUrl });
 migrate(db);
 
 if (config.seedOnStart && isEmpty(db)) {
@@ -31,7 +31,7 @@ if (stillDefault.length) {
 const app = createApp({ db, config });
 const server = app.listen(config.port, () => {
   console.log(`منصة الرعاية الذاتية (تجريبية) شغالة على المنفذ ${config.port}`);
-  console.log(`قاعدة البيانات: ${config.dbPath}`);
+  console.log(`قاعدة البيانات: ${db.driver === 'pg' ? 'Postgres (DATABASE_URL)' : config.dbPath}`);
 });
 
 const shutdown = (sig) => {

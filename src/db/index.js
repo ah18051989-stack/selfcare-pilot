@@ -1,8 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { toPg, pgInsertIgnore, toPgDdl, splitStatements, TABLES_WITHOUT_ID } from './dialect.js';
+import { openPgSync } from './pg-sync.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+// كل الجداول بترتيب الحذف (الأبناء قبل الآباء)
+export const ALL_TABLES = ['assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
+  'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents',
+  'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events',
+  'price_list_items', 'services', 'users', 'providers'];
 
 let DatabaseSync;
 try {
@@ -12,9 +21,29 @@ try {
   process.exit(1);
 }
 
-export function openDb(dbPath) {
+// نختار المحرك: DATABASE_URL (أو DB_DRIVER=pg) → Postgres، غير كده SQLite للتطوير المحلي
+function pickDriver(dbPath, opts = {}) {
+  const url = opts.databaseUrl ?? process.env.DATABASE_URL ?? '';
+  const forced = (opts.driver ?? process.env.DB_DRIVER ?? '').toLowerCase();
+  if (forced === 'sqlite') return 'sqlite';
+  if (forced === 'pg' || forced === 'postgres') return url ? 'pg' : 'sqlite';
+  if (url && dbPath !== ':memory:') return 'pg';
+  return 'sqlite';
+}
+
+export function openDb(dbPath, opts = {}) {
+  const driver = pickDriver(dbPath, opts);
+  if (driver === 'pg') {
+    const url = opts.databaseUrl ?? process.env.DATABASE_URL ?? '';
+    if (!url) throw new Error('DATABASE_URL مش مضبوط');
+    const handle = openPgSync(url);
+    // في الاختبارات بنطلب قاعدة فاضية زي :memory: بالظبط
+    handle.resetOnMigrate = dbPath === ':memory:' || Boolean(opts.reset);
+    return handle;
+  }
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
+  db.driver = 'sqlite';
   if (dbPath !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
@@ -73,63 +102,138 @@ function addColumn(db, table, column, definition) {
   return true;
 }
 
+const COLUMN_UPGRADES = [
+  ['users', 'provider_id', 'INTEGER'],
+  ['providers', 'parent_id', 'INTEGER'],
+  ['providers', 'specialty', 'TEXT'],
+  ['providers', 'phone', 'TEXT'],
+  ['providers', 'created_at', 'TEXT'],
+  ['approval_requests', 'unit_price_piasters', 'INTEGER'],
+  ['approval_requests', 'created_by', 'INTEGER'],
+  ['approval_requests', 'pre_auth_id', 'INTEGER'],
+  ['approval_requests', 'visit_id', 'INTEGER'],
+  ['approval_requests', 'service_code', 'TEXT'],
+  ['approval_requests', 'result_note', 'TEXT'],
+  ['drugs', 'unit_label', 'TEXT'],
+  ['drugs', 'pack_size', 'INTEGER NOT NULL DEFAULT 1'],
+  ['drugs', 'pack_type', 'TEXT'],
+  ['drugs', 'drops_per_ml', 'INTEGER'],
+  ['dispense_items', 'dose_per_intake', 'REAL'],
+  ['dispense_items', 'times_per_day', 'INTEGER'],
+  ['dispense_items', 'days', 'INTEGER'],
+  ['dispense_items', 'total_units', 'INTEGER'],
+  ['users', 'permissions', 'TEXT'],
+  ['claims', 'batch_id', 'INTEGER'],
+  ['claims', 'batch_position', 'INTEGER'],
+  ['approval_requests', 'source', "TEXT NOT NULL DEFAULT 'member'"],
+  ['claims', 'unit_price_piasters', 'INTEGER'],
+  ['services', 'description', 'TEXT'],
+  ['services', 'unit', 'TEXT'],
+  ['services', 'requires_preapproval', 'INTEGER NOT NULL DEFAULT 1'],
+  ['services', 'annual_limit_count', 'INTEGER'],
+  ['payments', 'batch_id', 'INTEGER'],
+  ['assistant_exchanges', 'prescribed_service_id', 'INTEGER'],
+];
+
 export function migrate(db) {
   const schema = fs.readFileSync(path.join(here, 'schema.sql'), 'utf8');
+  if (db.driver === 'pg') {
+    // بصمة المخطط: لو القاعدة متطابقة مبنعملش أي DDL تاني (بيوفر وقت الإقلاع والاختبارات)
+    const hash = createHash('sha1').update(schema).update(JSON.stringify(COLUMN_UPGRADES)).digest('hex');
+    db.exec('CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT);');
+    const applied = (db.query('SELECT value FROM schema_meta WHERE key = $1', ['schema']).rows[0] || {}).value;
+    if (applied === hash && !db.forceRebuild) {
+      if (db.resetOnMigrate) db.exec(`TRUNCATE ${ALL_TABLES.join(', ')} RESTART IDENTITY CASCADE;`);
+      return;
+    }
+    if (db.resetOnMigrate) db.exec(`DROP TABLE IF EXISTS ${ALL_TABLES.join(', ')} CASCADE;`);
+    // قاعدة جديدة على Postgres: الجداول بالترتيب اللي يسمح بالمفاتيح الأجنبية، وبعدها الأعمدة، وبعدها الفهارس
+    const stmts = splitStatements(toPgDdl(schema));
+    const tables = stmts.filter((st) => /^CREATE\s+TABLE/i.test(st));
+    const rest = stmts.filter((st) => !/^CREATE\s+TABLE/i.test(st));
+    let pending = tables;
+    while (pending.length) {
+      const next = [];
+      let progressed = false;
+      for (const st of pending) {
+        try { db.exec(`${st};`); progressed = true; } catch (err) {
+          if (err.code === '42P01' || /does not exist/i.test(err.message)) next.push(st);
+          else throw err;
+        }
+      }
+      if (!progressed) throw new Error('مش قادر أنشئ الجداول: ' + next.map((x) => x.slice(0, 40)).join(' | '));
+      pending = next;
+    }
+    for (const [table, column, definition] of COLUMN_UPGRADES) {
+      const def = definition.replace(/\bREAL\b/g, 'DOUBLE PRECISION');
+      db.exec(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${def};`);
+    }
+    for (const st of rest) db.exec(`${st};`);
+    db.exec(`INSERT INTO schema_meta (key, value) VALUES ('schema', '${hash}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;`);
+    return;
+  }
   // 1) الجداول بس الأول: الفهارس بتشاور على أعمدة جديدة، ومينفعش تتعمل قبل الترقية
   db.exec(schema.replace(/^CREATE INDEX[^;]*;/gm, ''));
-  // ترقية قواعد البيانات القديمة (اللي اتعملت قبل أدوار مقدمي الخدمة وقوائم الأسعار)
   upgradeTable(db, schema, 'users', "'provider'");
   upgradeTable(db, schema, 'providers', "'doctor'", { stripSelfFk: true });
-  addColumn(db, 'users', 'provider_id', 'INTEGER');
-  addColumn(db, 'providers', 'parent_id', 'INTEGER');
-  addColumn(db, 'providers', 'specialty', 'TEXT');
-  addColumn(db, 'providers', 'phone', 'TEXT');
-  addColumn(db, 'providers', 'created_at', 'TEXT');
-  addColumn(db, 'approval_requests', 'unit_price_piasters', 'INTEGER');
-  addColumn(db, 'approval_requests', 'created_by', 'INTEGER');
-  addColumn(db, 'approval_requests', 'pre_auth_id', 'INTEGER');
-  addColumn(db, 'approval_requests', 'visit_id', 'INTEGER');
-  addColumn(db, 'approval_requests', 'service_code', 'TEXT');
-  addColumn(db, 'approval_requests', 'result_note', 'TEXT');
-  addColumn(db, 'drugs', 'unit_label', 'TEXT');
-  addColumn(db, 'drugs', 'pack_size', 'INTEGER NOT NULL DEFAULT 1');
-  addColumn(db, 'drugs', 'pack_type', 'TEXT');
-  addColumn(db, 'drugs', 'drops_per_ml', 'INTEGER');
-  addColumn(db, 'dispense_items', 'dose_per_intake', 'REAL');
-  addColumn(db, 'dispense_items', 'times_per_day', 'INTEGER');
-  addColumn(db, 'dispense_items', 'days', 'INTEGER');
-  addColumn(db, 'dispense_items', 'total_units', 'INTEGER');
-  addColumn(db, 'users', 'permissions', 'TEXT');
-  addColumn(db, 'claims', 'batch_id', 'INTEGER');
-  addColumn(db, 'claims', 'batch_position', 'INTEGER');
-  addColumn(db, 'approval_requests', 'source', "TEXT NOT NULL DEFAULT 'member'");
-  addColumn(db, 'claims', 'unit_price_piasters', 'INTEGER');
-  addColumn(db, 'services', 'description', 'TEXT');
-  addColumn(db, 'services', 'unit', 'TEXT');
-  addColumn(db, 'services', 'requires_preapproval', 'INTEGER NOT NULL DEFAULT 1');
-  addColumn(db, 'services', 'annual_limit_count', 'INTEGER');
-  addColumn(db, 'payments', 'batch_id', 'INTEGER');
+  for (const [table, column, definition] of COLUMN_UPGRADES) addColumn(db, table, column, definition);
   // 2) الفهارس بعد ما الأعمدة والجداول بقت بالشكل الجديد
   db.exec(schema);
 }
 
 export function isEmpty(db) {
-  const row = db.prepare('SELECT COUNT(*) AS c FROM users').get();
+  const row = q.get(db, 'SELECT COUNT(*) AS c FROM users');
   return !row || Number(row.c) === 0;
 }
 
+// حذف كل البيانات وإرجاع الأكواد المتسلسلة من الأول
+export function wipeTables(db, tables = ALL_TABLES) {
+  if (db.driver === 'pg') {
+    db.exec(`TRUNCATE ${tables.join(', ')} RESTART IDENTITY CASCADE;`);
+    return;
+  }
+  for (const t of tables) db.exec(`DELETE FROM ${t};`);
+  db.exec(`DELETE FROM sqlite_sequence WHERE name IN (${tables.map((t) => `'${t}'`).join(',')});`);
+}
+
+function pgRun(db, sql, params) {
+  let text = pgInsertIgnore(sql);
+  const m = /^\s*INSERT\s+INTO\s+([A-Za-z_][A-Za-z0-9_]*)/i.exec(sql);
+  const wantId = Boolean(m) && !TABLES_WITHOUT_ID.has(m[1].toLowerCase()) && !/\bRETURNING\b/i.test(sql);
+  if (wantId) text = `${text.replace(/;\s*$/, '')} RETURNING id`;
+  let res;
+  try {
+    res = db.query(text, params);
+  } catch (err) {
+    // جدول مفيهوش عمود id: نعيد من غير RETURNING
+    if (wantId && /column "id" does not exist/i.test(err.message)) res = db.query(pgInsertIgnore(sql), params);
+    else throw err;
+  }
+  const first = res.rows && res.rows[0];
+  return {
+    changes: Number(res.rowCount || 0),
+    lastId: first && first.id != null ? Number(first.id) : 0,
+  };
+}
+
 export const q = {
-  all: (db, sql, ...params) => db.prepare(sql).all(...params),
-  get: (db, sql, ...params) => db.prepare(sql).get(...params),
-  run: (db, sql, ...params) => {
-    const r = db.prepare(sql).run(...params);
-    return { changes: Number(r.changes), lastId: Number(r.lastInsertRowid) };
-  },
+  all: (db, sql, ...params) => (db.driver === 'pg'
+    ? db.query(toPg(sql), params).rows
+    : db.prepare(sql).all(...params)),
+  get: (db, sql, ...params) => (db.driver === 'pg'
+    ? db.query(toPg(sql), params).rows[0]
+    : db.prepare(sql).get(...params)),
+  run: (db, sql, ...params) => (db.driver === 'pg'
+    ? pgRun(db, sql, params)
+    : (() => {
+      const r = db.prepare(sql).run(...params);
+      return { changes: Number(r.changes), lastId: Number(r.lastInsertRowid) };
+    })()),
 };
 
 // معاملة بسيطة: لو حصل خطأ بنرجّع كل حاجة زي ما كانت
 export function tx(db, fn) {
-  db.exec('BEGIN IMMEDIATE');
+  db.exec(db.driver === 'pg' ? 'BEGIN' : 'BEGIN IMMEDIATE');
   try {
     const out = fn();
     db.exec('COMMIT');

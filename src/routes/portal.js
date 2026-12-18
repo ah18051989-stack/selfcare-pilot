@@ -106,7 +106,7 @@ export default function portalRoutes(db) {
                               ORDER BY c.created_at DESC, c.id DESC LIMIT 6`, ...scope);
     const prices = priceListFor(db, provider.id);
     const auths = q.all(db, `SELECT pa.*, u.full_name AS member_name, u.employee_no,
-                                    GROUP_CONCAT(s.name, '، ') AS service_names
+                                    GROUP_CONCAT(s.name, '، ' ORDER BY s.name) AS service_names
                              FROM pre_authorizations pa
                              JOIN users u ON u.id = pa.member_id
                              LEFT JOIN pre_authorization_services ps ON ps.auth_id = pa.id
