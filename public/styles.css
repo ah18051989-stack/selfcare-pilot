@@ -449,8 +449,10 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 .pwa-install-text span { color: var(--muted); }
 .pwa-install-actions { display: flex; gap: .4rem; flex: 0 0 auto; margin-left: auto; }
 @media (max-width: 520px) {
-  .pwa-install { flex-direction: column; align-items: stretch; text-align: left; }
-  .pwa-install-actions { justify-content: flex-end; }
+  .pwa-install { flex-direction: column; align-items: stretch; text-align: left; padding: .7rem .85rem; gap: .55rem; }
+  .pwa-install-text { flex: 0 0 auto; }            /* never stretch into a tall empty block */
+  .pwa-install-text span { font-size: .8rem; }
+  .pwa-install-actions { justify-content: flex-end; margin-left: 0; }
 }
 
 
