@@ -12,7 +12,7 @@
     <span id="pwa-install-hint">Add the app to your home screen and open it full screen.</span>
   </div>
   <div class="pwa-install-actions">
-    <button class="btn btn-primary btn-sm" type="button" id="pwa-install-btn">Install app</button>
+    <button class="btn btn-primary btn-sm" type="button" id="pwa-install-btn" hidden>Install app</button>
     <button class="btn btn-outline btn-sm" type="button" id="pwa-install-dismiss" aria-label="Dismiss">Not now</button>
   </div>
 </div>
@@ -23,43 +23,57 @@
   var dismiss = document.getElementById('pwa-install-dismiss');
   var hint = document.getElementById('pwa-install-hint');
   if (!banner) return;
-  var deferred = null;
-  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  var dismissed = false;
-  try { dismissed = localStorage.getItem('pwa-install-dismissed') === '1'; } catch (e) { dismissed = false; }
 
-  function showBanner() {
-    if (standalone || dismissed) return;
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (standalone) return; // already installed: no banner at all
+
+  // "Not now" hides the banner for this visit only; the next visit shows it again.
+  var DISMISS_KEY = 'pwa-install-dismissed-session';
+  try { if (sessionStorage.getItem(DISMISS_KEY) === '1') return; } catch (e) { /* private mode */ }
+
+  var ua = navigator.userAgent || '';
+  var isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isAndroid = /Android/i.test(ua);
+  var manualHint = isIos
+    ? 'To install: tap Share, then "Add to Home Screen".'
+    : isAndroid
+      ? 'To install: open the browser menu (⋮), then "Add to home screen" → "Install app".'
+      : 'To install: use your browser menu → "Install app" (or "Add to Home screen").';
+
+  var deferred = null;
+
+  function showManual() {
+    if (hint) hint.textContent = manualHint;
+    if (btn) btn.hidden = true;
     banner.hidden = false;
   }
 
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
     deferred = event;
-    showBanner();
+    if (hint) hint.textContent = 'Add the app to your home screen and open it full screen.';
+    if (btn) btn.hidden = false;
+    banner.hidden = false;
   });
 
-  // iOS has no install prompt: explain the manual route instead.
-  var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-  if (isIos && !standalone && !dismissed) {
-    if (hint) hint.textContent = 'On iPhone or iPad: tap Share, then "Add to Home Screen".';
-    if (btn) btn.hidden = true;
-    showBanner();
-  }
+  // Show the banner on every visit; the browser prompt is a bonus when it is available.
+  banner.hidden = false;
+  if (!deferred) showManual();
 
   if (btn) {
     btn.addEventListener('click', async function () {
-      if (!deferred) return;
+      if (!deferred) { showManual(); return; }
       deferred.prompt();
       try { await deferred.userChoice; } catch (e) { /* the browser decides */ }
       deferred = null;
-      banner.hidden = true;
+      showManual();
     });
   }
+
   if (dismiss) {
     dismiss.addEventListener('click', function () {
       banner.hidden = true;
-      try { localStorage.setItem('pwa-install-dismissed', '1'); } catch (e) { /* private mode */ }
+      try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch (e) { /* private mode */ }
     });
   }
 

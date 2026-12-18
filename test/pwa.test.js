@@ -108,3 +108,17 @@ test('login: the Arabic pilot note sits under the logo, marked as Arabic, and th
       'the English disclaimer is still there');
   } finally { await app.close(); }
 });
+
+test('install banner: shows on every visit, hides for the visit only, and guides when the browser prompt is gone', async () => {
+  const app = await boot();
+  try {
+    const res = await fetch(`${app.base}/login`);
+    const html = await res.text();
+    assert.ok(!html.includes('localStorage'), 'the dismissal is not stored forever');
+    assert.ok(html.includes('sessionStorage'), 'the dismissal lasts for the visit only');
+    assert.ok(html.includes("display-mode: standalone"), 'an installed app shows no banner');
+    assert.ok(html.includes('open the browser menu'), 'Android users get the menu path');
+    assert.ok(html.includes('Add to Home Screen'), 'iOS users get the Share path');
+    assert.ok(html.includes('id="pwa-install-btn" hidden'), 'the button waits for a real install prompt');
+  } finally { await app.close(); }
+});
