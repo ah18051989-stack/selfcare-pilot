@@ -566,9 +566,10 @@ h1 { overflow-wrap: anywhere; }
 
 /* ===== Wide tables: sticky first column on a wide screen, cards on a narrow one ===== */
 .table-wrap { position: relative; }
-/* Columns keep their natural width so an amount never splits across lines; the wrapper scrolls. */
-.table-wrap table { min-width: max-content; }
+/* The table fits its card: amounts never split (nowrap), long names wrap, nothing is cut at the edge. */
+.table-wrap table { width: 100%; }
 .table-wrap td { white-space: normal; overflow-wrap: break-word; }
+.table-wrap td.num, .table-wrap td .num { white-space: nowrap; }
 .table-wrap td:first-child, .table-wrap th:first-child {
   position: sticky; inset-inline-start: 0; background: #fff; z-index: 1;
 }
@@ -598,4 +599,4 @@ h1 { overflow-wrap: anywhere; }
   .table-wrap table.table-cards td:empty { display: none; }
 }
 /* A column never collapses to zero width. */
-.table-wrap td, .table-wrap th { min-width: 6rem; }
+.table-wrap th { min-width: 4.5rem; }
