@@ -64,6 +64,7 @@
       <% if (claim.dispense_no) { %><dt>Dispense no.</dt><dd class="num"><a href="/dispense/<%= claim.dispense_id %>"><%= claim.dispense_no %></a></dd><% } %>
       <dt>Provider</dt><dd><%= claim.provider_name %></dd>
       <dt>Diagnosis code</dt><dd><%= claim.diagnosis_code || "—" %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></dd>
+      <dt>Coverage</dt><dd><%= claim.coverage === "free_follow_up" ? "Free follow-up" : "Chargeable" %></dd>
       <dt>Medical recommendation</dt><dd style="font-weight:400"><%= claim.medical_recommendation %></dd>
       <dt>Estimated amount at approval</dt><dd class="num"><%= formatEGP(claim.estimated_amount_piasters) %></dd>
       <dt>Invoice no.</dt><dd class="num"><%= claim.invoice_no || '—' %></dd>

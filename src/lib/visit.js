@@ -5,6 +5,7 @@ import { computeClaim, formatEGP } from './money.js';
 import { findApplicable, consumeAuth, createClaimForRequest } from './preauth.js';
 import { notify, notifyRole, audit } from './notify.js';
 import { nextVisitNo, nextServiceCode } from './codes.js';
+import { isConsultationService } from './coverage.js';
 
 export const VISIT_STATUS = { open: 'Open', closed: 'Closed' };
 
@@ -19,14 +20,18 @@ export const REQUEST_STATUS = {
 export function createVisit(db, {
   memberId, providerId, doctorId = null, visitDate, complaint = null,
   diagnosis = null, diagnosisCode = null, plan = null, notes = null, userId,
+  specialtyId = null, coverage = 'chargeable', followUpOfVisitId = null,
 }) {
   const now = nowIso();
   const visitNo = nextVisitNo(db);
   const ins = q.run(db, `INSERT INTO visits
-    (visit_no, member_id, provider_id, doctor_id, visit_date, complaint, diagnosis, diagnosis_code, plan, notes, status, created_by, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?)`,
-  visitNo, memberId, providerId, doctorId, visitDate, complaint, diagnosis, diagnosisCode, plan, notes, userId, now, now);
-  audit(db, userId, 'visit.created', 'visit', ins.lastId, { visit_no: visitNo, memberId, providerId });
+    (visit_no, member_id, provider_id, doctor_id, visit_date, complaint, diagnosis, diagnosis_code, plan, notes,
+     specialty_id, coverage, follow_up_of_visit_id, status, created_by, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?)`,
+  visitNo, memberId, providerId, doctorId, visitDate, complaint, diagnosis, diagnosisCode, plan, notes,
+  specialtyId, coverage, followUpOfVisitId, userId, now, now);
+  audit(db, userId, 'visit.created', 'visit', ins.lastId,
+    { visit_no: visitNo, memberId, providerId, specialtyId, coverage, followUpOfVisitId });
   return { id: ins.lastId, visitNo };
 }
 
@@ -46,7 +51,10 @@ export function addServiceToVisit(db, {
   const preAuth = findApplicable(db, {
     memberId: visit.member_id, serviceId: service.id, providerId, amountPiasters: price.price,
   });
-  const autoApprove = !service.requires_preapproval || Boolean(preAuth);
+  // Every service added on an encounter is approved automatically: the encounter itself is the approval.
+  const autoApprove = true;
+  const freeFollowUp = visit.coverage === 'free_follow_up' && isConsultationService(service);
+  const chargePrice = freeFollowUp ? 0 : price.price;
   const now = nowIso();
   const serviceCode = nextServiceCode(db);
   const recommendation = [
@@ -55,18 +63,24 @@ export function addServiceToVisit(db, {
     note,
   ].filter(Boolean).join('\n') || 'Service requested as part of the encounter.';
 
+  const approver = q.get(db, 'SELECT full_name FROM users WHERE id = ?', userId);
+  const coverageOfRequest = freeFollowUp ? 'free_follow_up' : (visit.coverage === 'free_follow_up' ? 'free_follow_up' : 'chargeable');
+  const decisionReason = [
+    `Auto-approved: encounter ${visit.visit_no}`,
+    `issued by ${approver ? approver.full_name : 'the provider account'}`,
+    preAuth ? `under pre-approval ${preAuth.auth_no}` : null,
+    freeFollowUp ? 'free follow-up consultation (within 7 days)' : null,
+  ].filter(Boolean).join(' — ') + '.';
+
   const ins = q.run(db, `INSERT INTO approval_requests
     (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
-     unit_price_piasters, patient_share_estimate_piasters, status, decided_at, decision_reason,
-     created_by, source, visit_id, service_code, pre_auth_id, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     unit_price_piasters, patient_share_estimate_piasters, status, decided_by, decided_at, decision_reason,
+     created_by, source, visit_id, service_code, pre_auth_id, coverage, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   'TMP-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8),
-  visit.member_id, service.id, providerId, recommendation, price.price, price.price, estimate.patientShare,
-  autoApprove ? 'approved' : 'pending',
-  autoApprove ? now : null,
-  preAuth ? `Active pre-approval no. ${preAuth.auth_no}.`
-    : autoApprove ? 'Automatic approval — the service needs no pre-approval.' : null,
-  userId, source, visit.id, serviceCode, preAuth ? preAuth.id : null, now, now);
+  visit.member_id, service.id, providerId, recommendation, chargePrice, chargePrice, freeFollowUp ? 0 : estimate.patientShare,
+  'approved', userId, now, decisionReason,
+  userId, source, visit.id, serviceCode, preAuth ? preAuth.id : null, coverageOfRequest, now, now);
 
   const requestNo = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
   q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', requestNo, ins.lastId);
@@ -75,7 +89,8 @@ export function addServiceToVisit(db, {
   if (autoApprove) {
     if (preAuth) consumeAuth(db, preAuth, price.price);
     const claim = createClaimForRequest(db, {
-      requestId: ins.lastId, memberId: visit.member_id, providerId, serviceId: service.id, unitPrice: price.price,
+      requestId: ins.lastId, memberId: visit.member_id, providerId, serviceId: service.id,
+      unitPrice: chargePrice, coverage: coverageOfRequest,
     });
     claimNo = claim.claimNo;
   }
@@ -93,12 +108,14 @@ export function addServiceToVisit(db, {
       link: `/approvals/${ins.lastId}`,
     });
   }
-  audit(db, userId, 'visit.service_added', 'approval_request', ins.lastId,
-    { visit_no: visit.visit_no, service_code: serviceCode, service: service.code, autoApprove, claimNo });
+  audit(db, userId, 'encounter.auto_approved', 'approval_request', ins.lastId, {
+    visit_no: visit.visit_no, service_code: serviceCode, service: service.code, autoApprove,
+    issued_by: userId, preAuth: preAuth ? preAuth.auth_no : null, coverage: coverageOfRequest, claimNo,
+  });
 
   return {
     requestId: ins.lastId, requestNo, serviceCode, claimNo, autoApprove,
-    price: price.price, patientShare: estimate.patientShare,
+    price: chargePrice, patientShare: freeFollowUp ? 0 : estimate.patientShare, coverage: coverageOfRequest,
   };
 }
 
@@ -120,12 +137,16 @@ export const loadVisit = (db, visitId) => q.get(db, `
   SELECT v.*, m.full_name AS member_name, m.employee_no, m.email AS member_email,
          p.name AS provider_name, p.type AS provider_type,
          d.full_name AS doctor_name, cu.full_name AS created_by_name,
+         sp.name AS specialty_name,
+         fu.visit_no AS follow_up_of_visit_no, fu.visit_date AS follow_up_of_visit_date,
          (SELECT COUNT(*) FROM approval_requests ar WHERE ar.visit_id = v.id) AS services_count
   FROM visits v
   JOIN users m ON m.id = v.member_id
   JOIN providers p ON p.id = v.provider_id
   LEFT JOIN users d ON d.id = v.doctor_id
   LEFT JOIN users cu ON cu.id = v.created_by
+  LEFT JOIN specialties sp ON sp.id = v.specialty_id
+  LEFT JOIN visits fu ON fu.id = v.follow_up_of_visit_id
   WHERE v.id = ?`, visitId);
 
 export const formatVisitTotals = (services) => {

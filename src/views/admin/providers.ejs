@@ -102,7 +102,14 @@
             <% parents.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %></option><% }) %>
           </select>
         </label>
-        <label id="provider-specialty-wrap"><span>Specialty (for doctors)</span><input name="specialty" maxlength="80" placeholder="e.g. Consultant orthopedic surgeon"></label>
+        <label id="provider-specialty-wrap"><span>Specialty (for doctors)</span>
+            <select name="specialty_id">
+              <option value="">— Select —</option>
+              <% (typeof specialties !== 'undefined' ? specialties : []).forEach((sp) => { %>
+                <option value="<%= sp.id %>"><%= sp.name %></option>
+              <% }) %>
+            </select>
+          </label>
         <label><span>City</span><input name="city" maxlength="60"></label>
         <label><span>Phone (optional)</span><input name="phone" dir="ltr" maxlength="30"></label>
       </div>

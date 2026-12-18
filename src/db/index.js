@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const ALL_TABLES = ['icd10_codes', 'assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
   'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents',
   'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events',
-  'price_list_items', 'services', 'users', 'providers'];
+  'price_list_items', 'services', 'users', 'providers', 'specialties'];
 
 let DatabaseSync;
 try {
@@ -106,6 +106,11 @@ const COLUMN_UPGRADES = [
   ['users', 'provider_id', 'INTEGER'],
   ['providers', 'parent_id', 'INTEGER'],
   ['providers', 'specialty', 'TEXT'],
+  ['providers', 'specialty_id', 'INTEGER'],
+  ['visits', 'specialty_id', 'INTEGER'],
+  ['visits', 'follow_up_of_visit_id', 'INTEGER'],
+  ['approval_requests', 'coverage', "TEXT NOT NULL DEFAULT 'chargeable'"],
+  ['claims', 'coverage', "TEXT NOT NULL DEFAULT 'chargeable'"],
   ['providers', 'phone', 'TEXT'],
   ['providers', 'created_at', 'TEXT'],
   ['approval_requests', 'unit_price_piasters', 'INTEGER'],
@@ -171,6 +176,9 @@ export function migrate(db) {
       const def = definition.replace(/\bREAL\b/g, 'DOUBLE PRECISION');
       db.exec(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${def};`);
     }
+    // A free follow-up consultation carries a zero amount, so the old "> 0" check has to be relaxed
+    db.exec('ALTER TABLE approval_requests DROP CONSTRAINT IF EXISTS approval_requests_estimated_amount_piasters_check;');
+    db.exec('ALTER TABLE approval_requests ADD CONSTRAINT approval_requests_estimated_amount_piasters_check CHECK (estimated_amount_piasters >= 0);');
     for (const st of rest) db.exec(`${st};`);
     db.exec(`INSERT INTO schema_meta (key, value) VALUES ('schema', '${hash}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;`);
     return;
@@ -179,6 +187,7 @@ export function migrate(db) {
   db.exec(schema.replace(/^CREATE INDEX[^;]*;/gm, ''));
   upgradeTable(db, schema, 'users', "'provider'");
   upgradeTable(db, schema, 'providers', "'doctor'", { stripSelfFk: true });
+  upgradeTable(db, schema, 'approval_requests', 'estimated_amount_piasters >= 0');
   for (const [table, column, definition] of COLUMN_UPGRADES) addColumn(db, table, column, definition);
   // 2) الفهارس بعد ما الأعمدة والجداول بقت بالشكل الجديد
   db.exec(schema);

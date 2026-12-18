@@ -62,12 +62,12 @@ export function consumeAuth(db, auth, amountPiasters = 0, count = 1) {
 }
 
 // Create the claim linked to an approval request (used by manual, pre-approved and automatic approval)
-export function createClaimForRequest(db, { requestId, memberId, providerId, serviceId, unitPrice, userId = null }) {
+export function createClaimForRequest(db, { requestId, memberId, providerId, serviceId, unitPrice, userId = null, coverage = 'chargeable' }) {
   const now = nowIso();
   const ins = q.run(db, `INSERT INTO claims
-    (claim_no, approval_request_id, member_id, provider_id, service_id, unit_price_piasters, status, created_at, updated_at)
-    VALUES (?,?,?,?,?,?, 'received', ?, ?)`,
-  'TMP-' + crypto.randomUUID(), requestId, memberId, providerId, serviceId, unitPrice, now, now);
+    (claim_no, approval_request_id, member_id, provider_id, service_id, unit_price_piasters, coverage, status, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?, 'received', ?, ?)`,
+  'TMP-' + crypto.randomUUID(), requestId, memberId, providerId, serviceId, unitPrice, coverage, now, now);
   const claimNo = `CLM-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
   q.run(db, 'UPDATE claims SET claim_no = ? WHERE id = ?', claimNo, ins.lastId);
   return { id: ins.lastId, claimNo };

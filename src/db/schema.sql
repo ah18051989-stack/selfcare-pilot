@@ -26,6 +26,14 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 
 -- الشبكة الطبية: مستشفى/عيادة/معمل/صيدلية/مركز أشعة، والطبيب بيكون تابع لمستشفى أو عيادة (parent_id)
+
+-- Fixed specialty list: a doctor belongs to one specialty, and every encounter records the specialty it was run under.
+CREATE TABLE IF NOT EXISTS specialties (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  name   TEXT NOT NULL UNIQUE,
+  active INTEGER NOT NULL DEFAULT 1
+);
+
 CREATE TABLE IF NOT EXISTS providers (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   name      TEXT NOT NULL,
@@ -33,6 +41,7 @@ CREATE TABLE IF NOT EXISTS providers (
   city      TEXT,
   parent_id INTEGER REFERENCES providers(id),
   specialty TEXT,
+  specialty_id INTEGER REFERENCES specialties(id),
   phone     TEXT,
   active    INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
@@ -76,7 +85,8 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   provider_id                 INTEGER NOT NULL REFERENCES providers(id),
   medical_recommendation      TEXT NOT NULL,
   diagnosis_code              TEXT,
-  estimated_amount_piasters   INTEGER NOT NULL CHECK (estimated_amount_piasters > 0),
+  coverage                    TEXT NOT NULL DEFAULT 'chargeable',
+  estimated_amount_piasters   INTEGER NOT NULL CHECK (estimated_amount_piasters >= 0),
   unit_price_piasters         INTEGER,
   created_by                  INTEGER REFERENCES users(id),
   source                      TEXT NOT NULL DEFAULT 'member',
@@ -109,6 +119,7 @@ CREATE TABLE IF NOT EXISTS claims (
   net_payable_piasters  INTEGER NOT NULL DEFAULT 0,
   paid_piasters         INTEGER NOT NULL DEFAULT 0,
   rejection_reason      TEXT,
+  coverage              TEXT NOT NULL DEFAULT 'chargeable',
   calculated_by         INTEGER REFERENCES users(id),
   calculated_at         TEXT,
   created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
@@ -290,6 +301,9 @@ CREATE TABLE IF NOT EXISTS visits (
   complaint   TEXT,
   diagnosis   TEXT,
   diagnosis_code TEXT,
+  specialty_id INTEGER REFERENCES specialties(id),
+  coverage   TEXT NOT NULL DEFAULT 'chargeable' CHECK (coverage IN ('chargeable','free_follow_up')),
+  follow_up_of_visit_id INTEGER REFERENCES visits(id),
   plan        TEXT,
   notes       TEXT,
   status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),

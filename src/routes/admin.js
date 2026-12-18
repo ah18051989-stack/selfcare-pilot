@@ -214,6 +214,7 @@ export default function adminRoutes(db) {
       title: 'Network providers',
       providers, accounts, parents,
       PROVIDER_TYPES, PARENT_TYPES,
+      specialties: q.all(db, 'SELECT * FROM specialties WHERE active = 1 ORDER BY name'),
     });
   });
 
@@ -221,17 +222,21 @@ export default function adminRoutes(db) {
     const name = text(req.body.name, { field: 'provider name', max: 120, min: 3 });
     const type = oneOf(req.body.type, Object.keys(PROVIDER_TYPES), { field: 'type' });
     const city = String(req.body.city || '').trim().slice(0, 60) || null;
-    const specialty = String(req.body.specialty || '').trim().slice(0, 80) || null;
+    let specialty = String(req.body.specialty || '').trim().slice(0, 80) || null;
+    const specialtyId = req.body.specialty_id ? id(req.body.specialty_id, { field: 'specialty' }) : null;
+    const specialtyRow = specialtyId
+      ? q.get(db, 'SELECT * FROM specialties WHERE id = ? AND active = 1', specialtyId) : null;
+    if (specialtyRow) specialty = specialtyRow.name;
     const phone = String(req.body.phone || '').trim().slice(0, 30) || null;
     let parentId = null;
     if (type === 'doctor') {
       parentId = id(req.body.parent_id, { field: 'parent hospital/clinic' });
       const parent = q.get(db, `SELECT * FROM providers WHERE id = ? AND type IN (${PARENT_TYPES.map(() => '?').join(',')})`, parentId, ...PARENT_TYPES);
       if (!parent) throw new HttpError(400, 'A doctor must belong to a hospital or clinic in the network.');
-      if (!specialty) throw new HttpError(400, 'Enter the doctor specialty.');
+      if (!specialty) throw new HttpError(400, 'Choose the doctor specialty.');
     }
-    const ins = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, phone, created_at)
-                           VALUES (?,?,?,?,?,?,?)`, name, type, city, parentId, specialty, phone, nowIso());
+    const ins = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, specialty_id, phone, created_at)
+                           VALUES (?,?,?,?,?,?,?,?)`, name, type, city, parentId, specialty, specialtyRow ? specialtyRow.id : null, phone, nowIso());
     audit(db, req.user.id, 'provider.created', 'provider', ins.lastId, { name, type, parentId });
     setFlash(db, req, `${name} added to the medical network.`);
     res.redirect(303, `/admin/prices?provider=${ins.lastId}`);

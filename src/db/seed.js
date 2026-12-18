@@ -34,11 +34,28 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['drInternal', 'Dr. Mona Fathy', 'doctor', 'Cairo', 'hospital', 'Consultant internal medicine'],
       ['pharmacy', 'Nile Pharmacies — Maadi branch', 'pharmacy', 'Cairo', null, null],
     ];
+    // ===== Specialties (fixed list) =====
+    const specialties = [
+      'Orthopedics', 'Internal Medicine', 'Pediatrics', 'Cardiology', 'Dermatology', 'ENT',
+      'Ophthalmology', 'OB/GYN', 'General Surgery', 'Neurology', 'Psychiatry', 'Urology',
+      'Physiotherapy', 'Radiology', 'Lab Medicine', 'General Practice',
+    ];
+    const specId = {};
+    for (const name of specialties) {
+      const r = q.run(db, 'INSERT INTO specialties (name) VALUES (?)', name);
+      specId[name] = r.lastId;
+    }
+
     const pid = {};
+    const doctorSpecialty = {
+      drOrtho: 'Orthopedics',
+      drInternal: 'Internal Medicine',
+    };
     for (const [key, name, type, city, parentKey, specialty] of providers) {
-      const r = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, created_at)
-                           VALUES (?,?,?,?,?,?)`,
-      name, type, city, parentKey ? pid[parentKey] : null, specialty, daysAgo(90, 9));
+      const r = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, specialty_id, created_at)
+                           VALUES (?,?,?,?,?,?,?)`,
+      name, type, city, parentKey ? pid[parentKey] : null, specialty,
+      doctorSpecialty[key] ? specId[doctorSpecialty[key]] : null, daysAgo(90, 9));
       pid[key] = r.lastId;
     }
 

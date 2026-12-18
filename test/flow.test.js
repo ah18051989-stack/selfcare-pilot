@@ -978,9 +978,10 @@ test('موافقة مسبقة: تعديل المدة والعدد بيتسجل �
 // ===== منظومة الكشف الإلكتروني =====
 const dayIso = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
-const openVisit = (client, { memberId, serviceIds, date = dayIso(0), complaint = 'ألم ومتابعة', diagnosis = 'تشخيص مبدئي', plan = 'خطة علاج' }) =>
+const openVisit = (client, { memberId, serviceIds, date = dayIso(0), complaint = 'ألم ومتابعة', diagnosis = 'تشخيص مبدئي', plan = 'خطة علاج', specialtyId = '1' }) =>
   client.post('/visits', {
     member_id: String(memberId), visit_date: date, complaint, diagnosis, plan,
+    specialty_id: String(specialtyId),
     service_ids: serviceIds.map(String),
   });
 

@@ -8,8 +8,21 @@
       — <span class="num"><%= visit.visit_date %></span>
     </p>
   </div>
-  <span class="badge <%= visit.status === 'open' ? 'ok' : 'info' %>"><%= VISIT_STATUS[visit.status] %></span>
+  <div>
+    <span class="badge <%= visit.status === 'open' ? 'ok' : 'info' %>"><%= VISIT_STATUS[visit.status] %></span>
+    <span class="badge <%= visit.coverage === 'free_follow_up' ? 'ok' : 'info' %>">
+      <%= (typeof COVERAGE !== 'undefined' && COVERAGE[visit.coverage]) || (visit.coverage === 'free_follow_up' ? 'Free follow-up' : 'Chargeable') %>
+    </span>
+  </div>
 </div>
+
+<% if (visit.coverage === 'free_follow_up') { %>
+<div class="card">
+  <p class="muted">Free follow-up consultation — within 7 days of encounter
+    <% if (visit.follow_up_of_visit_no) { %><a href="/visits/<%= visit.follow_up_of_visit_id %>"><span class="num"><%= visit.follow_up_of_visit_no %></span></a> (<span class="num"><%= visit.follow_up_of_visit_date %></span>)<% } else { %>—<% } %>.
+    The consultation is not chargeable; labs, imaging and drugs on this encounter stay chargeable.</p>
+</div>
+<% } %>
 
 <div class="grid cols-4">
   <div class="stat"><div class="label">Services</div><div class="value"><%= services.length %></div></div>
@@ -23,6 +36,8 @@
     <h2>Encounter details</h2>
     <dl class="kv">
       <dt>Complaint</dt><dd style="font-weight:400"><%= visit.complaint || '—' %></dd>
+      <dt>Specialty</dt><dd><%= visit.specialty_name || '—' %></dd>
+      <dt>Coverage</dt><dd><%= (typeof COVERAGE !== 'undefined' && COVERAGE[visit.coverage]) || visit.coverage %></dd>
       <dt>Diagnosis</dt><dd style="font-weight:400"><%= visit.diagnosis || '—' %><% if (visit.diagnosis_code) { %><br><span class="chip"><%= visit.diagnosis_code %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></span><% } %></dd>
       <dt>Treatment plan / medical orders</dt><dd style="font-weight:400; white-space:pre-line"><%= visit.plan || '—' %></dd>
       <% if (visit.notes) { %><dt>Notes</dt><dd style="font-weight:400"><%= visit.notes %></dd><% } %>

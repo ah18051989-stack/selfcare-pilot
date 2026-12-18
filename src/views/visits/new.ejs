@@ -27,6 +27,22 @@
         <label><span>Encounter date</span>
           <input type="date" name="visit_date" dir="ltr" required value="<%= form.visit_date || today %>">
         </label>
+        <label><span>Specialty</span>
+          <% if (typeof fixedSpecialtyId !== 'undefined' && fixedSpecialtyId) { %>
+            <% const own = (specialties || []).find((s) => Number(s.id) === Number(fixedSpecialtyId)); %>
+            <input type="text" value="<%= own ? own.name : '—' %>" disabled>
+            <input type="hidden" name="specialty_id" value="<%= fixedSpecialtyId %>">
+            <small class="hint">A doctor account always runs encounters under its own specialty.</small>
+          <% } else { %>
+            <select name="specialty_id" required>
+              <option value="">— Select —</option>
+              <% (specialties || []).forEach((s) => { %>
+                <option value="<%= s.id %>" <%= String(form.specialty_id || '') === String(s.id) ? 'selected' : '' %>><%= s.name %></option>
+              <% }) %>
+            </select>
+            <small class="hint">The specialty this encounter was run under. It also drives the 7-day free follow-up rule.</small>
+          <% } %>
+        </label>
       </div>
 
       <label><span>Complaint</span>

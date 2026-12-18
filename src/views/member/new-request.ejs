@@ -42,7 +42,7 @@
           <option value="">— Select —</option>
           <% providers.forEach((p) => { %>
             <option value="<%= p.id %>" <%= String(form.provider_id || '') === String(p.id) ? 'selected' : '' %>>
-              <%= label(p) %><%= p.city ? ' — ' + p.city : '' %>
+              <%= label(p) %><%= p.specialty_name ? ' — ' + p.specialty_name : '' %><%= p.city ? ' — ' + p.city : '' %>
             </option>
           <% }) %>
         </select>

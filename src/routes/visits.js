@@ -7,6 +7,7 @@ import { nowIso } from '../lib/dates.js';
 import { notifyRole, audit } from '../lib/notify.js';
 import { id, text, HttpError } from '../lib/validate.js';
 import { resolveDiagnosisCode, getIcd10 } from '../db/icd10.js';
+import { resolveCoverage, COVERAGE } from '../lib/coverage.js';
 import { nextBatchNo, invoiceNoFor } from '../lib/codes.js';
 import {
   VISIT_STATUS, REQUEST_STATUS, createVisit, addServiceToVisit, visitServices, loadVisit,
@@ -77,9 +78,11 @@ export default function visitRoutes(db) {
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', req.user.provider_id);
     const members = membersFor(db, provider);
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
+    const specialties = q.all(db, 'SELECT * FROM specialties WHERE active = 1 ORDER BY name');
     res.render('visits/new', {
       title: 'New encounter',
       provider, members, services, form: {}, error: null, today: todayIso(),
+      specialties, fixedSpecialtyId: provider.type === 'doctor' ? provider.specialty_id : null, COVERAGE,
     });
   });
 
@@ -88,11 +91,14 @@ export default function visitRoutes(db) {
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', req.user.provider_id);
     const members = membersFor(db, provider);
     const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
+    const specialties = q.all(db, 'SELECT * FROM specialties WHERE active = 1 ORDER BY name');
+    const fixedSpecialtyId = provider.type === 'doctor' ? provider.specialty_id : null;
     const render = (error) => res.status(400).render('visits/new', {
       title: 'New encounter', provider, members, services, form: req.body, error, today: todayIso(),
+      specialties, fixedSpecialtyId, COVERAGE,
     });
 
-    let memberId; let visitDate; let complaint; let diagnosis; let plan; let diagnosisCode;
+    let memberId; let visitDate; let complaint; let diagnosis; let plan; let diagnosisCode; let specialtyId;
     try {
       memberId = id(req.body.member_id, { field: 'member' });
       visitDate = text(req.body.visit_date, { field: 'encounter date', max: 10 });
@@ -101,7 +107,16 @@ export default function visitRoutes(db) {
       diagnosis = String(req.body.diagnosis || '').trim().slice(0, 900) || null;
       plan = String(req.body.plan || '').trim().slice(0, 1200) || null;
       diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code);
-      diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code);
+      const chosenSpecialty = provider.type === 'doctor'
+        ? provider.specialty_id
+        : (req.body.specialty_id ? id(req.body.specialty_id, { field: 'specialty' }) : null);
+      if (provider.type !== 'doctor' && !chosenSpecialty) {
+        throw new HttpError(400, 'Choose the specialty this encounter was run under.');
+      }
+      if (chosenSpecialty && !q.get(db, 'SELECT id FROM specialties WHERE id = ? AND active = 1', chosenSpecialty)) {
+        throw new HttpError(400, 'The selected specialty is not available.');
+      }
+      specialtyId = chosenSpecialty;
       if (!diagnosis && !plan && !complaint) throw new HttpError(400, 'Enter the complaint, diagnosis or treatment plan.');
     } catch (err) {
       return render(err.message);
@@ -119,17 +134,21 @@ export default function visitRoutes(db) {
       .map(Number)
       .filter((n) => Number.isInteger(n) && n > 0))];
 
+    // Follow-up rule: free within 7 days of the previous matching encounter (same doctor, or same specialty in the same hospital)
+    const coverageInfo = resolveCoverage(db, { memberId, provider, specialtyId, visitDate });
+
     const created = tx(db, () => {
       const visit = createVisit(db, {
         memberId, providerId: provider.id, doctorId: req.user.id, visitDate,
         complaint, diagnosis, diagnosisCode, plan, userId: req.user.id,
+        specialtyId, coverage: coverageInfo.coverage, followUpOfVisitId: coverageInfo.followUpOfVisitId,
       });
       const rows = [];
       for (const sid of serviceIds) {
         const service = services.find((s) => Number(s.id) === Number(sid));
         if (!service) continue;
         rows.push(addServiceToVisit(db, {
-          visit: { ...visit, member_id: memberId, diagnosis, plan, visit_no: visit.visitNo },
+          visit: { ...visit, member_id: memberId, diagnosis, plan, visit_no: visit.visitNo, coverage: coverageInfo.coverage },
           service, providerId: provider.id, userId: req.user.id,
         }));
       }
@@ -138,10 +157,13 @@ export default function visitRoutes(db) {
         body: `Encounter ${visit.visitNo} for member ${member.full_name} — ${rows.length} service(s).`,
         link: `/visits/${visit.id}`,
       });
-      return { ...visit, rows };
+      return { ...visit, rows, coverage: coverageInfo.coverage };
     });
 
-    setFlash(db, req, `Encounter ${created.visitNo} opened${created.rows.length ? ` with ${created.rows.length} service(s)` : ''}.`);
+    const coverageNote = created.coverage === 'free_follow_up'
+      ? ' Free follow-up consultation — the consultation is not chargeable.'
+      : '';
+    setFlash(db, req, `Encounter ${created.visitNo} opened${created.rows.length ? ` with ${created.rows.length} service(s)` : ''}.${coverageNote}`);
     res.redirect(303, `/visits/${created.id}`);
   });
 
@@ -158,7 +180,7 @@ export default function visitRoutes(db) {
     const diagnosisItem = visit.diagnosis_code ? getIcd10(db, visit.diagnosis_code) : null;
     res.render('visits/detail', {
       title: visit.visit_no,
-      visit, services, totals, VISIT_STATUS, REQUEST_STATUS, CLAIM_STATUS, diagnosisItem,
+      visit, services, totals, VISIT_STATUS, REQUEST_STATUS, CLAIM_STATUS, diagnosisItem, COVERAGE,
       servicesCatalog,
       canOrder: req.user.role === 'provider'
         && providerScopeOf(req.user).includes(Number(visit.provider_id))
