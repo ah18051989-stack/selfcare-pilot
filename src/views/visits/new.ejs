@@ -39,6 +39,8 @@
         <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="diagnosis" hidden>🎤 Dictate</button>
       </label>
 
+      <%- include('../partials/icd10-field', { value: form.diagnosis_code }) %>
+
       <label><span>Treatment plan / medical orders</span>
         <textarea name="plan" maxlength="1200" data-dictate placeholder="Treatment and orders: drugs, imaging, labs, follow-up…"><%= form.plan || '' %></textarea>
         <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="plan" hidden>🎤 Dictate</button>

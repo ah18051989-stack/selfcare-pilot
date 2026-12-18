@@ -2,6 +2,7 @@ import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireProvider, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
+import { resolveDiagnosisCode } from '../db/icd10.js';
 import { providerScope, priceListFor, effectivePrice, PROVIDER_TYPES, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { id, text, HttpError } from '../lib/validate.js';
 import { parseAmountToPiasters, computeClaim, formatEGP } from '../lib/money.js';
@@ -159,11 +160,12 @@ export default function portalRoutes(db) {
       error,
     });
 
-    let memberId; let serviceId; let amount; let diagnosis;
+    let memberId; let serviceId; let amount; let diagnosis; let diagnosisCode;
     try {
       memberId = id(req.body.member_id, { field: 'member' });
       serviceId = id(req.body.service_id, { field: 'service' });
       diagnosis = text(req.body.diagnosis, { field: 'diagnosis', max: 900, min: 5 });
+      diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code);
       amount = parseAmountToPiasters(req.body.amount);
       if (!amount) throw new HttpError(400, 'The estimated cost is not valid (for example 1200 or 1200.50).');
     } catch (err) {
@@ -206,11 +208,11 @@ export default function portalRoutes(db) {
       const placeholder = 'TMP-' + crypto.randomUUID();
       const now = nowIso();
       const ins = q.run(db, `INSERT INTO approval_requests
-        (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
+        (request_no, member_id, service_id, provider_id, medical_recommendation, diagnosis_code, estimated_amount_piasters,
          unit_price_piasters, patient_share_estimate_piasters, status, decided_by, decided_at, decision_reason,
          created_by, source, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      placeholder, memberId, serviceId, provider.id, recommendation, amount, priceInfo.price, estimate.patientShare,
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      placeholder, memberId, serviceId, provider.id, recommendation, diagnosisCode, amount, priceInfo.price, estimate.patientShare,
       autoApprove ? 'approved' : 'pending',
       null,
       autoApprove ? now : null,

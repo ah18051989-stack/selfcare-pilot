@@ -1,0 +1,40 @@
+<%- include('../partials/header') %>
+<h1>Diagnosis report (ICD-10)</h1>
+<p class="muted">Grouped by diagnosis code — last <%= days %> days (since <%= since %>).
+  Requests coded: <span class="num"><%= codedRequestCount %></span> of <span class="num"><%= requestCount %></span> ·
+  Encounters coded: <span class="num"><%= codedCount %></span> of <span class="num"><%= visitCount %></span>.</p>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>Code</th><th>Diagnosis</th><th>Chapter</th><th class="num">Requests</th><th class="num">Encounters</th><th class="num">Members</th><th class="num">Patient share</th><th class="num">Net payable</th></tr>
+    </thead>
+    <tbody>
+      <% if (!rows.length) { %>
+        <tr><td colspan="8"><div class="empty">No coded requests or encounters in this period yet.</div></td></tr>
+      <% } %>
+      <% rows.forEach((row) => { %>
+        <tr>
+          <td class="num"><%= row.code %></td>
+          <td><%= row.name_en || '—' %></td>
+          <td class="muted small"><%= row.chapter || '—' %></td>
+          <td class="num"><%= row.requests %></td>
+          <td class="num"><%= row.encounters %></td>
+          <td class="num"><%= row.members %></td>
+          <td class="num"><%= formatEGP(row.patient_share) %></td>
+          <td class="num"><%= formatEGP(row.net_payable) %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+    <tfoot>
+      <tr class="total"><td colspan="3">Total</td><td class="num"><%= totals.requests %></td><td class="num"><%= totals.encounters %></td><td></td>
+        <td class="num"><%= formatEGP(totals.patientShare) %></td><td class="num"><%= formatEGP(totals.netPayable) %></td></tr>
+    </tfoot>
+  </table>
+</div>
+
+<form method="get" action="/reports/diagnoses" class="inline-form">
+  <label><span>Period (days)</span><input name="days" type="number" min="1" max="365" value="<%= days %>"></label>
+  <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+</form>
+<%- include('../partials/footer') %>

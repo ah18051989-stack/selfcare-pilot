@@ -66,6 +66,8 @@
         <span>Diagnosis and medical recommendation</span>
         <textarea name="diagnosis" maxlength="900" required
           placeholder="Complaint, diagnosis and doctor request…"><%= form.diagnosis || '' %></textarea>
+        <%- include('../partials/icd10-field', { value: form.diagnosis_code }) %>
+
         <small class="hint">Up to 900 characters. The request goes to Approvals immediately.</small>
       </label>
 

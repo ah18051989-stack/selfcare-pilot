@@ -3,6 +3,7 @@ import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, requireRole, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
+import { getIcd10 } from '../db/icd10.js';
 import { notify, notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { computeClaim } from '../lib/money.js';
@@ -90,8 +91,9 @@ export default function approvalsRoutes(db) {
     const priceSource = row.unit_price_piasters
       ? effectivePrice(db, row.provider_id, row.service_id, row.contract_price_piasters).source
       : 'contract';
+    const diagnosisItem = row.diagnosis_code ? getIcd10(db, row.diagnosis_code) : null;
     res.render('approvals/detail', {
-      title: row.request_no, request: row, estimate, STATUS_LABEL,
+      title: row.request_no, request: row, estimate, STATUS_LABEL, diagnosisItem,
       priceSource, PRICE_SOURCE_LABEL,
       brief: decisionBrief(db, rid),
       docs: docsFor(db, 'request', rid),

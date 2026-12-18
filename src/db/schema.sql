@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   service_id                  INTEGER NOT NULL REFERENCES services(id),
   provider_id                 INTEGER NOT NULL REFERENCES providers(id),
   medical_recommendation      TEXT NOT NULL,
+  diagnosis_code              TEXT,
   estimated_amount_piasters   INTEGER NOT NULL CHECK (estimated_amount_piasters > 0),
   unit_price_piasters         INTEGER,
   created_by                  INTEGER REFERENCES users(id),
@@ -256,6 +257,17 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_prices_provider ON price_list_items(provider_id, service_id);
 CREATE INDEX IF NOT EXISTS idx_providers_parent ON providers(parent_id);
 CREATE INDEX IF NOT EXISTS idx_documents_entity ON documents(entity_type, entity_id);
+
+-- ICD-10 (WHO core): a local code list, no external API at runtime. name_ar stays empty for now.
+CREATE TABLE IF NOT EXISTS icd10_codes (
+  code     TEXT PRIMARY KEY,
+  name_en  TEXT NOT NULL,
+  name_ar  TEXT,
+  chapter  TEXT,
+  active   INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX IF NOT EXISTS idx_icd10_name ON icd10_codes(name_en);
 CREATE INDEX IF NOT EXISTS idx_payments_batch ON payments(batch_id);
 CREATE INDEX IF NOT EXISTS idx_batches_provider ON payment_batches(provider_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_assistant_threads ON assistant_threads(owner_user_id, updated_at DESC);
@@ -277,6 +289,7 @@ CREATE TABLE IF NOT EXISTS visits (
   visit_date  TEXT NOT NULL,
   complaint   TEXT,
   diagnosis   TEXT,
+  diagnosis_code TEXT,
   plan        TEXT,
   notes       TEXT,
   status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),

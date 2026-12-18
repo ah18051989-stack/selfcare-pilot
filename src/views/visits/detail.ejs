@@ -23,7 +23,7 @@
     <h2>Encounter details</h2>
     <dl class="kv">
       <dt>Complaint</dt><dd style="font-weight:400"><%= visit.complaint || '—' %></dd>
-      <dt>Diagnosis</dt><dd style="font-weight:400"><%= visit.diagnosis || '—' %></dd>
+      <dt>Diagnosis</dt><dd style="font-weight:400"><%= visit.diagnosis || '—' %><% if (visit.diagnosis_code) { %><br><span class="chip"><%= visit.diagnosis_code %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></span><% } %></dd>
       <dt>Treatment plan / medical orders</dt><dd style="font-weight:400; white-space:pre-line"><%= visit.plan || '—' %></dd>
       <% if (visit.notes) { %><dt>Notes</dt><dd style="font-weight:400"><%= visit.notes %></dd><% } %>
       <dt>Opened on</dt><dd class="num"><%= formatDateTime(visit.created_at) %></dd>

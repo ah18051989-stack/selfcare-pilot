@@ -18,14 +18,14 @@ export const REQUEST_STATUS = {
 // ===== Create an encounter =====
 export function createVisit(db, {
   memberId, providerId, doctorId = null, visitDate, complaint = null,
-  diagnosis = null, plan = null, notes = null, userId,
+  diagnosis = null, diagnosisCode = null, plan = null, notes = null, userId,
 }) {
   const now = nowIso();
   const visitNo = nextVisitNo(db);
   const ins = q.run(db, `INSERT INTO visits
-    (visit_no, member_id, provider_id, doctor_id, visit_date, complaint, diagnosis, plan, notes, status, created_by, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?)`,
-  visitNo, memberId, providerId, doctorId, visitDate, complaint, diagnosis, plan, notes, userId, now, now);
+    (visit_no, member_id, provider_id, doctor_id, visit_date, complaint, diagnosis, diagnosis_code, plan, notes, status, created_by, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?)`,
+  visitNo, memberId, providerId, doctorId, visitDate, complaint, diagnosis, diagnosisCode, plan, notes, userId, now, now);
   audit(db, userId, 'visit.created', 'visit', ins.lastId, { visit_no: visitNo, memberId, providerId });
   return { id: ins.lastId, visitNo };
 }

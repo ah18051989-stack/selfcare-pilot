@@ -5,6 +5,7 @@ import { q, tx, isEmpty, openDb, migrate, wipeTables } from './index.js';
 import { computeClaim } from '../lib/money.js';
 import { loadConfig } from '../config.js';
 import { dispenseDrugs } from '../lib/dispense.js';
+import { loadIcd10 } from './icd10.js';
 
 const iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 const daysAgo = (n, hour = 10, minute = 0) => {
@@ -471,7 +472,10 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       uid.admin, 'seed.loaded', 'system', JSON.stringify({ note: 'Demo data for the pilot' }), daysAgo(30, 8));
   });
 
-  return { seeded: true };
+  // ICD-10 code list: loaded once into an empty table (it is reference data, not demo data)
+  const icd = loadIcd10(db);
+
+  return { seeded: true, icd10: icd.loaded };
 }
 
 export function wipe(db) {

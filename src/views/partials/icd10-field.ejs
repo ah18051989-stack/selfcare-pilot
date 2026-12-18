@@ -1,0 +1,58 @@
+<%# ICD-10 diagnosis picker: type a code or a word from the diagnosis name %>
+<div class="icd10-field" data-icd10>
+  <label><span>Diagnosis code (ICD-10)</span>
+    <input name="<%= typeof fieldName === 'string' ? fieldName : 'diagnosis_code' %>" list="icd10-list"
+           value="<%= typeof value === 'string' ? value : (value || '') %>" maxlength="12"
+           placeholder="Type a code (e.g. M54.5) or a word (e.g. low back pain)" autocomplete="off">
+  </label>
+  <datalist id="icd10-list"></datalist>
+  <small class="hint" data-icd10-name>WHO ICD-10 · leave it empty if the diagnosis is not coded yet.</small>
+</div>
+<script>
+(function () {
+  var box = document.currentScript.previousElementSibling;
+  var wrap = document.querySelector('[data-icd10]');
+  if (!wrap) return;
+  var input = wrap.querySelector('input[name="diagnosis_code"]');
+  var list = wrap.querySelector('#icd10-list');
+  var hint = wrap.querySelector('[data-icd10-name]');
+  if (!input || !list) return;
+  var timer = null;
+  var cache = {};
+  function fill(items) {
+    list.innerHTML = '';
+    items.forEach(function (item) {
+      var opt = document.createElement('option');
+      opt.value = item.code;
+      opt.label = item.name_en;
+      list.appendChild(opt);
+    });
+  }
+  function search(term) {
+    if (cache[term]) { fill(cache[term]); return; }
+    fetch('/icd10/search?q=' + encodeURIComponent(term), { headers: { accept: 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) { cache[term] = data.results || []; fill(cache[term]); })
+      .catch(function () { /* offline: keep typing the code by hand */ });
+  }
+  input.addEventListener('input', function () {
+    var term = input.value.trim();
+    if (timer) clearTimeout(timer);
+    if (term.length < 2) { list.innerHTML = ''; return; }
+    timer = setTimeout(function () { search(term); }, 220);
+  });
+  input.addEventListener('change', function () {
+    var code = input.value.trim().toUpperCase();
+    if (!code) { hint.textContent = 'WHO ICD-10 · leave it empty if the diagnosis is not coded yet.'; return; }
+    fetch('/icd10/lookup/' + encodeURIComponent(code), { headers: { accept: 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        hint.textContent = data.found
+          ? data.item.code + ' — ' + data.item.name_en
+          : 'This code is not in the local ICD-10 list.';
+      })
+      .catch(function () { /* keep the plain hint */ });
+  });
+  if (input.value.trim()) input.dispatchEvent(new Event('change'));
+})();
+</script>

@@ -24,6 +24,7 @@
       <dt>Type</dt><dd><%= PREAUTH_KIND[auth.kind] %><% if (auth.kind === 'chronic' && auth.monthly_count) { %> — <%= auth.monthly_count %> dispenses per month<% } %></dd>
       <dt>Services</dt><dd><%= services.map((s) => s.name).join(', ') %></dd>
       <dt>Reason / diagnosis</dt><dd style="font-weight:400"><%= auth.reason %></dd>
+      <dt>Diagnosis code</dt><dd><%= auth.diagnosis_code || "—" %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></dd>
       <% if (auth.notes) { %><dt>Notes</dt><dd style="font-weight:400"><%= auth.notes %></dd><% } %>
       <dt>Issued by</dt><dd><%= auth.created_by_name || '—' %> — <span class="num"><%= formatDateTime(auth.created_at) %></span></dd>
       <% if (auth.canceled_at) { %>

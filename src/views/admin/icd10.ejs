@@ -1,0 +1,37 @@
+<%- include('../partials/header') %>
+<h1>ICD-10 code list</h1>
+<p class="muted">WHO core ICD-10 (not ICD-10-CM). The list ships with the app as a local data file — nothing is fetched from an external API at runtime.</p>
+
+<div class="stats">
+  <div class="stat"><span class="stat-label">Codes loaded</span><span class="stat-value num"><%= stats.total %></span></div>
+  <div class="stat"><span class="stat-label">Without an Arabic name</span><span class="stat-value num"><%= stats.no_ar %></span></div>
+  <div class="stat"><span class="stat-label">In the bundled data file</span><span class="stat-value num"><%= sourceCount %></span></div>
+</div>
+
+<div class="card">
+  <h2>Chapters</h2>
+  <table>
+    <thead><tr><th>Chapter</th><th class="num">Codes</th></tr></thead>
+    <tbody>
+      <% chapters.forEach((row) => { %>
+        <tr><td><%= row.chapter || '—' %></td><td class="num"><%= row.n %></td></tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>First codes</h2>
+  <table>
+    <thead><tr><th>Code</th><th>Name (English)</th><th>Chapter</th></tr></thead>
+    <tbody>
+      <% sample.forEach((row) => { %>
+        <tr><td class="num"><%= row.code %></td><td><%= row.name_en %></td><td class="muted small"><%= row.chapter %></td></tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <p class="muted small">Arabic names are left empty on purpose for now (<code>name_ar</code> stays null).</p>
+</div>
+
+<p><a class="btn btn-outline btn-sm" href="/reports/diagnoses">Diagnosis report</a></p>
+<%- include('../partials/footer') %>

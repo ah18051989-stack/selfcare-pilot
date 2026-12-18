@@ -65,6 +65,7 @@
       <dt>Encounter no.</dt><dd class="num"><% if (request.visit_no) { %><a href="/v/<%= request.visit_no %>"><%= request.visit_no %></a><% } else { %>—<% } %></dd>
       <dt>Service</dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
       <dt>Provider</dt><dd><%= request.provider_name %></dd>
+      <dt>Diagnosis code</dt><dd><%= request.diagnosis_code || "—" %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></dd>
       <dt>Estimated amount</dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
       <dt>Provider price</dt>
       <dd class="num"><%= formatEGP(request.contract_price_piasters) %>

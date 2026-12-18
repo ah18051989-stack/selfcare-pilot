@@ -2,6 +2,7 @@ import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, requireRole, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
+import { getIcd10 } from '../db/icd10.js';
 import { notify, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
@@ -26,7 +27,7 @@ const loadClaim = (db, cid) => q.get(db, `
          p.name AS provider_name, p.type AS provider_type,
          m.full_name AS member_name, m.email AS member_email, m.employee_no,
          ar.request_no, ar.medical_recommendation, ar.estimated_amount_piasters,
-         ar.service_code AS svc_code, ar.visit_id,
+         ar.service_code AS svc_code, ar.visit_id, ar.diagnosis_code AS diagnosis_code,
          v.visit_no, v.visit_date,
          cb.batch_no,
          ds.id AS dispense_id, ds.dispense_no,
@@ -87,8 +88,9 @@ export default function claimsRoutes(db) {
       JOIN users u ON u.id = pm.created_by
       WHERE pm.claim_id = ? ORDER BY pm.created_at DESC, pm.id DESC`, cid);
     const remaining = Math.max(0, Number(claim.net_payable_piasters) - Number(claim.paid_piasters));
+    const diagnosisItem = claim.diagnosis_code ? getIcd10(db, claim.diagnosis_code) : null;
     res.render('claims/detail', {
-      title: claim.claim_no, claim, payments, remaining, STATUS_LABEL, METHODS,
+      title: claim.claim_no, claim, payments, remaining, STATUS_LABEL, METHODS, diagnosisItem,
       brief: claimPricingBrief(db, cid),
       docs: docsFor(db, 'claim', cid),
       docEntity: { type: 'claim', id: cid, back: `/claims/${cid}` },

@@ -24,6 +24,7 @@ import preAuthRoutes from './routes/preauth.js';
 import visitRoutes from './routes/visits.js';
 import pharmacyRoutes from './routes/pharmacy.js';
 import notificationRoutes from './routes/notifications.js';
+import icd10Routes from './routes/icd10.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -103,6 +104,7 @@ export function createApp({ db, config }) {
   app.use('/', pharmacyRoutes(db, config));
   app.use('/admin', adminRoutes(db, config));
   app.use('/notifications', notificationRoutes(db, config));
+  app.use('/', icd10Routes(db, config));
 
   app.use((req, res) => {
     res.status(404).render('error', { title: 'Not found', code: 404, message: 'The page you are looking for does not exist..' });

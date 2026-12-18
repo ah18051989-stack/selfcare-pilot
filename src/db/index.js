@@ -8,7 +8,7 @@ import { openPgSync } from './pg-sync.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // كل الجداول بترتيب الحذف (الأبناء قبل الآباء)
-export const ALL_TABLES = ['assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
+export const ALL_TABLES = ['icd10_codes', 'assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
   'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents',
   'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events',
   'price_list_items', 'services', 'users', 'providers'];
@@ -133,6 +133,9 @@ const COLUMN_UPGRADES = [
   ['services', 'annual_limit_count', 'INTEGER'],
   ['payments', 'batch_id', 'INTEGER'],
   ['assistant_exchanges', 'prescribed_service_id', 'INTEGER'],
+  ['visits', 'diagnosis_code', 'TEXT'],
+  ['approval_requests', 'diagnosis_code', 'TEXT'],
+  ['pre_authorizations', 'diagnosis_code', 'TEXT'],
 ];
 
 export function migrate(db) {

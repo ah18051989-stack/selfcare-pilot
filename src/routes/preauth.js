@@ -10,6 +10,7 @@ import {
   PREAUTH_KIND, PREAUTH_STATUS, authState, authStateLabel, servicesOf, todayIso,
 } from '../lib/preauth.js';
 import { text, id, oneOf, HttpError } from '../lib/validate.js';
+import { resolveDiagnosisCode, getIcd10 } from '../db/icd10.js';
 
 const monthsBetween = (from, to) => {
   const a = new Date(from + 'T00:00:00Z');
@@ -113,6 +114,7 @@ export default function preAuthRoutes(db) {
     }
     if (validTo < validFrom) throw new HttpError(400, 'The end date must be after the start date.');
     const reason = text(req.body.reason, { field: 'reason/diagnosis', max: 500, min: 5 });
+    const diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code);
     const notes = String(req.body.notes || '').trim().slice(0, 500) || null;
 
     let quantityLimit;
@@ -140,10 +142,10 @@ export default function preAuthRoutes(db) {
     const created = tx(db, () => {
       const ins = q.run(db, `INSERT INTO pre_authorizations
         (auth_no, member_id, provider_id, kind, status, valid_from, valid_to, quantity_limit, quantity_used,
-         monthly_count, amount_cap_piasters, amount_used_piasters, reason, notes, created_by, created_at, updated_at)
-        VALUES (?,?,?,?, 'active', ?,?,?,0,?,?,0,?,?,?,?,?)`,
+         monthly_count, amount_cap_piasters, amount_used_piasters, reason, diagnosis_code, notes, created_by, created_at, updated_at)
+        VALUES (?,?,?,?, 'active', ?,?,?,0,?,?,0,?,?,?,?,?,?)`,
       'TMP-' + Date.now(), memberId, providerId, kind, validFrom, validTo, quantityLimit,
-      monthlyCount, cap, reason, notes, req.user.id, nowIso(), nowIso());
+      monthlyCount, cap, reason, diagnosisCode, notes, req.user.id, nowIso(), nowIso());
       const authNo = `PA-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
       q.run(db, 'UPDATE pre_authorizations SET auth_no = ? WHERE id = ?', authNo, ins.lastId);
       for (const s of services) {
@@ -201,6 +203,7 @@ export default function preAuthRoutes(db) {
                              WHERE ar.pre_auth_id = ?
                              ORDER BY ar.created_at DESC, ar.id DESC`, aid);
     res.render('preauth/detail', {
+      diagnosisItem: row.diagnosis_code ? getIcd10(db, row.diagnosis_code) : null,
       title: row.auth_no,
       auth: row, services, usage,
       state: authState(row),

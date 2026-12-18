@@ -6,6 +6,7 @@ import { providerScope } from '../lib/pricing.js';
 import { nowIso } from '../lib/dates.js';
 import { notifyRole, audit } from '../lib/notify.js';
 import { id, text, HttpError } from '../lib/validate.js';
+import { resolveDiagnosisCode, getIcd10 } from '../db/icd10.js';
 import { nextBatchNo, invoiceNoFor } from '../lib/codes.js';
 import {
   VISIT_STATUS, REQUEST_STATUS, createVisit, addServiceToVisit, visitServices, loadVisit,
@@ -91,7 +92,7 @@ export default function visitRoutes(db) {
       title: 'New encounter', provider, members, services, form: req.body, error, today: todayIso(),
     });
 
-    let memberId; let visitDate; let complaint; let diagnosis; let plan;
+    let memberId; let visitDate; let complaint; let diagnosis; let plan; let diagnosisCode;
     try {
       memberId = id(req.body.member_id, { field: 'member' });
       visitDate = text(req.body.visit_date, { field: 'encounter date', max: 10 });
@@ -99,6 +100,8 @@ export default function visitRoutes(db) {
       complaint = String(req.body.complaint || '').trim().slice(0, 500) || null;
       diagnosis = String(req.body.diagnosis || '').trim().slice(0, 900) || null;
       plan = String(req.body.plan || '').trim().slice(0, 1200) || null;
+      diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code);
+      diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code);
       if (!diagnosis && !plan && !complaint) throw new HttpError(400, 'Enter the complaint, diagnosis or treatment plan.');
     } catch (err) {
       return render(err.message);
@@ -119,7 +122,7 @@ export default function visitRoutes(db) {
     const created = tx(db, () => {
       const visit = createVisit(db, {
         memberId, providerId: provider.id, doctorId: req.user.id, visitDate,
-        complaint, diagnosis, plan, userId: req.user.id,
+        complaint, diagnosis, diagnosisCode, plan, userId: req.user.id,
       });
       const rows = [];
       for (const sid of serviceIds) {
@@ -152,9 +155,10 @@ export default function visitRoutes(db) {
     const servicesCatalog = req.user.role === 'provider'
       ? q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name') : [];
     const totals = services.reduce((sum, s) => sum + Number(s.estimated_amount_piasters || 0), 0);
+    const diagnosisItem = visit.diagnosis_code ? getIcd10(db, visit.diagnosis_code) : null;
     res.render('visits/detail', {
       title: visit.visit_no,
-      visit, services, totals, VISIT_STATUS, REQUEST_STATUS, CLAIM_STATUS,
+      visit, services, totals, VISIT_STATUS, REQUEST_STATUS, CLAIM_STATUS, diagnosisItem,
       servicesCatalog,
       canOrder: req.user.role === 'provider'
         && providerScopeOf(req.user).includes(Number(visit.provider_id))

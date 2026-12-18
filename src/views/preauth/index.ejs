@@ -97,6 +97,7 @@
 
     <label><span>Reason / diagnosis</span>
       <textarea name="reason" maxlength="500" required placeholder="e.g. Chronic hypertension — monthly prescription for 6 months"></textarea>
+        <%- include('../partials/icd10-field', { value: (typeof form !== 'undefined' && form) ? form.diagnosis_code : '' }) %>
     </label>
     <label><span>Notes (optional)</span><input name="notes" maxlength="500" placeholder="e.g. Approved by the department head"></label>
 
