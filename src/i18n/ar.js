@@ -216,7 +216,7 @@ export default {
   "status.approved": "موافق عليها",
   "status.rejected": "مرفوضة",
   "status.documents_requested": "مطلوب مستندات",
-  "status.received": "مستلمة (في انتظار التسعير)",
+  "status.received": "مستلمة",
   "status.calculated": "محسوبة",
   "status.partially_paid": "مدفوعة جزئيًا",
   "status.paid": "مدفوعة بالكامل",
