@@ -387,4 +387,11 @@ export default {
   "portal_request-detail.my_claims": "My claims",
   "portal_requests.open": "Open",
   "portal_requests.facility_doctor": "Facility / doctor",
+  "provider_type.hospital": "Hospital",
+  "provider_type.clinic": "Clinic",
+  "provider_type.lab": "Lab",
+  "provider_type.pharmacy": "Pharmacy",
+  "provider_type.scan": "Imaging centre",
+  "provider_type.doctor": "Doctor",
+  "portal_dashboard.portal": "portal",
 };

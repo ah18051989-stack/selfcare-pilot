@@ -23,7 +23,7 @@
             <% } else { %><small class="muted">Role defaults (<%= u.permsList.length %> modules)</small><% } %>
             <% if (u.role !== 'admin') { %><br><a class="btn btn-ghost btn-sm btn-plain" href="/admin/users/<%= u.id %>/permissions">Edit permissions</a><% } %>
           </td>
-          <td><%= u.provider_name ? u.provider_name + ' (' + (PROVIDER_TYPES[u.provider_type] || u.provider_type) + ')' : '—' %></td>
+          <td><%= u.provider_name ? u.provider_name + ' (' + (providerTypeLabel(u.provider_type)) + ')' : '—' %></td>
           <td class="num"><%= u.employee_no || '—' %></td>
           <td><span class="badge <%= u.active ? 'ok' : 'bad' %>"><%= u.active ? 'Active' : 'Inactive' %></span></td>
           <td>
@@ -57,7 +57,7 @@
           <select name="provider_id">
             <option value="">— Select —</option>
             <% providers.forEach((p) => { %>
-              <option value="<%= p.id %>"><%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %></option>
+              <option value="<%= p.id %>"><%= p.name %> — <%= providerTypeLabel(p.type) %></option>
             <% }) %>
           </select>
         </label>

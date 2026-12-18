@@ -387,4 +387,11 @@ export default {
   "portal_request-detail.my_claims": "مطالباتي",
   "portal_requests.open": "مفتوحة",
   "portal_requests.facility_doctor": "منشأة / طبيب",
+  "provider_type.hospital": "مستشفى",
+  "provider_type.clinic": "عيادة",
+  "provider_type.lab": "معمل",
+  "provider_type.pharmacy": "صيدلية",
+  "provider_type.scan": "مركز أشعة",
+  "provider_type.doctor": "طبيب",
+  "portal_dashboard.portal": "بوابة",
 };

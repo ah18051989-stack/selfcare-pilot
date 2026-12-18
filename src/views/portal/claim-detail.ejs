@@ -4,7 +4,7 @@
     <h1><%= t('approvals_detail.claim') %> <span class="num"><%= claim.claim_no %></span></h1>
     <p class="muted"><%= t('claims_detail.from_request') %> <span class="num"><%= claim.request_no %></span> — for member <%= claim.member_name %><% if (claim.employee_no) { %> (employee no. <span class="num"><%= claim.employee_no %></span>)<% } %></p>
   </div>
-  <span class="badge <%= tone(claim.status) %>"><%= CLAIM_LABEL[claim.status] %></span>
+  <span class="badge <%= tone(claim.status) %>"><%= statusLabel(claim.status) %></span>
 </div>
 
 <div class="grid cols-2">

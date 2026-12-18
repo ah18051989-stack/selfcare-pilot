@@ -118,6 +118,11 @@ export function createApp({ db, config }) {
       const label = t(key);
       return label === key ? method : label;
     };
+    res.locals.providerTypeLabel = (type) => {
+      const key = `provider_type.${type}`;
+      const label = t(key);
+      return label === key ? (PROVIDER_TYPES[type] || type) : label;
+    };
     res.locals.roleLabel = (role) => {
       const key = `role.${role}`;
       const label = t(key);

@@ -31,7 +31,7 @@
         <% facilities.forEach((p) => { %>
           <tr class="row-parent">
             <td><strong><%= p.name %></strong><% if (p.phone) { %><br><small class="muted num"><%= p.phone %></small><% } %></td>
-            <td><%= PROVIDER_TYPES[p.type] || p.type %></td>
+            <td><%= providerTypeLabel(p.type) %></td>
             <td><%= p.city || '—' %></td>
             <td class="num"><%= p.accounts %></td>
             <td class="num"><%= p.prices %></td>
@@ -93,13 +93,13 @@
         <label><span>Name</span><input name="name" maxlength="120" required></label>
         <label><span>Type</span>
           <select name="type" id="provider-type" required>
-            <% Object.entries(PROVIDER_TYPES).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %>
+            <% Object.keys(PROVIDER_TYPES).forEach((k) => { %><option value="<%= k %>"><%= providerTypeLabel(k) %></option><% }) %>
           </select>
         </label>
         <label id="provider-parent-wrap"><span>Belongs to a hospital or clinic (for doctors)</span>
           <select name="parent_id">
             <option value="">— Select —</option>
-            <% parents.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %></option><% }) %>
+            <% parents.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %> — <%= providerTypeLabel(p.type) %></option><% }) %>
           </select>
         </label>
         <label id="provider-specialty-wrap"><span>Specialty (for doctors)</span>
@@ -126,7 +126,7 @@
         <label><span>Provider</span>
           <select id="account-provider" required>
             <% providers.forEach((p) => { %>
-              <option value="<%= p.id %>"><%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %></option>
+              <option value="<%= p.id %>"><%= p.name %> — <%= providerTypeLabel(p.type) %></option>
             <% }) %>
           </select>
         </label>

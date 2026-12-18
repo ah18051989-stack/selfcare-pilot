@@ -166,7 +166,7 @@
           <% network.forEach((p) => { %>
           <tr>
             <td><%= p.name %></td>
-            <td><%= PROVIDER_TYPES[p.type] || p.type %></td>
+            <td><%= providerTypeLabel(p.type) %></td>
             <td class="num"><%= p.accounts %></td>
             <td class="num"><%= p.prices %></td>
             <td class="num"><%= p.requests %></td>

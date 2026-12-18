@@ -1,9 +1,9 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1><%= provider.name %> portal</h1>
+    <h1><%= provider.name %> <%= t('portal_dashboard.portal') %></h1>
     <p class="muted">
-      <%= PROVIDER_TYPES[provider.type] || provider.type %>
+      <%= providerTypeLabel(provider.type) %>
       <% if (provider.specialty) { %> — <%= provider.specialty %><% } %>
       <% if (parent) { %> — part of <%= parent.name %><% } %>
       <% if (provider.city) { %> — <%= provider.city %><% } %>
@@ -87,7 +87,7 @@
             <td class="num"><a href="/portal/claims/<%= c.id %>"><%= c.claim_no %></a></td>
             <td><%= c.member_name %></td>
             <td class="num"><%= formatEGP(c.net_payable_piasters) %></td>
-            <td><span class="badge <%= tone(c.status) %>"><%= CLAIM_LABEL[c.status] %></span></td>
+            <td><span class="badge <%= tone(c.status) %>"><%= statusLabel(c.status) %></span></td>
           </tr>
           <% }) %>
         </tbody>

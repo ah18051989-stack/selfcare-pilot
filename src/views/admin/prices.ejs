@@ -17,7 +17,7 @@
       <select name="provider" onchange="this.form.submit()">
         <% providers.forEach((p) => { %>
           <option value="<%= p.id %>" <%= Number(p.id) === Number(provider.id) ? 'selected' : '' %>>
-            <%= p.name %> — <%= PROVIDER_TYPES[p.type] || p.type %><%= p.active ? '' : ' (inactive)' %>
+            <%= p.name %> — <%= providerTypeLabel(p.type) %><%= p.active ? '' : ' (inactive)' %>
           </option>
         <% }) %>
       </select>
@@ -28,7 +28,7 @@
 
 <div class="grid cols-4">
   <div class="stat"><div class="label">Provider</div><div class="value sm"><%= provider.name %></div></div>
-  <div class="stat"><div class="label">Type</div><div class="value sm"><%= PROVIDER_TYPES[provider.type] || provider.type %></div></div>
+  <div class="stat"><div class="label">Type</div><div class="value sm"><%= providerTypeLabel(provider.type) %></div></div>
   <div class="stat"><div class="label">Own prices</div><div class="value"><%= rows.filter((r) => r.own).length %></div></div>
   <div class="stat"><div class="label">Services at contract price</div><div class="value"><%= rows.filter((r) => r.source === 'contract').length %></div></div>
 </div>

@@ -3,7 +3,7 @@
   <div>
     <h1><%= t('member_new-request.new_approval_request') %></h1>
     <p class="muted">
-      <%= provider.name %> — <%= PROVIDER_TYPES[provider.type] || provider.type %>.
+      <%= provider.name %> — <%= providerTypeLabel(provider.type) %>.
       The request is recorded under the member, appears in the Approvals queue and on the member account, and is checked against pre-approval rules and annual limits.
     </p>
   </div>

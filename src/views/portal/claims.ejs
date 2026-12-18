@@ -39,7 +39,7 @@
           <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
           <td class="num"><%= formatEGP(c.net_payable_piasters) %></td>
           <td class="num"><%= formatEGP(c.paid_piasters) %></td>
-          <td><span class="badge <%= tone(c.status) %>"><%= CLAIM_LABEL[c.status] %></span></td>
+          <td><span class="badge <%= tone(c.status) %>"><%= statusLabel(c.status) %></span></td>
           <td><a class="btn btn-outline btn-sm" href="/portal/claims/<%= c.id %>"><%= t('member_dashboard.details') %></a></td>
         </tr>
         <% }) %>
