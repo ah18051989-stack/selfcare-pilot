@@ -10,18 +10,29 @@
   <div><dt><%= t('print.provider') %></dt><dd><%= auth.provider_name || t('print.any_provider') %></dd></div>
   <div><dt><%= t('print.valid_from') %></dt><dd><%= formatDate(auth.valid_from) %></dd></div>
   <div><dt><%= t('print.valid_to') %></dt><dd><%= formatDate(auth.valid_to) %></dd></div>
-  <div><dt><%= t('print.quantity') %></dt><dd><%= auth.quantity_used %> / <%= auth.quantity_limit %></dd></div>
-  <div><dt><%= t('print.cap') %></dt><dd><%= auth.amount_cap_piasters ? formatEGP(auth.amount_used_piasters) + ' / ' + formatEGP(auth.amount_cap_piasters) : t('print.no_cap') %></dd></div>
+  <div><dt><%= t('print.quantity') %></dt><dd class="num"><%= auth.quantity_used %> / <%= auth.quantity_limit %></dd></div>
+  <div><dt><%= t('print.cap') %></dt><dd class="num"><%= auth.amount_cap_piasters ? formatEGP(auth.amount_used_piasters) + ' / ' + formatEGP(auth.amount_cap_piasters) : t('print.no_cap') %></dd></div>
   <div><dt><%= t('print.status') %></dt><dd><%= authStateLabel(state) %></dd></div>
-  <div><dt><%= t('print.issued_by') %></dt><dd><%= auth.created_by_name || '—' %></dd></div>
+  <% if (auth.created_by_name) { %>
+  <div><dt><%= t('print.issued_by') %></dt><dd><%= auth.created_by_name %></dd></div>
+  <% } %>
 </dl>
 
 <div class="print-block">
   <h2><%= t('print.diagnoses') %></h2>
-  <p>
-    <strong><%= auth.diagnosis_code %></strong><%= diagnosisItem ? ' — ' + diagnosisItem.name_en : '' %>
-  </p>
-  <% if (auth.reason) { %><p><%= auth.reason %></p><% } %>
+  <% if (auth.diagnosis_code) { %>
+    <ul class="print-list">
+      <li>
+        <strong class="num"><%= auth.diagnosis_code %></strong><%= diagnosisItem ? ' — ' + diagnosisItem.name_en : '' %>
+        <span class="print-tag"><%= t('ui.primary') %></span>
+      </li>
+    </ul>
+  <% } else { %>
+    <p class="print-empty">—</p>
+  <% } %>
+  <% if (auth.reason) { %>
+    <p class="print-note"><span class="print-label"><%= t('print.reason_diagnosis') %></span><%= auth.reason %></p>
+  <% } %>
 </div>
 
 <h2><%= t('print.services') %></h2>
@@ -37,7 +48,7 @@
       <td><%= categoryLabel(s.category) %></td>
     </tr>
     <% }) %>
-    <% if (!services.length) { %><tr><td colspan="3">—</td></tr><% } %>
+    <% if (!services.length) { %><tr><td colspan="3" class="print-empty"><%= t('print.no_services') %></td></tr><% } %>
   </tbody>
 </table>
 

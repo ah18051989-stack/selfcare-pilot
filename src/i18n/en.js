@@ -1233,4 +1233,8 @@ export default {
   "print.request_no": "Request no.",
   "print.decision": "Decision",
   "print.approvals_signature": "Approvals signature",
+  "print.typed_diagnosis": "Additional diagnosis (typed)",
+  "print.reason_diagnosis": "Reason / diagnosis",
+  "print.recommendation": "Medical recommendation",
+  "print.no_services": "No services on this document",
 };

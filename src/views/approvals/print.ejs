@@ -12,18 +12,25 @@
   <div><dt><%= t('print.category') %></dt><dd><%= categoryLabel(request.category) %></dd></div>
   <div><dt><%= t('print.date') %></dt><dd><%= formatDate(request.created_at) %></dd></div>
   <div><dt><%= t('print.status') %></dt><dd><%= STATUS_LABEL[request.status] || request.status %></dd></div>
-  <div><dt><%= t('print.amount') %></dt><dd><%= formatEGP(request.estimated_amount_piasters) %></dd></div>
-  <div><dt><%= t('print.patient_share') %></dt><dd><%= formatEGP(estimate.patientShare) %></dd></div>
+  <div><dt><%= t('print.amount') %></dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd></div>
+  <div><dt><%= t('print.patient_share') %></dt><dd class="num"><%= formatEGP(estimate.patientShare) %></dd></div>
 </dl>
 
 <div class="print-block">
   <h2><%= t('print.diagnoses') %></h2>
-  <p>
-    <% if (request.diagnosis_code) { %>
-      <strong><%= request.diagnosis_code %></strong><%= diagnosisItem ? ' — ' + diagnosisItem.name_en : '' %>
-    <% } else { %>—<% } %>
-  </p>
-  <% if (request.medical_recommendation) { %><p><%= request.medical_recommendation %></p><% } %>
+  <% if (request.diagnosis_code) { %>
+    <ul class="print-list">
+      <li>
+        <strong class="num"><%= request.diagnosis_code %></strong><%= diagnosisItem ? ' — ' + diagnosisItem.name_en : '' %>
+        <span class="print-tag"><%= t('ui.primary') %></span>
+      </li>
+    </ul>
+  <% } else { %>
+    <p class="print-empty">—</p>
+  <% } %>
+  <% if (request.medical_recommendation) { %>
+    <p class="print-note"><span class="print-label"><%= t('print.recommendation') %></span><%= request.medical_recommendation %></p>
+  <% } %>
 </div>
 
 <% if (request.decision_reason) { %>

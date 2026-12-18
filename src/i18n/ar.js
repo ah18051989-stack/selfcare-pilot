@@ -1233,4 +1233,8 @@ export default {
   "print.request_no": "رقم الطلب",
   "print.decision": "القرار",
   "print.approvals_signature": "توقيع الموافقات",
+  "print.typed_diagnosis": "تشخيص إضافي (بالكتابة)",
+  "print.reason_diagnosis": "السبب / التشخيص",
+  "print.recommendation": "التوصية الطبية",
+  "print.no_services": "لا توجد خدمات على هذا المستند",
 };

@@ -8,25 +8,36 @@
 <dl class="print-grid">
   <div><dt><%= t('print.member') %></dt><dd><%= visit.member_name %><%= visit.employee_no ? ' · ' + visit.employee_no : '' %></dd></div>
   <div><dt><%= t('print.provider') %></dt><dd><%= visit.provider_name %></dd></div>
-  <div><dt><%= t('print.doctor') %></dt><dd><%= visit.doctor_name || '—' %></dd></div>
-  <div><dt><%= t('print.specialty') %></dt><dd><%= visit.specialty_name || '—' %></dd></div>
+  <% if (visit.doctor_name) { %>
+  <div><dt><%= t('print.doctor') %></dt><dd><%= visit.doctor_name %></dd></div>
+  <% } %>
+  <% if (visit.specialty_name) { %>
+  <div><dt><%= t('print.specialty') %></dt><dd><%= visit.specialty_name %></dd></div>
+  <% } %>
   <div><dt><%= t('print.date') %></dt><dd><%= formatDate(visit.visit_date) %></dd></div>
   <div><dt><%= t('print.coverage') %></dt><dd><%= COVERAGE[visit.coverage] || visit.coverage %></dd></div>
 </dl>
 
+<% const dxRows = (typeof diagnosisRows !== 'undefined' && diagnosisRows && diagnosisRows.length)
+  ? diagnosisRows
+  : (visit.diagnosis_code ? [{ code: visit.diagnosis_code, name_en: diagnosisItem ? diagnosisItem.name_en : null, is_primary: 1 }] : []); %>
 <div class="print-block">
   <h2><%= t('print.diagnoses') %></h2>
-  <% const rows = (typeof diagnosisRows !== 'undefined' && diagnosisRows && diagnosisRows.length) ? diagnosisRows : (visit.diagnosis_code ? [{ code: visit.diagnosis_code, name_en: diagnosisItem ? diagnosisItem.name_en : null, is_primary: 1 }] : []); %>
-  <% if (rows.length) { %>
-    <ul>
-      <% rows.forEach((d) => { %>
-        <li><strong><%= d.code %></strong><%= d.name_en ? ' — ' + d.name_en : '' %><%= d.is_primary ? ' · ' + t('ui.primary') : '' %></li>
+  <% if (dxRows.length) { %>
+    <ul class="print-list">
+      <% dxRows.forEach((d) => { %>
+        <li>
+          <strong class="num"><%= d.code %></strong><%= d.name_en ? ' — ' + d.name_en : '' %>
+          <% if (d.is_primary) { %><span class="print-tag"><%= t('ui.primary') %></span><% } %>
+        </li>
       <% }) %>
     </ul>
   <% } else { %>
-    <p>—</p>
+    <p class="print-empty">—</p>
   <% } %>
-  <% if (visit.diagnosis) { %><p><%= visit.diagnosis %></p><% } %>
+  <% if (visit.diagnosis) { %>
+    <p class="print-note"><span class="print-label"><%= t('print.typed_diagnosis') %></span><%= visit.diagnosis %></p>
+  <% } %>
 </div>
 
 <% if (visit.complaint) { %>
@@ -65,9 +76,10 @@
     </tr>
     <% }) %>
     <% if (!services.length) { %>
-    <tr><td colspan="5">—</td></tr>
+    <tr><td colspan="5" class="print-empty"><%= t('print.no_services') %></td></tr>
     <% } %>
   </tbody>
+  <% if (services.length) { %>
   <tfoot>
     <tr>
       <td colspan="3"><%= t('print.total') %></td>
@@ -75,6 +87,7 @@
       <td></td>
     </tr>
   </tfoot>
+  <% } %>
 </table>
 
 <div class="print-sign">

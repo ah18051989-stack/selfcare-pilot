@@ -21,6 +21,15 @@
     .print-grid dt { color: #556; font-size: .78rem; }
     .print-grid dd { margin: 0 0 .45rem; font-weight: 600; }
     .print-sheet h2 { font-size: .95rem; margin: 1rem 0 .4rem; }
+    /* قوائم الطباعة: سطر لكل بند، مش شبكة ولا أعمدة زي قوائم الشاشة */
+    .print-sheet .print-list { display: block !important; list-style: none !important; margin: 0 !important; padding: 0 !important; }
+    .print-sheet .print-list li { display: block !important; width: auto !important; padding: .18rem 0; margin: 0 !important; }
+    .print-sheet .print-list li::before { content: none !important; }
+    .print-tag { display: inline-block; margin-inline-start: .4rem; padding: 0 .4rem; border-radius: 999px;
+      background: #eef3fb; color: #1A4FC4; font-size: .72rem; }
+    .print-note { margin: .45rem 0 0; }
+    .print-label { display: block; color: #556; font-size: .78rem; margin-bottom: .1rem; }
+    .print-empty { color: #889; }
     table.print-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
     table.print-table th, table.print-table td { border-bottom: 1px solid #dde3ec; padding: .35rem .4rem; text-align: start; }
     table.print-table thead { display: table-header-group; }
