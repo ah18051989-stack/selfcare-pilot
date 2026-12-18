@@ -1,0 +1,246 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= t('settle.batch') %> <span class="num"><%= batch.batch_no %></span></h1>
+    <p class="muted">
+      <%= batch.provider_name %>
+      · <%= batch.period_year ? batch.period_year + '-' + String(batch.period_month).padStart(2, '0') : '—' %>
+      · <span class="badge <%= batch.status === 'settled' ? 'ok' : batch.status === 'closed' ? 'info' : 'warn' %>"><%= t('batch_status.' + batch.status) %></span>
+      <% if (batch.reviewed_badge) { %><span class="badge ok"><%= t('settle.reviewed_badge') %></span><% } %>
+      <% if (locked) { %><span class="badge info"><%= t('settle.locked') %></span><% } %>
+    </p>
+  </div>
+  <a class="btn btn-outline" href="/settlement"><%= t('settle.back_to_list') %></a>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label"><%= t('settle.invoices') %></div><div class="value"><%= totals.rows.length %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.gross') %></div><div class="value sm num"><%= formatEGP(calc.gross) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.contract_discount') %></div><div class="value sm num"><%= formatEGP(calc.discount) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.deductions_total') %></div><div class="value sm num"><%= formatEGP(calc.deductions) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.net_before_fees') %></div><div class="value sm num"><%= formatEGP(calc.net) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.admin_fee') %> (<%= (calc.rates.adminFeeBps / 100).toFixed(2) %>%)</div><div class="value sm num"><%= formatEGP(calc.adminFee) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.tax') %> (<%= (calc.rates.taxBps / 100).toFixed(2) %>%)</div><div class="value sm num"><%= formatEGP(calc.tax) %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_list.net_payable') %></div><div class="value sm num"><%= formatEGP(calc.payable) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.settled') %></div><div class="value sm num"><%= formatEGP(batch.settled_piasters || 0) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.remaining') %></div><div class="value sm num"><%= formatEGP(totals.remaining) %></div></div>
+</div>
+
+<div class="card">
+  <h2><%= t('settle.invoices') %></h2>
+  <table>
+    <thead><tr>
+      <th><%= t('settle.invoice_no') %></th>
+      <th><%= t('settle.invoice_date') %></th>
+      <th><%= t('admin.company') %></th>
+      <th><%= t('settle.uploaded') %></th>
+      <th class="num"><%= t('settle.claims') %></th>
+      <th class="num"><%= t('claims_list.net_payable') %></th>
+      <th class="num"><%= t('settle.paid') %></th>
+      <th class="num"><%= t('settle.remaining') %></th>
+      <th><%= t('settle.medical_review') %></th>
+      <th><%= t('settle.financial_review') %></th>
+      <th></th>
+    </tr></thead>
+    <tbody>
+      <% if (!totals.rows.length) { %>
+        <tr><td colspan="11"><div class="empty"><%= t('settle.no_invoices') %></div></td></tr>
+      <% } %>
+      <% totals.rows.forEach((row) => { const inv = row.invoice; %>
+        <tr>
+          <td class="num"><%= inv.invoice_no %></td>
+          <td class="num"><%= inv.invoice_date || '—' %></td>
+          <td><%= inv.company_id ? (companies.find((c) => c.id === inv.company_id) || {}).name || '—' : '—' %></td>
+          <td>
+            <form method="post" action="/settlement/<%= batch.id %>/invoices/<%= inv.id %>/uploaded" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input type="hidden" name="uploaded" value="<%= inv.uploaded ? '0' : '1' %>">
+              <button class="btn btn-ghost btn-sm btn-plain" type="submit">
+                <span class="badge <%= inv.uploaded ? 'ok' : 'warn' %>"><%= inv.uploaded ? t('settle.uploaded_yes') : t('settle.uploaded_no') %></span>
+              </button>
+            </form>
+          </td>
+          <td class="num"><%= row.claims %></td>
+          <td class="num"><%= formatEGP(row.net) %></td>
+          <td class="num"><%= formatEGP(row.paid) %></td>
+          <td class="num"><%= formatEGP(row.remaining) %></td>
+          <td><span class="badge <%= inv.medical_review_status === 'reviewed' ? 'ok' : 'warn' %>"><%= inv.medical_review_status === 'reviewed' ? t('settle.reviewed') : t('settle.pending') %></span></td>
+          <td><span class="badge <%= inv.financial_review_status === 'reviewed' ? 'ok' : 'warn' %>"><%= inv.financial_review_status === 'reviewed' ? t('settle.reviewed') : t('settle.pending') %></span></td>
+          <td class="cell-actions">
+            <% if (!locked && can('claims', 'edit')) { %>
+              <form method="post" action="/settlement/<%= batch.id %>/invoices/<%= inv.id %>/review" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input type="hidden" name="kind" value="medical">
+                <button class="btn btn-outline btn-sm" type="submit"><%= t('settle.mark_medical') %></button>
+              </form>
+              <form method="post" action="/settlement/<%= batch.id %>/invoices/<%= inv.id %>/review" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input type="hidden" name="kind" value="financial">
+                <button class="btn btn-outline btn-sm" type="submit"><%= t('settle.mark_financial') %></button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="11" style="padding-top:0">
+            <form method="post" action="/settlement/<%= batch.id %>/invoices/<%= inv.id %>/settle" class="actions-row" style="gap:.5rem">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <label style="max-width:170px"><span><%= t('settle.pay_amount') %></span><input name="amount" inputmode="decimal" placeholder="<%= (row.remaining / 100).toFixed(2) %>"></label>
+              <label style="max-width:170px"><span><%= t('settle.method') %></span>
+                <select name="method">
+                  <% Object.keys(METHODS).forEach((m) => { %><option value="<%= m %>"><%= t('payment_method.' + m) %></option><% }) %>
+                </select>
+              </label>
+              <label style="max-width:220px"><span><%= t('ui.reference_transfer_reference_cheque_no') %></span><input name="reference" maxlength="80"></label>
+              <% if (can('payments', 'create')) { %>
+                <button class="btn btn-primary btn-sm" type="submit" <%= row.remaining ? '' : 'disabled' %>><%= t('settle.record_payment') %></button>
+              <% } %>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<% if (!locked && can('claims', 'create')) { %>
+<div class="card">
+  <h2><%= t('settle.add_invoice') %></h2>
+  <form method="post" action="/settlement/<%= batch.id %>/invoices" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label><span><%= t('settle.invoice_no') %></span><input name="invoice_no" maxlength="40" required></label>
+    <label><span><%= t('settle.invoice_date') %></span><input name="invoice_date" type="date"></label>
+    <label><span><%= t('admin.company') %></span>
+      <select name="company_id">
+        <option value="">—</option>
+        <% companies.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
+      </select>
+    </label>
+    <label><span><%= t('settle.invoice_total') %></span><input name="total" inputmode="decimal" placeholder="0.00"></label>
+    <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('settle.add_invoice_btn') %></button></div>
+  </form>
+  <p class="hint"><%= t('settle.upload_hint') %></p>
+</div>
+
+<div class="card">
+  <h2><%= t('settle.attach_claims') %></h2>
+  <% if (!unbatched.length) { %>
+    <div class="empty"><%= t('settle.no_unbatched') %></div>
+  <% } else { %>
+    <form method="post" action="/settlement/<%= batch.id %>/invoices/<%= totals.rows.length ? totals.rows[0].invoice.id : 0 %>/attach">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <table>
+        <thead><tr><th></th><th><%= t('settle.claim') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th><th class="num"><%= t('claims_list.net_payable') %></th></tr></thead>
+        <tbody>
+          <% unbatched.forEach((c) => { %>
+            <tr>
+              <td><input type="checkbox" name="claim_ids" value="<%= c.id %>"></td>
+              <td class="num"><%= c.claim_no %></td>
+              <td><%= c.member_name %></td>
+              <td><%= c.service_name %></td>
+              <td class="num"><%= formatEGP(c.net_payable_piasters || 0) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+      <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('settle.attach_btn') %></button></div>
+    </form>
+  <% } %>
+</div>
+
+
+<% } %>
+
+<div class="card">
+  <h2><%= t('settle.notices') %></h2>
+  <% if (!notices.length && !deductions.length && !taxes.length) { %>
+    <div class="empty"><%= t('settle.no_notices') %></div>
+  <% } %>
+  <% if (notices.length) { %>
+    <h3><%= t('settle.settlement_notices') %></h3>
+    <table>
+      <thead><tr><th><%= t('settle.notice_no') %></th><th><%= t('settle.invoice_no') %></th><th class="num"><%= t('settle.paid') %></th><th><%= t('settle.method') %></th><th><%= t('settle.paid_at') %></th></tr></thead>
+      <tbody>
+        <% notices.forEach((n) => { %>
+          <tr><td class="num"><%= n.notice_no %></td><td class="num"><%= (totals.rows.find((r) => r.invoice.id === n.invoice_id) || {}).invoice?.invoice_no || '—' %></td>
+            <td class="num"><%= formatEGP(n.paid_piasters) %></td><td><%= t('payment_method.' + n.method) %></td><td class="num"><%= n.paid_at %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+  <% if (deductions.length) { %>
+    <h3><%= t('settle.deduction_notices') %></h3>
+    <table>
+      <thead><tr><th><%= t('settle.notice_no') %></th><th><%= t('settle.kind') %></th><th class="num"><%= t('settle.amount') %></th><th><%= t('pharmacy_detail.note') %></th></tr></thead>
+      <tbody>
+        <% deductions.forEach((d) => { %>
+          <tr><td class="num"><%= d.notice_no %></td><td><%= t('deduction_kind.' + d.kind) %></td><td class="num"><%= formatEGP(d.amount_piasters) %></td><td class="muted small"><%= d.note || '—' %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+  <% if (taxes.length) { %>
+    <h3><%= t('settle.tax_notices') %></h3>
+    <table>
+      <thead><tr><th><%= t('settle.notice_no') %></th><th class="num"><%= t('settle.amount') %></th><th class="num"><%= t('settle.rate') %></th><th><%= t('settle.reference') %></th></tr></thead>
+      <tbody>
+        <% taxes.forEach((x) => { %>
+          <tr><td class="num"><%= x.notice_no %></td><td class="num"><%= formatEGP(x.amount_piasters) %></td>
+            <td class="num"><%= x.rate_bp == null ? '—' : (x.rate_bp / 100).toFixed(2) + '%' %></td><td class="muted small"><%= x.reference || '—' %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+</div>
+
+<% if (can('claims', 'edit')) { %>
+<div class="card">
+  <h2><%= t('settle.add_deduction') %></h2>
+  <form method="post" action="/settlement/<%= batch.id %>/deductions" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label><span><%= t('settle.kind') %></span>
+      <select name="kind">
+        <% Object.keys(DEDUCTION_KINDS).forEach((k) => { %><option value="<%= k %>"><%= t('deduction_kind.' + k) %></option><% }) %>
+      </select>
+    </label>
+    <label><span><%= t('settle.amount') %></span><input name="amount" inputmode="decimal" required></label>
+    <label class="wide"><span><%= t('pharmacy_detail.note') %></span><input name="note" maxlength="300"></label>
+    <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('settle.add_deduction_btn') %></button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2><%= t('settle.add_tax') %></h2>
+  <form method="post" action="/settlement/<%= batch.id %>/tax-deductions" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label><span><%= t('settle.amount') %></span><input name="amount" inputmode="decimal" required></label>
+    <label><span><%= t('settle.rate') %></span><input name="rate" inputmode="decimal" placeholder="0.00"></label>
+    <label><span><%= t('settle.reference') %></span><input name="reference" maxlength="80"></label>
+    <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('settle.add_tax_btn') %></button></div>
+  </form>
+</div>
+<% } %>
+
+<div class="card">
+  <h2><%= t('settle.rereview') %></h2>
+  <p class="hint"><%= t('settle.rereview_hint') %></p>
+  <% if (rereviews.length) { %>
+    <table>
+      <thead><tr><th><%= t('settle.request_no') %></th><th><%= t('approvals_list.status') %></th><th><%= t('settle.due_at') %></th><th class="num"><%= t('settle.items') %></th></tr></thead>
+      <tbody>
+        <% rereviews.forEach((rr) => { %>
+          <tr><td class="num"><%= rr.request_no %></td><td><span class="badge <%= rr.status === 'open' ? 'warn' : 'ok' %>"><%= t('rereview_status.' + rr.status) %></span></td>
+            <td class="num"><%= rr.due_at || '—' %></td><td class="num"><%= rr.items %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+  <form method="post" action="/settlement/<%= batch.id %>/rereview" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label class="wide"><span><%= t('settle.rereview_reason') %></span><input name="reason" maxlength="300"></label>
+    <label><span><%= t('settle.claim_ids') %></span><input name="claim_ids" placeholder="1,2,3"></label>
+    <div class="form-actions"><button class="btn btn-outline" type="submit"><%= t('settle.request_rereview') %></button></div>
+  </form>
+</div>
+
+<%- include('../partials/footer') %>

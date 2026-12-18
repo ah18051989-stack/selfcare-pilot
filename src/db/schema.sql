@@ -471,3 +471,129 @@ CREATE TABLE IF NOT EXISTS assistant_exchanges (
 );
 CREATE INDEX IF NOT EXISTS idx_assistant_exchanges_visit ON assistant_exchanges(visit_id);
 CREATE INDEX IF NOT EXISTS idx_assistant_exchanges_users ON assistant_exchanges(from_user_id, to_user_id);
+
+-- ===== مطالبة مجمعة شهرية لمقدم الخدمة + الفواتير الإلكترونية (v0.11.0) =====
+-- الباتش الواحد = مقدم خدمة واحد في شهر واحد، وجواه فاتورة إلكترونية لكل شركة
+CREATE TABLE IF NOT EXISTS batch_invoices (
+  id                     INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_id               INTEGER NOT NULL REFERENCES claim_batches(id) ON DELETE CASCADE,
+  invoice_no             TEXT NOT NULL,
+  invoice_date           TEXT,
+  company_id             INTEGER REFERENCES companies(id),
+  total_piasters         INTEGER NOT NULL DEFAULT 0,
+  uploaded               INTEGER NOT NULL DEFAULT 0,
+  uploaded_by            INTEGER REFERENCES users(id),
+  uploaded_at            TEXT,
+  file_ref               TEXT,
+  medical_review_status  TEXT NOT NULL DEFAULT 'pending',
+  medical_reviewed_by    INTEGER REFERENCES users(id),
+  medical_reviewed_at    TEXT,
+  financial_review_status TEXT NOT NULL DEFAULT 'pending',
+  financial_reviewed_by  INTEGER REFERENCES users(id),
+  financial_reviewed_at  TEXT,
+  created_by             INTEGER REFERENCES users(id),
+  created_at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  UNIQUE (batch_id, invoice_no)
+);
+CREATE INDEX IF NOT EXISTS idx_batch_invoices_batch ON batch_invoices(batch_id);
+
+-- إشعار خصم: على مستوى الخدمة (خصم تعاقد/تحمّل) أو على مستوى الباتش (مصاريف إدارية)
+CREATE TABLE IF NOT EXISTS deduction_notices (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  notice_no       TEXT NOT NULL UNIQUE,
+  batch_id        INTEGER NOT NULL REFERENCES claim_batches(id) ON DELETE CASCADE,
+  invoice_id      INTEGER REFERENCES batch_invoices(id) ON DELETE CASCADE,
+  claim_id        INTEGER REFERENCES claims(id) ON DELETE CASCADE,
+  kind            TEXT NOT NULL,
+  amount_piasters INTEGER NOT NULL DEFAULT 0,
+  reason_code     TEXT,
+  note            TEXT,
+  created_by      INTEGER REFERENCES users(id),
+  created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_deduction_notices_batch ON deduction_notices(batch_id);
+
+-- إشعار خصم ضريبي: كيان منفصل عن إشعار الخصم العادي
+CREATE TABLE IF NOT EXISTS tax_deduction_notices (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  notice_no       TEXT NOT NULL UNIQUE,
+  batch_id        INTEGER NOT NULL REFERENCES claim_batches(id) ON DELETE CASCADE,
+  invoice_id      INTEGER REFERENCES batch_invoices(id) ON DELETE CASCADE,
+  amount_piasters INTEGER NOT NULL DEFAULT 0,
+  rate_bp         INTEGER,
+  reference       TEXT,
+  note            TEXT,
+  created_by      INTEGER REFERENCES users(id),
+  created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_tax_notices_batch ON tax_deduction_notices(batch_id);
+
+-- إشعار سداد: بيتولد مع كل دفعة على فاتورة
+CREATE TABLE IF NOT EXISTS settlement_notices (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  notice_no       TEXT NOT NULL UNIQUE,
+  batch_id        INTEGER NOT NULL REFERENCES claim_batches(id) ON DELETE CASCADE,
+  invoice_id      INTEGER NOT NULL REFERENCES batch_invoices(id) ON DELETE CASCADE,
+  paid_piasters   INTEGER NOT NULL DEFAULT 0,
+  deducted_piasters INTEGER NOT NULL DEFAULT 0,
+  method          TEXT NOT NULL DEFAULT 'bank_transfer',
+  reference       TEXT,
+  note            TEXT,
+  paid_at         TEXT NOT NULL,
+  created_by      INTEGER REFERENCES users(id),
+  created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_settlement_notices_batch ON settlement_notices(batch_id);
+
+CREATE TABLE IF NOT EXISTS settlement_notice_lines (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  notice_id         INTEGER NOT NULL REFERENCES settlement_notices(id) ON DELETE CASCADE,
+  claim_id          INTEGER REFERENCES claims(id) ON DELETE SET NULL,
+  claim_no          TEXT,
+  paid_piasters     INTEGER NOT NULL DEFAULT 0,
+  deducted_piasters INTEGER NOT NULL DEFAULT 0,
+  reason            TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_settlement_lines_notice ON settlement_notice_lines(notice_id);
+
+-- طلب إعادة مراجعة خلال 15 يوم من إشعار السداد
+CREATE TABLE IF NOT EXISTS rereview_requests (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_no    TEXT NOT NULL UNIQUE,
+  batch_id      INTEGER NOT NULL REFERENCES claim_batches(id) ON DELETE CASCADE,
+  notice_id     INTEGER REFERENCES settlement_notices(id) ON DELETE SET NULL,
+  requested_by  INTEGER REFERENCES users(id),
+  status        TEXT NOT NULL DEFAULT 'open',
+  due_at        TEXT,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  answered_by   INTEGER REFERENCES users(id),
+  answered_at   TEXT,
+  closed_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rereview_batch ON rereview_requests(batch_id);
+
+CREATE TABLE IF NOT EXISTS rereview_items (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id    INTEGER NOT NULL REFERENCES rereview_requests(id) ON DELETE CASCADE,
+  claim_id      INTEGER REFERENCES claims(id) ON DELETE SET NULL,
+  claim_no      TEXT,
+  deduction_piasters INTEGER NOT NULL DEFAULT 0,
+  provider_reason TEXT,
+  decision      TEXT NOT NULL DEFAULT 'pending',
+  answer        TEXT,
+  decided_by    INTEGER REFERENCES users(id),
+  decided_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rereview_items_request ON rereview_items(request_id);
+
+-- نسب خصم التعاقد لكل فئة خدمة عند مقدم خدمة (مثلاً أدوية محلية 14%، مستوردة 7%)
+CREATE TABLE IF NOT EXISTS provider_category_rates (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  provider_id   INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+  category      TEXT NOT NULL,
+  discount_bps  INTEGER NOT NULL DEFAULT 0,
+  updated_by    INTEGER REFERENCES users(id),
+  updated_at    TEXT,
+  UNIQUE (provider_id, category)
+);
+CREATE INDEX IF NOT EXISTS idx_provider_category_rates ON provider_category_rates(provider_id);

@@ -51,7 +51,7 @@ export function openDb(dbPath, opts = {}) {
 }
 
 // Bump this when the migration adds DDL the schema hash cannot see (constraint rebuilds etc.)
-const SCHEMA_REVISION = 2;
+const SCHEMA_REVISION = 3;
 
 const tableSql = (db, name) => {
   const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
@@ -150,6 +150,28 @@ const COLUMN_UPGRADES = [
   ['visits', 'diagnosis_code', 'TEXT'],
   ['approval_requests', 'diagnosis_code', 'TEXT'],
   ['pre_authorizations', 'diagnosis_code', 'TEXT'],
+  // ===== المطالبة المجمعة الشهرية =====
+  ['claim_batches', 'period_year', 'INTEGER'],
+  ['claim_batches', 'period_month', 'INTEGER'],
+  ['claim_batches', 'status', "TEXT NOT NULL DEFAULT 'draft'"],
+  ['claim_batches', 'subtotal_piasters', 'INTEGER NOT NULL DEFAULT 0'],
+  ['claim_batches', 'admin_fee_piasters', 'INTEGER NOT NULL DEFAULT 0'],
+  ['claim_batches', 'deductions_piasters', 'INTEGER NOT NULL DEFAULT 0'],
+  ['claim_batches', 'net_piasters', 'INTEGER NOT NULL DEFAULT 0'],
+  ['claim_batches', 'settled_piasters', 'INTEGER NOT NULL DEFAULT 0'],
+  ['claim_batches', 'medical_reviewed_by', 'INTEGER'],
+  ['claim_batches', 'medical_reviewed_at', 'TEXT'],
+  ['claim_batches', 'financial_reviewed_by', 'INTEGER'],
+  ['claim_batches', 'financial_reviewed_at', 'TEXT'],
+  ['claim_batches', 'reviewed_badge', 'INTEGER NOT NULL DEFAULT 0'],
+  ['claim_batches', 'closed_by', 'INTEGER'],
+  ['claim_batches', 'closed_at', 'TEXT'],
+  ['claim_batches', 'updated_at', 'TEXT'],
+  ['claims', 'batch_invoice_id', 'INTEGER'],
+  // نسب مقدم الخدمة: المصاريف الإدارية والضرائب وخصم التعاقد
+  ['providers', 'admin_fee_bps', 'INTEGER NOT NULL DEFAULT 0'],
+  ['providers', 'tax_bps', 'INTEGER NOT NULL DEFAULT 0'],
+  ['providers', 'contract_discount_bps', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
 export function migrate(db) {

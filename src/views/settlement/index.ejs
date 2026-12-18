@@ -1,0 +1,66 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= t('settle.title') %></h1>
+    <p class="muted"><%= t('settle.list_sub') %></p>
+  </div>
+  <% if (can('claims', 'view')) { %><a class="btn btn-outline" href="/claims"><%= t('title.claims') %></a><% } %>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr>
+      <th><%= t('settle.batch') %></th>
+      <th><%= t('role.provider') %></th>
+      <th><%= t('settle.period') %></th>
+      <th><%= t('approvals_list.status') %></th>
+      <th class="num"><%= t('settle.invoices') %></th>
+      <th class="num"><%= t('settle.claims') %></th>
+      <th class="num"><%= t('settle.subtotal') %></th>
+      <th class="num"><%= t('claims_list.net_payable') %></th>
+      <th class="num"><%= t('settle.settled') %></th>
+      <th></th>
+    </tr></thead>
+    <tbody>
+      <% if (!batches.length) { %>
+        <tr><td colspan="10"><div class="empty"><%= t('settle.no_batches') %></div></td></tr>
+      <% } %>
+      <% batches.forEach((b) => { %>
+        <tr>
+          <td class="num"><%= b.batch_no %></td>
+          <td><%= b.provider_name %></td>
+          <td class="num"><%= b.period_year ? periodLabel(b.period_year, b.period_month) : '—' %></td>
+          <td><span class="badge <%= b.status === 'settled' ? 'ok' : b.status === 'closed' ? 'info' : 'warn' %>"><%= t('batch_status.' + b.status) %></span></td>
+          <td class="num"><%= b.invoices_count %></td>
+          <td class="num"><%= b.claims_count %></td>
+          <td class="num"><%= formatEGP(b.subtotal_piasters || 0) %></td>
+          <td class="num"><%= formatEGP(b.net_piasters || 0) %></td>
+          <td class="num"><%= formatEGP(b.settled_piasters || 0) %></td>
+          <td class="cell-actions"><a class="btn btn-outline btn-sm" href="/settlement/<%= b.id %>"><%= t('portal_requests.open') %></a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<% if (can('claims', 'create')) { %>
+<div class="card">
+  <h2><%= t('settle.open_batch') %></h2>
+  <form method="post" action="/settlement/batches" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label><span><%= t('settle.year') %></span><input name="period_year" type="number" min="2024" max="2100" value="<%= new Date().getFullYear() %>" required></label>
+    <label><span><%= t('settle.month') %></span><input name="period_month" type="number" min="1" max="12" value="<%= new Date().getMonth() + 1 %>" required></label>
+    <% if (user.role !== 'provider') { %>
+      <label><span><%= t('role.provider') %></span>
+        <select name="provider_id" required>
+          <option value=""><%= t('ui.select_provider') %></option>
+          <% providers.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
+        </select>
+      </label>
+    <% } %>
+    <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('settle.open_batch_btn') %></button></div>
+  </form>
+  <p class="hint"><%= t('settle.open_batch_hint') %></p>
+</div>
+<% } %>
+<%- include('../partials/footer') %>

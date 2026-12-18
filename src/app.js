@@ -15,6 +15,7 @@ import authRoutes from './routes/auth.js';
 import memberRoutes from './routes/member.js';
 import approvalsRoutes from './routes/approvals.js';
 import claimsRoutes from './routes/claims.js';
+import settlementRoutes from './routes/settlement.js';
 import adminRoutes from './routes/admin.js';
 import portalRoutes from './routes/portal.js';
 import catalogRoutes from './routes/catalog.js';
@@ -164,6 +165,7 @@ export function createApp({ db, config }) {
   app.use('/member', memberRoutes(db, config));
   app.use('/approvals', approvalsRoutes(db, config));
   app.use('/claims', claimsRoutes(db, config));
+  app.use('/settlement', settlementRoutes(db, config));
   app.use('/portal', portalRoutes(db, config));
   app.use('/catalog', catalogRoutes(db, config));
   app.use('/documents', documentRoutes(db, config));
