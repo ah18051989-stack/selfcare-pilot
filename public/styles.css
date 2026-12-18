@@ -558,3 +558,5 @@ h1 { overflow-wrap: anywhere; }
 [dir="rtl"] :is(.num, .ltr, .money, .amount, .code, .badge-code, time, .side-version, .pct) {
   direction: ltr; unicode-bidi: isolate; text-align: start;
 }
+/* Status badges are short Latin/Arabic labels: never let a mirrored table split them. */
+[dir="rtl"] :is(.badge, .pill, .tag, .chip) { white-space: nowrap; }
