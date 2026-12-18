@@ -483,7 +483,8 @@ tr.row-child td:first-child { padding-inline-start: 1.7rem; }
 
 
 /* ===== Mobile hardening (390x844) ===== */
-body { overflow-x: hidden; }
+body { overflow-x: hidden; overflow-wrap: break-word; }
+.msg-bubble, .chat-body, td, th, .page-head p, .muted { overflow-wrap: anywhere; }
 .card, .page-head, .stat { max-width: 100%; }
 .num { white-space: nowrap; }
 pre, code { overflow-x: auto; }
