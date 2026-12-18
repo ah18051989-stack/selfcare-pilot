@@ -1,3 +1,4 @@
+import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, requireRole, setFlash } from '../lib/auth.js';
@@ -141,7 +142,7 @@ export default function claimsRoutes(db) {
       });
     });
 
-    setFlash(db, req, `Claim ${claim.claim_no} calculated: net payable ${(calc.netPayable / 100).toFixed(2)} EGP, patient share ${(calc.patientShare / 100).toFixed(2)} EGP.`);
+    setFlash(db, req, msgFor(req)('Claim {no} calculated: net payable {net} EGP, patient share {share} EGP.', { no: claim.claim_no, net: (calc.netPayable / 100).toFixed(2), share: (calc.patientShare / 100).toFixed(2) }));
     res.redirect(303, `/claims/${cid}`);
   });
 
@@ -162,7 +163,7 @@ export default function claimsRoutes(db) {
     if (mode === 'partial') {
       amount = parseAmountToPiasters(req.body.amount);
       if (!amount) throw new HttpError(400, 'The partial payment amount is not valid.');
-      if (amount > remaining) throw new HttpError(400, `The amount is greater than the remainder (${(remaining / 100).toFixed(2)} EGP).`);
+      if (amount > remaining) throw new HttpError(400, msgFor(req)('The amount is greater than the remainder ({amount} EGP).', { amount: (remaining / 100).toFixed(2) }));
     }
 
     tx(db, () => {
@@ -185,7 +186,7 @@ export default function claimsRoutes(db) {
       });
     });
 
-    setFlash(db, req, `Payment of ${(amount / 100).toFixed(2)} EGP recorded on ${claim.claim_no}.`);
+    setFlash(db, req, msgFor(req)('Payment of {amount} EGP recorded on {no}.', { amount: (amount / 100).toFixed(2), no: claim.claim_no }));
     res.redirect(303, `/claims/${cid}`);
   });
 
@@ -208,7 +209,7 @@ export default function claimsRoutes(db) {
       });
     });
 
-    setFlash(db, req, `Claim ${claim.claim_no} rejected.`);
+    setFlash(db, req, msgFor(req)('Claim {no} rejected.', { no: claim.claim_no }));
     res.redirect(303, `/claims/${cid}`);
   });
 

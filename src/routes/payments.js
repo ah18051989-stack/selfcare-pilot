@@ -1,3 +1,4 @@
+import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, requireRole, setFlash } from '../lib/auth.js';
@@ -88,9 +89,9 @@ export default function paymentRoutes(db) {
       const claims = ids.map((cid) => q.get(db, 'SELECT * FROM claims WHERE id = ?', cid));
       for (const c of claims) {
         if (!c) throw new HttpError(404, 'A selected claim does not exist.');
-        if (Number(c.provider_id) !== Number(providerId)) throw new HttpError(400, `Claim ${c.claim_no} does not belong to the selected provider.`);
-        if (!['calculated', 'partially_paid'].includes(c.status)) throw new HttpError(409, `Claim ${c.claim_no} is not ready for payment.`);
-        if (Number(c.net_payable_piasters) <= Number(c.paid_piasters)) throw new HttpError(409, `Claim ${c.claim_no} is fully paid.`);
+        if (Number(c.provider_id) !== Number(providerId)) throw new HttpError(400, msgFor(req)('Claim {no} does not belong to the selected provider.', { no: c.claim_no }));
+        if (!['calculated', 'partially_paid'].includes(c.status)) throw new HttpError(409, msgFor(req)('Claim {no} is not ready for payment.', { no: c.claim_no }));
+        if (Number(c.net_payable_piasters) <= Number(c.paid_piasters)) throw new HttpError(409, msgFor(req)('Claim {no} is fully paid.', { no: c.claim_no }));
       }
 
       const total = claims.reduce((sum, c) => sum + (Number(c.net_payable_piasters) - Number(c.paid_piasters)), 0);
@@ -127,7 +128,7 @@ export default function paymentRoutes(db) {
       return { id: ins.lastId, batchNo, total, count: claims.length };
     });
 
-    setFlash(db, req, `Payment ${result.batchNo} recorded: ${(result.total / 100).toFixed(2)} EGP across ${result.count} claim(s).`);
+    setFlash(db, req, msgFor(req)('Payment {batch} recorded: {total} EGP across {count} claim(s).', { batch: result.batchNo, total: (result.total / 100).toFixed(2), count: result.count }));
     res.redirect(303, `/payments/${result.id}`);
   });
 

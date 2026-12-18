@@ -1,3 +1,4 @@
+import { msgFor } from '../i18n/index.js';
 import crypto from 'node:crypto';
 import express from 'express';
 import { q, tx } from '../db/index.js';
@@ -115,7 +116,7 @@ export default function approvalsRoutes(db) {
     const row = loadRequest(db, rid);
     if (!row) throw new HttpError(404, 'Request not found.');
     if (!['pending', 'documents_requested'].includes(row.status)) {
-      throw new HttpError(409, `Request ${row.request_no} is already decided (${STATUS_LABEL[row.status]}).`);
+      throw new HttpError(409, msgFor(req)('Request {no} is already decided ({status}).', { no: row.request_no, status: STATUS_LABEL[row.status] }));
     }
 
     const result = tx(db, () => {

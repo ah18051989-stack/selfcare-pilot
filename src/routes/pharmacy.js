@@ -1,3 +1,4 @@
+import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
@@ -167,7 +168,7 @@ export default function pharmacyRoutes(db) {
       return back(err.message || 'The dispense could not be recorded.', err.status || 400);
     }
 
-    setFlash(db, req, `Dispensed ${result.dispenseNo} — member share ${formatEGP(result.totalShare)}, claim ${result.claimNo}.`);
+    setFlash(db, req, msgFor(req)('Dispensed {no}, member share {share}, claim {claim}.', { no: result.dispenseNo, share: formatEGP(result.totalShare), claim: result.claimNo }));
     res.redirect(303, `/dispense/${result.id}`);
   });
 

@@ -44,6 +44,8 @@ export function localeOf(user) {
 export const slugOfText = (text) => String(text || '')
   .toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
 
+export const msgFor = (req) => makeMsg(localeOf(req && req.user));
+
 export function makeMsg(locale) {
   const t = makeT(locale);
   return function msg(text, params) {

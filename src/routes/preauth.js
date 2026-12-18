@@ -1,3 +1,4 @@
+import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
@@ -169,7 +170,7 @@ export default function preAuthRoutes(db) {
       return { id: ins.lastId, authNo };
     });
 
-    setFlash(db, req, `Pre-approval ${created.authNo} issued.`);
+    setFlash(db, req, msgFor(req)('Pre-approval {no} issued.', { no: created.authNo }));
     res.redirect(303, `/preauth/${created.id}`);
   });
 
@@ -236,7 +237,7 @@ export default function preAuthRoutes(db) {
         link: '/preauth',
       });
     }
-    setFlash(db, req, `Approval ${auth.auth_no} cancelled.`);
+    setFlash(db, req, msgFor(req)('Approval {no} cancelled.', { no: auth.auth_no }));
     res.redirect(303, `/preauth/${aid}`);
   });
 
@@ -257,7 +258,7 @@ export default function preAuthRoutes(db) {
       throw new HttpError(400, 'The number of uses must be a number from 1 to 999.');
     }
     if (quantityLimit < Number(auth.quantity_used)) {
-      throw new HttpError(400, `The approval has been used ${auth.quantity_used} time(s), so the quantity cannot be lower than that.`);
+      throw new HttpError(400, msgFor(req)('The approval has been used {count} time(s), so the quantity cannot be lower than that.', { count: auth.quantity_used }));
     }
     const capRaw = String(req.body.amount_cap || '').trim();
     const cap = capRaw ? parseAmountToPiasters(capRaw) : null;
@@ -271,7 +272,7 @@ export default function preAuthRoutes(db) {
     q.run(db, `UPDATE pre_authorizations SET valid_to = ?, quantity_limit = ?, amount_cap_piasters = ?, reason = ?, notes = ?, updated_at = ?
                WHERE id = ?`, validTo, quantityLimit, cap, reason, notes, nowIso(), aid);
     audit(db, req.user.id, 'preauth.updated', 'pre_authorization', aid, { validTo, quantityLimit, cap });
-    setFlash(db, req, `Approval ${auth.auth_no} updated.`);
+    setFlash(db, req, msgFor(req)('Approval {no} updated.', { no: auth.auth_no }));
     res.redirect(303, `/preauth/${aid}`);
   });
 

@@ -1,4 +1,5 @@
 // المطالبة المجمعة الشهرية لمقدم الخدمة: إنشاء الباتش، الفواتير الإلكترونية، المراجعة، القفل، السداد، والإشعارات
+import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
@@ -88,7 +89,7 @@ export default function settlementRoutes(db) {
     const ins = q.run(db, `INSERT INTO claim_batches (batch_no, provider_id, period_year, period_month, status, note, created_by, created_at, updated_at)
                            VALUES (?,?,?,?,?,?,?,?,?)`, batchNo, providerId, y, m, 'draft', null, req.user.id, at, at);
     audit(db, req.user.id, 'settlement.batch_created', 'claim_batch', ins.lastId, { batch_no: batchNo, period: periodLabel(y, m) });
-    setFlash(db, req, `Batch ${batchNo} opened for ${periodLabel(y, m)}.`);
+    setFlash(db, req, msgFor(req)('Batch {no} opened for {period}.', { no: batchNo, period: periodLabel(y, m) }));
     res.redirect(303, `/settlement/${ins.lastId}`);
   });
 
@@ -125,7 +126,7 @@ export default function settlementRoutes(db) {
     const ins = q.run(db, `INSERT INTO batch_invoices (batch_id, invoice_no, invoice_date, company_id, total_piasters, created_by, created_at)
                            VALUES (?,?,?,?,?,?,?)`, batch.id, invoiceNo, invoiceDate, companyId, total, req.user.id, nowIso());
     audit(db, req.user.id, 'settlement.invoice_added', 'batch_invoice', ins.lastId, { batch_no: batch.batch_no, invoice_no: invoiceNo });
-    setFlash(db, req, `Invoice ${invoiceNo} added.`);
+    setFlash(db, req, msgFor(req)('Invoice {no} added.', { no: invoiceNo }));
     res.redirect(303, `/settlement/${batch.id}`);
   });
 
@@ -164,7 +165,7 @@ export default function settlementRoutes(db) {
       refreshBatchTotals(db, batch.id);
       return claims.length;
     });
-    setFlash(db, req, `${created} claim(s) attached to invoice ${invoice.invoice_no}.`);
+    setFlash(db, req, msgFor(req)('{count} claim(s) attached to invoice {invoice}.', { count: created, invoice: invoice.invoice_no }));
     res.redirect(303, `/settlement/${batch.id}`);
   });
 
@@ -216,7 +217,7 @@ export default function settlementRoutes(db) {
       body: `A payment was recorded on invoice ${invoice.invoice_no}.`,
       link: `/settlement/${batch.id}`,
     });
-    setFlash(db, req, `Payment recorded — notice ${result.noticeNo}.`);
+    setFlash(db, req, msgFor(req)('Payment recorded, notice {notice}.', { notice: result.noticeNo }));
     res.redirect(303, `/settlement/${batch.id}`);
   });
 
@@ -229,7 +230,7 @@ export default function settlementRoutes(db) {
     const claimId = Number(req.body.claim_id || 0) || null;
     const note = text(req.body.note, { field: 'note', max: 300 }) || null;
     const out = addDeductionNotice(db, { batchId: batch.id, invoiceId, claimId, kind, amountPiasters: amount, reasonCode: null, note, userId: req.user.id });
-    setFlash(db, req, `Deduction notice ${out.noticeNo} recorded.`);
+    setFlash(db, req, msgFor(req)('Deduction notice {notice} recorded.', { notice: out.noticeNo }));
     res.redirect(303, `/settlement/${batch.id}`);
   });
 
@@ -240,7 +241,7 @@ export default function settlementRoutes(db) {
     const invoiceId = Number(req.body.invoice_id || 0) || null;
     const reference = text(req.body.reference, { field: 'reference', max: 80 }) || null;
     const out = addTaxDeductionNotice(db, { batchId: batch.id, invoiceId, amountPiasters: amount, rateBp, reference, note: null, userId: req.user.id });
-    setFlash(db, req, `Tax deduction notice ${out.noticeNo} recorded.`);
+    setFlash(db, req, msgFor(req)('Tax deduction notice {notice} recorded.', { notice: out.noticeNo }));
     res.redirect(303, `/settlement/${batch.id}`);
   });
 
@@ -270,7 +271,7 @@ export default function settlementRoutes(db) {
       body: `The provider asked for a re-review on batch ${batch.batch_no}.`,
       link: `/settlement/${batch.id}`,
     });
-    setFlash(db, req, `Re-review request ${requestNo} sent.`);
+    setFlash(db, req, msgFor(req)('Re-review request {no} sent.', { no: requestNo }));
     res.redirect(303, `/settlement/${batch.id}`);
   });
 

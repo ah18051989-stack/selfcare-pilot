@@ -1,3 +1,4 @@
+import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q } from '../db/index.js';
 import { requireAuth, setFlash, hashPassword, ROLES, ROLE_LABEL } from '../lib/auth.js';
@@ -122,7 +123,9 @@ export default function adminRoutes(db) {
                            VALUES (?,?,?,?,?,?,?,?)`, mail, hash, fullName, role, employeeNo, providerId, permsJson, nowIso());
     audit(db, req.user.id, 'user.created', 'user', ins.lastId,
       { email: mail, role, providerId, preset: preset ? preset.key : null, permissions: preset ? preset.perms : null });
-    setFlash(db, req, `User ${fullName} created with role ${ROLE_LABEL[role]}${preset ? ` using the "${preset.label}" preset` : ''}.`);
+    setFlash(db, req, preset
+      ? msgFor(req)('User {name} created with role {role} using the "{preset}" preset.', { name: fullName, role: ROLE_LABEL[role], preset: preset.label })
+      : msgFor(req)('User {name} created with role {role}.', { name: fullName, role: ROLE_LABEL[role] }));
     res.redirect(303, role === 'provider' ? '/admin/providers' : '/admin/users');
   });
 
@@ -151,7 +154,7 @@ export default function adminRoutes(db) {
     if (String(req.body.reset) === '1') {
       q.run(db, 'UPDATE users SET permissions = NULL WHERE id = ?', uid);
       audit(db, req.user.id, 'user.permissions_reset', 'user', uid, { before });
-      setFlash(db, req, `${u.full_name}'s permissions were reset to the role defaults.`);
+      setFlash(db, req, msgFor(req)('Permissions of {name} were reset to the role defaults.', { name: u.full_name }));
       return res.redirect(303, `/admin/users/${uid}/permissions`);
     }
 
@@ -163,7 +166,7 @@ export default function adminRoutes(db) {
     const json = JSON.stringify(chosen);
     q.run(db, 'UPDATE users SET permissions = ? WHERE id = ?', json, uid);
     audit(db, req.user.id, 'user.permissions_changed', 'user', uid, { before, after: chosen });
-    setFlash(db, req, `${u.full_name}'s permissions updated (${Object.keys(chosen).length} modules) — they apply immediately without a new sign-in.`);
+    setFlash(db, req, msgFor(req)('Permissions of {name} updated ({count} modules) and apply immediately without a new sign-in.', { name: u.full_name, count: Object.keys(chosen).length }));
     res.redirect(303, `/admin/users/${uid}/permissions`);
   });
 
@@ -181,7 +184,9 @@ export default function adminRoutes(db) {
     }
     q.run(db, 'UPDATE users SET active = ? WHERE id = ?', u.active ? 0 : 1, uid);
     audit(db, req.user.id, u.active ? 'user.disabled' : 'user.enabled', 'user', uid, null);
-    setFlash(db, req, `Account ${u.full_name} ${u.active ? 'deactivated' : 'activated'}.`);
+    setFlash(db, req, u.active
+      ? msgFor(req)('Account {name} deactivated.', { name: u.full_name })
+      : msgFor(req)('Account {name} activated.', { name: u.full_name }));
     res.redirect(303, '/admin/users');
   });
 
@@ -197,7 +202,7 @@ export default function adminRoutes(db) {
     q.run(db, 'UPDATE users SET password_hash = ? WHERE id = ?', hash, uid);
     const revoked = q.run(db, 'DELETE FROM sessions WHERE user_id = ?', uid);
     audit(db, req.user.id, 'user.password_changed', 'user', uid, { sessionsRevoked: revoked.changes });
-    setFlash(db, req, `Password changed for ${u.full_name} and ${revoked.changes} open session(s) revoked. The new password works from the next sign-in.`);
+    setFlash(db, req, msgFor(req)('Password changed for {name} and {count} open session(s) revoked. The new password works from the next sign-in.', { name: u.full_name, count: revoked.changes }));
     res.redirect(303, '/admin/users');
   });
 
@@ -229,7 +234,7 @@ export default function adminRoutes(db) {
     const ins = q.run(db, `INSERT INTO companies (name, code, contact_email, phone, created_at) VALUES (?,?,?,?,?)`,
       name, code, contact, phone, nowIso());
     audit(db, req.user.id, 'company.created', 'company', ins.lastId, { name, code });
-    setFlash(db, req, `${name} was added.`);
+    setFlash(db, req, msgFor(req)('{name} was added.', { name }));
     res.redirect(303, '/admin/policies');
   });
 
@@ -239,7 +244,7 @@ export default function adminRoutes(db) {
     if (!company) throw new HttpError(400, 'Choose the company the policy belongs to.');
     const policyNo = text(req.body.policy_no, { field: 'policy number', max: 40, min: 3 });
     if (q.get(db, 'SELECT id FROM policies WHERE policy_no = ?', policyNo)) {
-      throw new HttpError(400, `Policy number ${policyNo} is already used.`);
+      throw new HttpError(400, msgFor(req)('Policy number {no} is already used.', { no: policyNo }));
     }
     const name = text(req.body.name, { field: 'policy name', max: 120, min: 3 });
     const startDate = String(req.body.start_date || '').trim();
@@ -257,7 +262,7 @@ export default function adminRoutes(db) {
     companyId, policyNo, name, startDate, endDate, termMonths, req.body.auto_renew ? 1 : 0,
     pool, String(req.body.notes || '').trim().slice(0, 400) || null, req.user.id, nowIso(), nowIso());
     audit(db, req.user.id, 'policy.created', 'policy', ins.lastId, { policy_no: policyNo, company: company.name, endDate });
-    setFlash(db, req, `Policy ${policyNo} was created, valid until ${endDate}.`);
+    setFlash(db, req, msgFor(req)('Policy {no} was created, valid until {end}.', { no: policyNo, end: endDate }));
     res.redirect(303, `/admin/policies/${ins.lastId}`);
   });
 
@@ -289,7 +294,7 @@ export default function adminRoutes(db) {
     q.run(db, `UPDATE policies SET status = ?, pool_piasters = ?, end_date = ?, auto_renew = ?, updated_at = ? WHERE id = ?`,
       status, pool, endDate, req.body.auto_renew ? 1 : 0, nowIso(), pid);
     audit(db, req.user.id, 'policy.updated', 'policy', pid, { status, pool, endDate });
-    setFlash(db, req, `Policy ${policy.policy_no} was updated.`);
+    setFlash(db, req, msgFor(req)('Policy {no} was updated.', { no: policy.policy_no }));
     res.redirect(303, `/admin/policies/${pid}`);
   });
 
@@ -317,7 +322,10 @@ export default function adminRoutes(db) {
                  VALUES (?,?,?,?,?,?)`, pid, scope, serviceId, category, coverage, note);
     }
     audit(db, req.user.id, 'policy.coverage_set', 'policy', pid, { scope, serviceId, category, coverage });
-    setFlash(db, req, `Rule saved: ${scope === 'service' ? 'service' : category} is ${coverage === 'covered' ? 'covered' : 'not covered'}.`);
+    setFlash(db, req, msgFor(req)(
+      coverage === 'covered' ? 'Rule saved: {scope} is covered.' : 'Rule saved: {scope} is not covered.',
+      { scope: scope === 'service' ? msgFor(req)('service') : category },
+    ));
     res.redirect(303, `/admin/policies/${pid}`);
   });
 
@@ -337,7 +345,7 @@ export default function adminRoutes(db) {
     if (!member) throw new HttpError(404, 'Member not found.');
     q.run(db, 'UPDATE users SET policy_id = ?, gender = COALESCE(?, gender) WHERE id = ?', pid, gender, memberId);
     audit(db, req.user.id, 'policy.member_linked', 'policy', pid, { memberId, gender });
-    setFlash(db, req, `${member.full_name} was linked to this policy.`);
+    setFlash(db, req, msgFor(req)('{name} was linked to this policy.', { name: member.full_name }));
     res.redirect(303, `/admin/policies/${pid}`);
   });
 
@@ -358,7 +366,7 @@ export default function adminRoutes(db) {
                            VALUES (?,?,?,'member',?,?,?, 'ar', ?)`,
       email, hash, fullName, employeeNo, pid, gender, nowIso());
     audit(db, req.user.id, 'member.created', 'user', ins.lastId, { email, policy_id: pid });
-    setFlash(db, req, `${fullName} was created on this policy. The default password is ${password}.`);
+    setFlash(db, req, msgFor(req)('{name} was created on this policy. The default password is {password}.', { name: fullName, password }));
     res.redirect(303, `/admin/policies/${pid}`);
   });
 
@@ -411,7 +419,7 @@ export default function adminRoutes(db) {
     const ins = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, specialty_id, phone, created_at)
                            VALUES (?,?,?,?,?,?,?,?)`, name, type, city, parentId, specialty, specialtyRow ? specialtyRow.id : null, phone, nowIso());
     audit(db, req.user.id, 'provider.created', 'provider', ins.lastId, { name, type, parentId });
-    setFlash(db, req, `${name} added to the medical network.`);
+    setFlash(db, req, msgFor(req)('{name} added to the medical network.', { name }));
     res.redirect(303, `/admin/prices?provider=${ins.lastId}`);
   });
 
@@ -421,7 +429,9 @@ export default function adminRoutes(db) {
     if (!p) throw new HttpError(404, 'Provider not found.');
     q.run(db, 'UPDATE providers SET active = ? WHERE id = ?', p.active ? 0 : 1, pid);
     audit(db, req.user.id, p.active ? 'provider.disabled' : 'provider.enabled', 'provider', pid, null);
-    setFlash(db, req, `${p.name} ${p.active ? 'deactivated' : 'activated'}.`);
+    setFlash(db, req, p.active
+      ? msgFor(req)('{name} deactivated.', { name: p.name })
+      : msgFor(req)('{name} activated.', { name: p.name }));
     res.redirect(303, '/admin/providers');
   });
 
@@ -438,7 +448,7 @@ export default function adminRoutes(db) {
     const ins = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, provider_id, created_at)
                            VALUES (?,?,?,'provider',?,?)`, mail, hash, fullName, pid, nowIso());
     audit(db, req.user.id, 'provider.account_created', 'user', ins.lastId, { email: mail, providerId: pid });
-    setFlash(db, req, `Sign-in account created for ${provider.name} (${mail}).`);
+    setFlash(db, req, msgFor(req)('Sign-in account created for {name} ({mail}).', { name: provider.name, mail }));
     res.redirect(303, '/admin/providers');
   });
 
@@ -481,7 +491,7 @@ export default function adminRoutes(db) {
                  updated_at = excluded.updated_at`,
     providerId, serviceId, price, note, req.user.id, nowIso());
     audit(db, req.user.id, 'price.updated', 'provider', providerId, { serviceId, price });
-    setFlash(db, req, `Price of "${service.name}" at ${provider.name} updated.`);
+    setFlash(db, req, msgFor(req)('Price of "{service}" at {provider} updated.', { service: service.name, provider: provider.name }));
     res.redirect(303, `/admin/prices?provider=${providerId}`);
   });
 
@@ -535,7 +545,7 @@ export default function adminRoutes(db) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     code, name, category, description, unit, requiresPreapproval, annualLimit, price, shareBps, cap, adminBps);
     audit(db, req.user.id, 'service.created', 'service', ins.lastId, { code, name, price, shareBps, cap, adminBps });
-    setFlash(db, req, `Service ${name} added.`);
+    setFlash(db, req, msgFor(req)('Service {name} added.', { name }));
     res.redirect(303, '/admin/services');
   });
 
@@ -557,7 +567,7 @@ export default function adminRoutes(db) {
     q.run(db, `UPDATE services SET description = ?, unit = ?, requires_preapproval = ?, annual_limit_count = ? WHERE id = ?`,
       description, unit, requiresPreapproval, annualLimit, sid);
     audit(db, req.user.id, 'service.catalog_updated', 'service', sid, { description, unit, requiresPreapproval, annualLimit });
-    setFlash(db, req, `Catalog entry "${service.name}" updated.`);
+    setFlash(db, req, msgFor(req)('Catalog entry "{service}" updated.', { service: service.name }));
     res.redirect(303, '/admin/services');
   });
 
@@ -567,7 +577,9 @@ export default function adminRoutes(db) {
     if (!s) throw new HttpError(404, 'Service not found.');
     q.run(db, 'UPDATE services SET active = ? WHERE id = ?', s.active ? 0 : 1, sid);
     audit(db, req.user.id, s.active ? 'service.disabled' : 'service.enabled', 'service', sid, null);
-    setFlash(db, req, `Service ${s.name} ${s.active ? 'deactivated' : 'activated'}.`);
+    setFlash(db, req, s.active
+      ? msgFor(req)('Service {name} deactivated.', { name: s.name })
+      : msgFor(req)('Service {name} activated.', { name: s.name }));
     res.redirect(303, '/admin/services');
   });
 

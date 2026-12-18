@@ -1,3 +1,4 @@
+import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
@@ -501,7 +502,7 @@ export default function assistantRoutes(db) {
     const result = createRequest(user, service, provider, req.body.amount, recommendation);
     addMessage(thread.id, 'user', `Create an approval request: ${service.name} at ${provider.name} for ${req.body.amount}.`);
     addMessage(thread.id, 'assistant', result.message, 'request.created');
-    setFlash(db, req, `Request ${result.no || ''} created and sent to Approvals.`);
+    setFlash(db, req, msgFor(req)('Request {no} created and sent to Approvals.', { no: result.no || '' }));
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 
@@ -539,7 +540,7 @@ export default function assistantRoutes(db) {
     addMessage(thread.id, 'assistant',
       `Appointment booked at ${provider.name} on ${scheduledAt}${service ? ' — ' + service.name : ''}. The provider was notified, and the appointment appears on your account and in the provider portal.`,
       'appointment.created');
-    setFlash(db, req, `Appointment booked at ${provider.name} — ${scheduledAt}.`);
+    setFlash(db, req, msgFor(req)('Appointment booked at {provider}, {when}.', { provider: provider.name, when: scheduledAt }));
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 
@@ -555,7 +556,7 @@ export default function assistantRoutes(db) {
     addMessage(thread.id, 'assistant', adviceText(brief), 'advice');
     q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'advice', thread.id);
     audit(db, user.id, 'assistant.advice', 'approval_request', rid, { verdict: brief.advice.verdict });
-    setFlash(db, req, `Suggestion ready for request ${brief.request.request_no} — ${brief.advice.label}.`);
+    setFlash(db, req, msgFor(req)('Suggestion ready for request {no}, {label}.', { no: brief.request.request_no, label: brief.advice.label }));
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 
@@ -571,7 +572,7 @@ export default function assistantRoutes(db) {
     addMessage(thread.id, 'assistant', pricingAdviceText(brief), 'pricing_advice');
     q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'pricing_advice', thread.id);
     audit(db, user.id, 'assistant.pricing_advice', 'claim', cid, { verdict: brief.advice.verdict });
-    setFlash(db, req, `Suggestion ready for claim ${brief.claim.claim_no} — ${brief.advice.label}.`);
+    setFlash(db, req, msgFor(req)('Suggestion ready for claim {no}, {label}.', { no: brief.claim.claim_no, label: brief.advice.label }));
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 
@@ -587,7 +588,7 @@ export default function assistantRoutes(db) {
     addMessage(thread.id, 'assistant', batchAdviceText(brief), 'batch_advice');
     q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'batch_advice', thread.id);
     audit(db, user.id, 'assistant.batch_advice', 'provider', providerId, { ready: brief.ready.length, total: brief.total });
-    setFlash(db, req, `Batch list ready for ${brief.provider.name} — ${brief.ready.length} claim(s).`);
+    setFlash(db, req, msgFor(req)('Batch list ready for {provider}, {count} claim(s).', { provider: brief.provider.name, count: brief.ready.length }));
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 
@@ -600,7 +601,7 @@ export default function assistantRoutes(db) {
     addMessage(thread.id, 'assistant', dictionaryText(brief), 'dictionary');
     q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'dictionary', thread.id);
     audit(db, user.id, 'assistant.dictionary', 'service', null, { issues: brief.issues.length });
-    setFlash(db, req, `Dictionary audit ready — ${brief.issues.length} finding(s).`);
+    setFlash(db, req, msgFor(req)('Dictionary audit ready, {count} finding(s).', { count: brief.issues.length }));
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 
@@ -616,7 +617,7 @@ export default function assistantRoutes(db) {
     addMessage(thread.id, 'assistant', comparisonText(brief, providerId), 'price_compare');
     q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'price_compare', thread.id);
     audit(db, user.id, 'assistant.price_compare', 'service', serviceId, { spread: brief.spread });
-    setFlash(db, req, `Comparison for "${brief.service.name}" ready.`);
+    setFlash(db, req, msgFor(req)('Comparison for "{service}" ready.', { service: brief.service.name }));
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 
@@ -631,7 +632,7 @@ export default function assistantRoutes(db) {
     addMessage(thread.id, 'assistant', providerNetworkText(brief), 'provider_network');
     q.run(db, 'UPDATE assistant_threads SET last_intent = ? WHERE id = ?', 'provider_network', thread.id);
     audit(db, user.id, 'assistant.provider_network', 'provider', providerId, { gaps: brief.gaps.length });
-    setFlash(db, req, `Price review for ${brief.provider.name} ready.`);
+    setFlash(db, req, msgFor(req)('Price review for {provider} ready.', { provider: brief.provider.name }));
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 
@@ -687,7 +688,7 @@ export default function assistantRoutes(db) {
       link: `/assistant?thread=${mirror.id}`,
     });
     audit(db, user.id, 'assistant.peer_message', 'assistant_thread', thread.id, { peerId: peerUser.id });
-    setFlash(db, req, `Message sent to ${peerUser.full_name}'s assistant.`);
+    setFlash(db, req, msgFor(req)('Message sent to the assistant of {name}.', { name: peerUser.full_name }));
     res.redirect(303, `/assistant?thread=${thread.id}`);
   });
 
@@ -721,7 +722,7 @@ export default function assistantRoutes(db) {
       });
     }
     audit(db, user.id, 'assistant.exchange_opened', 'assistant_exchange', id2, { visit_no: visit.visit_no, to: doctorUser ? doctorUser.id : null });
-    setFlash(db, req, `Question sent to ${peerName}'s assistant. The reply appears on the same page.`);
+    setFlash(db, req, msgFor(req)('Question sent to the assistant of {name}. The reply appears on the same page.', { name: peerName }));
     res.redirect(303, '/assistant#assistant-inbox');
   });
 
@@ -790,7 +791,7 @@ export default function assistantRoutes(db) {
     const threadD = peerThread(user, member, `Conversation with the assistant of ${member.full_name}`);
     addMessage(threadD.id, 'assistant', `The prescription was written and added to encounter ${ex.visit_no} with code ${added.serviceCode}.`);
     audit(db, user.id, 'assistant.prescription_written', 'assistant_exchange', ex.id, { visit_no: ex.visit_no, serviceCode: added.serviceCode });
-    setFlash(db, req, `Prescription written on encounter ${ex.visit_no} — service code ${added.serviceCode}.`);
+    setFlash(db, req, msgFor(req)('Prescription written on encounter {visit}, service code {code}.', { visit: ex.visit_no, code: added.serviceCode }));
     res.redirect(303, '/assistant#assistant-inbox');
   });
 

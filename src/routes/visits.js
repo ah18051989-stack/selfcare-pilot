@@ -1,3 +1,4 @@
+import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
@@ -163,7 +164,9 @@ export default function visitRoutes(db) {
     const coverageNote = created.coverage === 'free_follow_up'
       ? ' Free follow-up consultation — the consultation is not chargeable.'
       : '';
-    setFlash(db, req, `Encounter ${created.visitNo} opened${created.rows.length ? ` with ${created.rows.length} service(s)` : ''}.${coverageNote}`);
+    setFlash(db, req, (created.rows.length
+      ? msgFor(req)('Encounter {no} opened with {count} service(s).', { no: created.visitNo, count: created.rows.length })
+      : msgFor(req)('Encounter {no} opened.', { no: created.visitNo })) + coverageNote);
     res.redirect(303, `/visits/${created.id}`);
   });
 
@@ -205,7 +208,9 @@ export default function visitRoutes(db) {
     const added = tx(db, () => addServiceToVisit(db, {
       visit, service, providerId: visit.provider_id, userId: req.user.id, note,
     }));
-    setFlash(db, req, `${service.name} added — service code ${added.serviceCode}${added.claimNo ? ` and claim ${added.claimNo}` : ''}.`);
+    setFlash(db, req, added.claimNo
+      ? msgFor(req)('{service} added, service code {code} and claim {claim}.', { service: service.name, code: added.serviceCode, claim: added.claimNo })
+      : msgFor(req)('{service} added, service code {code}.', { service: service.name, code: added.serviceCode }));
     res.redirect(303, `/visits/${vid}`);
   });
 
@@ -218,7 +223,7 @@ export default function visitRoutes(db) {
     if (!providerScopeOf(req.user).includes(Number(visit.provider_id))) throw new HttpError(404, 'Encounter not found.');
     q.run(db, "UPDATE visits SET status = 'closed', updated_at = ? WHERE id = ?", nowIso(), vid);
     audit(db, req.user.id, 'visit.closed', 'visit', vid, { visit_no: visit.visit_no });
-    setFlash(db, req, `Encounter ${visit.visit_no} closed.`);
+    setFlash(db, req, msgFor(req)('Encounter {no} closed.', { no: visit.visit_no }));
     res.redirect(303, `/visits/${vid}`);
   });
 
@@ -296,7 +301,7 @@ export default function visitRoutes(db) {
       return { id: ins.lastId, batchNo, count: claims.length };
     });
 
-    setFlash(db, req, `Batch ${created.batchNo} submitted — ${created.count} service(s) with sequential invoice numbers.`);
+    setFlash(db, req, msgFor(req)('Batch {no} submitted, {count} service(s) with sequential invoice numbers.', { no: created.batchNo, count: created.count }));
     res.redirect(303, '/batches');
   });
 

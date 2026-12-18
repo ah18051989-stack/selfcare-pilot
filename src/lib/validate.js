@@ -2,26 +2,28 @@ export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
+function withParams(err, params) { err.params = params; return err; }
+
 export function text(value, { field, required = true, max = 1000, min = 0 } = {}) {
   const s = String(value ?? '').trim();
   if (!s) {
-    if (required) throw new HttpError(400, `The field "${field}" is required.`);
+    if (required) throw withParams(new HttpError(400, 'The field "{field}" is required.'), { field });
     return '';
   }
-  if (s.length < min) throw new HttpError(400, `The field "${field}" is too short.`);
-  if (s.length > max) throw new HttpError(400, `The field "${field}" is longer than ${max} characters.`);
+  if (s.length < min) throw withParams(new HttpError(400, 'The field "{field}" is too short.'), { field });
+  if (s.length > max) throw withParams(new HttpError(400, 'The field "{field}" is longer than {max} characters.'), { field, max });
   return s;
 }
 
 export function id(value, { field = 'ID' } = {}) {
   const n = Number(value);
-  if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, `${field} is not valid.`);
+  if (!Number.isInteger(n) || n <= 0) throw withParams(new HttpError(400, '{field} is not valid.'), { field });
   return n;
 }
 
 export function oneOf(value, allowed, { field }) {
   const s = String(value ?? '');
-  if (!allowed.includes(s)) throw new HttpError(400, `The selected value for "${field}" is not allowed.`);
+  if (!allowed.includes(s)) throw withParams(new HttpError(400, 'The selected value for "{field}" is not allowed.'), { field });
   return s;
 }
 

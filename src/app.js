@@ -193,7 +193,7 @@ export function createApp({ db, config }) {
       const code = err instanceof HttpError ? err.status : status;
       const msgOf = typeof res.locals.msg === 'function' ? res.locals.msg : (x) => x;
       return res.status(code).render('error', {
-        title: code === 404 ? 'Not found' : 'Error', code, message: msgOf(err.message),
+        title: code === 404 ? 'Not found' : 'Error', code, message: msgOf(err.message, err.params),
       });
     }
     console.error('[unhandled]', err);

@@ -1,3 +1,4 @@
+import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
@@ -174,7 +175,9 @@ export default function documentRoutes(db) {
       return row.lastId;
     });
 
-    setFlash(db, req, asRequest ? `Document request "${title}" recorded.` : `Document "${title}" added.`);
+    setFlash(db, req, asRequest
+      ? msgFor(req)('Document request "{title}" recorded.', { title })
+      : msgFor(req)('Document "{title}" added.', { title }));
     res.redirect(303, safeBack(req.body.back, '/documents'));
   });
 
@@ -205,7 +208,7 @@ export default function documentRoutes(db) {
         link: doc.entity_type === 'request' ? `/member/requests/${entity.id}` : '/member/claims',
       });
     }
-    setFlash(db, req, `Document "${doc.title}" status updated.`);
+    setFlash(db, req, msgFor(req)('Document "{title}" status updated.', { title: doc.title }));
     res.redirect(303, req.body.back || '/documents');
   });
 
