@@ -7,6 +7,7 @@ import { notify, notifyRole, audit } from './notify.js';
 import { nextVisitNo, nextServiceCode } from './codes.js';
 import { isConsultationService } from './coverage.js';
 import { assertServiceAllowed } from './policies.js';
+import { getIcd10 } from '../db/icd10.js';
 
 export const VISIT_STATUS = { open: 'Open', closed: 'Closed' };
 
@@ -35,8 +36,9 @@ export function createVisit(db, {
   const codes = (Array.isArray(diagnosisCodes) && diagnosisCodes.length ? diagnosisCodes : [diagnosisCode])
     .filter(Boolean);
   codes.forEach((code, i) => {
+    const item = getIcd10(db, code);
     q.run(db, `INSERT INTO visit_diagnoses (visit_id, code, name_en, is_primary, position, created_at)
-               VALUES (?,?,?,?,?,?)`, ins.lastId, code, null, i === 0 ? 1 : 0, i + 1, now);
+               VALUES (?,?,?,?,?,?)`, ins.lastId, code, item ? item.name_en : null, i === 0 ? 1 : 0, i + 1, now);
   });
   audit(db, userId, 'visit.created', 'visit', ins.lastId,
     { visit_no: visitNo, memberId, providerId, specialtyId, coverage, followUpOfVisitId, diagnosisCodes: codes });
