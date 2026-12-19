@@ -112,6 +112,7 @@
           </label>
         <label><span><%= t('admin.city') %></span><input name="city" maxlength="60"></label>
         <label><span><%= t('admin.phone_optional') %></span><input name="phone" dir="ltr" maxlength="30"></label>
+        <label><span><%= t('settle.cycle_days') %></span><input name="settlement_days" type="number" min="1" max="365" value="60" required></label>
       </div>
       <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('admin.add_to_network') %></button></div>
       <p class="hint"><%= t('admin.after_adding_you_are_taken_to_its_price_') %></p>

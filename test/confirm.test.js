@@ -97,21 +97,21 @@ test('the examination waits on the member, other services wait on the provider t
     assert.ok(examAfter.member_confirmed_at, 'the confirmation is recorded');
     assert.equal(isComplete(fulfilmentState(examAfter, exam.category)), true);
 
-    // مقدم الخدمة بيستلم الأشعة ويسلّمها
+    // مقدم الخدمة بيحجز الأشعة، ومايقدرش يقفلها قبل تأكيد المشترك
     const scanUser = new Client(app.base);
     await scanUser.login('admin@demo.local');
     scanUser.actAs(scan.id);
     assert.ok([302, 303].includes((await scanUser.post(`/perform/${imaging.id}/receive`, {})).status));
-    assert.ok([302, 303].includes((await scanUser.post(`/perform/${imaging.id}/deliver`, {})).status));
+    const blocked = await scanUser.post(`/perform/${imaging.id}/deliver`, {});
+    assert.equal(blocked.status, 409, 'مفيش قفل قبل تأكيد المشترك');
 
-    const delivered = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', imaging.id);
-    assert.equal(fulfilmentState(delivered, delivered.category), 'awaiting_member_confirmation');
-    assert.equal(isComplete(fulfilmentState(delivered, delivered.category)), false, 'delivered is not complete before the member confirms');
-
-    // المشترك بيشوفها وبقى يقدر يأكدها
+    // المشترك بيشوفها ويأكد الاستلام
     const page2 = await mem.get('/member/services');
-    assert.ok(page2.text.includes(imaging.code), 'the delivered service waits on the member');
+    assert.ok(page2.text.includes(imaging.code), 'the received service waits on the member');
     assert.ok([302, 303].includes((await mem.post(`/member/services/${imaging.id}/confirm`, {})).status));
+
+    // بعد تأكيد المشترك، مقدم الخدمة يقفلها
+    assert.ok([302, 303].includes((await scanUser.post(`/perform/${imaging.id}/deliver`, {})).status));
     const finalRow = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', imaging.id);
     assert.equal(isComplete(fulfilmentState(finalRow, finalRow.category)), true);
 

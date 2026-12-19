@@ -134,6 +134,7 @@ export default function memberRoutes(db) {
       LEFT JOIN visits v ON v.id = ar.visit_id
       WHERE ar.member_id = ? AND (
         ar.delivered_at IS NOT NULL
+        OR ar.received_at IS NOT NULL
         OR (ar.status = 'approved' AND s.category = 'Outpatient clinics')
       )
       ORDER BY (ar.member_confirmed_at IS NOT NULL), ar.delivered_at DESC, ar.id DESC`, req.user.id);
@@ -150,8 +151,9 @@ export default function memberRoutes(db) {
       WHERE ar.id = ? AND ar.member_id = ?`, id(req.params.id, { field: 'service' }), req.user.id);
     if (!row) throw new HttpError(404, 'Service not found.');
     const exam = row.category === 'Outpatient clinics';
-    if (!row.delivered_at && !(exam && row.status === 'approved')) {
-      throw new HttpError(400, 'This service has not been delivered yet.');
+    // المشترك بيأكد استلام الخدمة بعد ما مقدم الخدمة يحجزها (أو يسلمها)، والتأكيد ده شرط لقفلها عنده
+    if (!row.received_at && !row.delivered_at && !(exam && row.status === 'approved')) {
+      throw new HttpError(400, 'The provider has not taken this service yet.');
     }
     if (row.member_confirmed_at) {
       setFlash(db, req, msgFor(req)('You already confirmed this service.'), 'warn');

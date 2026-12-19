@@ -124,6 +124,8 @@ test('the doctor requests services and each provider performs only its own categ
     assert.ok(afterReceive.received_at, 'receipt is recorded');
     assert.ok(!afterReceive.delivered_at, 'not delivered yet');
 
+    q.run(app.db, "UPDATE approval_requests SET member_confirmed_at = ?, member_confirmed_by = ? WHERE id = ?",
+      new Date().toISOString(), mriRequest.member_id, mriRequest.id);
     const delivered = await scanUser.post(`/perform/${mriRequest.id}/deliver`);
     assert.ok([302, 303].includes(delivered.status));
     const afterDeliver = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', mriRequest.id);

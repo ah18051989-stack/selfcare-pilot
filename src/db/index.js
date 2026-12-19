@@ -8,7 +8,7 @@ import { openPgSync } from './pg-sync.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // كل الجداول بترتيب الحذف (الأبناء قبل الآباء)
-export const ALL_TABLES = ['claim_deductions', 'visit_diagnoses', 'diagnosis_conflicts', 'policy_exceptions', 'policy_coverages', 'icd10_codes', 'assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
+export const ALL_TABLES = ['settlement_escalations', 'claim_deductions', 'visit_diagnoses', 'diagnosis_conflicts', 'policy_exceptions', 'policy_coverages', 'icd10_codes', 'assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
   'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents',
   'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events',
   'price_list_items', 'services', 'member_ledger', 'price_adjustments', 'price_change_log', 'users', 'providers', 'specialties', 'policies', 'companies'];
@@ -55,7 +55,7 @@ export function openDb(dbPath, opts = {}) {
 }
 
 // Bump this when the migration adds DDL the schema hash cannot see (constraint rebuilds etc.)
-const SCHEMA_REVISION = 16;
+const SCHEMA_REVISION = 17;
 
 const tableSql = (db, name) => {
   const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
@@ -197,6 +197,7 @@ const COLUMN_UPGRADES = [
   ['claim_batches', 'updated_at', 'TEXT'],
   ['claims', 'batch_invoice_id', 'INTEGER'],
   // نسب مقدم الخدمة: المصاريف الإدارية والضرائب وخصم التعاقد
+  ['providers', 'settlement_days', 'INTEGER NOT NULL DEFAULT 60'],
   ['providers', 'admin_fee_bps', 'INTEGER NOT NULL DEFAULT 0'],
   ['providers', 'tax_bps', 'INTEGER NOT NULL DEFAULT 0'],
   ['providers', 'contract_discount_bps', 'INTEGER NOT NULL DEFAULT 0'],

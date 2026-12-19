@@ -7,17 +7,81 @@
   <% if (can('claims', 'view')) { %><a class="btn btn-outline" href="/claims"><%= t('title.claims') %></a><% } %>
 </div>
 
-<div class="card">
+<% if (dashboard) { %>
+<div class="grid cols-4">
+  <div class="stat"><div class="label"><%= t('settle.balance') %></div><div class="value sm num"><%= formatEGP(dashboard.balance) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.paid_total') %></div><div class="value sm num"><%= formatEGP(dashboard.volume.paid) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.volume') %></div><div class="value sm num"><%= formatEGP(dashboard.volume.gross) %></div></div>
+  <div class="stat"><div class="label"><%= t('settle.under_payment') %></div><div class="value"><%= dashboard.underPaymentCount %><% if (dashboard.overdueCount) { %> <span class="badge bad"><%= dashboard.overdueCount %> <%= t('settle.overdue') %></span><% } %></div></div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3 style="margin:0 0 10px"><%= t('settle.my_settlements') %></h3>
+  <% if (!dashboard.settlements.length) { %>
+    <div class="empty"><%= t('settle.no_settlements') %></div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th><%= t('settle.date') %></th><th><%= t('settle.batch') %></th><th><%= t('approvals_detail.claim') %></th><th><%= t('settle.amount') %></th><th><%= t('settle.method') %></th><th><%= t('settle.reference') %></th></tr></thead>
+      <tbody>
+        <% dashboard.settlements.forEach((p) => { %>
+        <tr>
+          <td class="num"><%= String(p.created_at || '').slice(0, 16).replace('T', ' ') %></td>
+          <td class="num"><%= p.batch_no || '—' %></td>
+          <td class="num"><%= p.claim_no %></td>
+          <td class="num"><%= formatEGP(p.amount_piasters) %></td>
+          <td><%= p.method %></td>
+          <td class="num"><%= p.reference || '—' %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+  <p class="muted small" style="margin:8px 0 0"><%= t('settle.deductions_note') %> — <%= t('deductions.notice') %>: <span class="num"><%= formatEGP(dashboard.deductions.notice) %></span> · <%= t('deductions.refunded') %>: <span class="num"><%= formatEGP(dashboard.deductions.refunded) %></span></p>
+</div>
+<% } %>
+
+<% if (escalations && escalations.length && !isProvider) { %>
+<div class="card" style="margin-top:14px">
+  <h3 style="margin:0 0 10px"><%= t('settle.escalations_queue') %></h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th><%= t('role.provider') %></th><th><%= t('settle.batch') %></th><th><%= t('claims_batch.sent_at') %></th><th><%= t('settle.due_date') %></th><th><%= t('settle.overdue_days') %></th><th><%= t('settle.answer') %></th></tr></thead>
+      <tbody>
+        <% escalations.forEach((e) => { %>
+        <tr>
+          <td><%= e.provider_name %></td>
+          <td class="num"><%= e.batch_no %></td>
+          <td class="num"><%= String(e.sent_at || '').slice(0, 10) %></td>
+          <td class="num"><%= new Date(new Date(e.sent_at).getTime() + Number(e.settlement_days || 60) * 86400000).toISOString().slice(0, 10) %></td>
+          <td class="num"><span class="badge bad"><%= e.overdue_days %></span></td>
+          <td>
+            <form method="post" action="/settlement/escalations/<%= e.id %>/answer" class="actions-row" style="gap:6px">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input name="answer" required style="flex:1" placeholder="<%= t('settle.answer_placeholder') %>">
+              <button class="btn btn-primary btn-sm" type="submit"><%= t('settle.send_answer') %></button>
+            </form>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+
+<div class="card" style="margin-top:14px">
   <table>
     <thead><tr>
       <th><%= t('settle.batch') %></th>
       <th><%= t('role.provider') %></th>
-      <th><%= t('settle.period') %></th>
+      <th><%= t('claims_batch.sent_at') %></th>
+      <th><%= t('settle.due_date') %></th>
+      <th><%= t('settle.remaining') %></th>
       <th><%= t('approvals_list.status') %></th>
-      <th class="num"><%= t('settle.invoices') %></th>
-      <th class="num"><%= t('settle.claims') %></th>
-      <th class="num"><%= t('settle.subtotal') %></th>
-      <th class="num"><%= t('claims_list.net_payable') %></th>
+      <th class="num"><%= t('claims_batch.invoices') %></th>
+      <th class="num"><%= t('claims_batch.net') %></th>
       <th class="num"><%= t('settle.settled') %></th>
       <th></th>
     </tr></thead>
@@ -27,40 +91,35 @@
       <% } %>
       <% batches.forEach((b) => { %>
         <tr>
-          <td class="num"><%= b.batch_no %></td>
+          <td class="num"><a href="/settlement/<%= b.id %>"><%= b.batch_no %></a></td>
           <td><%= b.provider_name %></td>
-          <td class="num"><%= b.period_year ? periodLabel(b.period_year, b.period_month) : '—' %></td>
+          <td class="num"><%= String(b.created_at || '').slice(0, 10) %></td>
+          <td class="num"><%= b.due_date %></td>
+          <td class="num">
+            <% if (b.overdue_days > 0) { %><span class="badge bad"><%= t('settle.overdue_by') %> <%= b.overdue_days %> <%= t('settle.days') %></span>
+            <% } else { %><span class="badge <%= b.reminder ? 'warn' : '' %>"><%= b.days_left %> <%= t('settle.days') %></span><% } %>
+          </td>
           <td><span class="badge <%= b.status === 'settled' ? 'ok' : b.status === 'closed' ? 'info' : 'warn' %>"><%= t('batch_status.' + b.status) %></span></td>
-          <td class="num"><%= b.invoices_count %></td>
-          <td class="num"><%= b.claims_count %></td>
-          <td class="num"><%= formatEGP(b.subtotal_piasters || 0) %></td>
-          <td class="num"><%= formatEGP(b.net_piasters || 0) %></td>
-          <td class="num"><%= formatEGP(b.settled_piasters || 0) %></td>
-          <td class="cell-actions"><a class="btn btn-outline btn-sm" href="/settlement/<%= b.id %>"><%= t('portal_requests.open') %></a></td>
+          <td class="num"><%= b.invoices_total %></td>
+          <td class="num"><%= formatEGP(b.batch_net_piasters) %></td>
+          <td class="num"><%= formatEGP(b.batch_paid_piasters) %></td>
+          <td class="cell-actions">
+            <% if (b.can_escalate) { %>
+              <form method="post" action="/settlement/<%= b.id %>/escalate" class="actions-row" style="gap:6px">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input name="note" placeholder="<%= t('settle.escalate_note') %>">
+                <button class="btn btn-primary btn-sm" type="submit"><%= t('settle.escalate') %></button>
+              </form>
+            <% } else if (b.escalation_id) { %>
+              <span class="badge warn"><%= t('settle.escalated') %></span>
+            <% } else if (b.reminder) { %>
+              <span class="muted small"><%= t('settle.reminder_5') %></span>
+            <% } %>
+            <a class="btn btn-outline btn-sm" href="/settlement/<%= b.id %>"><%= t('portal_requests.open') %></a>
+          </td>
         </tr>
       <% }) %>
     </tbody>
   </table>
 </div>
-
-<% if (can('claims', 'create')) { %>
-<div class="card">
-  <h2><%= t('settle.open_batch') %></h2>
-  <form method="post" action="/settlement/batches" class="form-grid">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <label><span><%= t('settle.year') %></span><input name="period_year" type="number" min="2024" max="2100" value="<%= new Date().getFullYear() %>" required></label>
-    <label><span><%= t('settle.month') %></span><input name="period_month" type="number" min="1" max="12" value="<%= new Date().getMonth() + 1 %>" required></label>
-    <% if (user.role !== 'provider') { %>
-      <label><span><%= t('role.provider') %></span>
-        <select name="provider_id" required>
-          <option value=""><%= t('ui.select_provider') %></option>
-          <% providers.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
-        </select>
-      </label>
-    <% } %>
-    <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('settle.open_batch_btn') %></button></div>
-  </form>
-  <p class="hint"><%= t('settle.open_batch_hint') %></p>
-</div>
-<% } %>
 <%- include('../partials/footer') %>

@@ -94,6 +94,9 @@ test('a dental procedure needs a tooth, and the same tooth cannot be treated twi
     await prov.login('admin@demo.local');
     prov.actAs(doctorProvider.id);
     await prov.post(`/perform/${extRequest.id}/receive`, {});
+    // المشترك أكد استلام الخدمة قبل ما مقدم الخدمة يقفلها
+    q.run(app.db, "UPDATE approval_requests SET member_confirmed_at = ?, member_confirmed_by = ? WHERE id = ?",
+      new Date().toISOString(), extRequest.member_id, extRequest.id);
     const delivered = await prov.post(`/perform/${extRequest.id}/deliver`, {});
     assert.ok([302, 303].includes(delivered.status));
     const done = q.get(app.db, "SELECT * FROM tooth_procedures WHERE member_id = ? AND tooth_fdi = 37", member.id);

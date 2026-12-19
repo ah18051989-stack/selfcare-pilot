@@ -4,10 +4,10 @@ import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
-import { audit, notifyProvider, notifyRole } from '../lib/notify.js';
+import { audit, notify, notifyProvider, notifyRole } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters } from '../lib/money.js';
-import { text, oneOf, HttpError } from '../lib/validate.js';
+import { text, id, oneOf, HttpError } from '../lib/validate.js';
 import { providerScope } from '../lib/pricing.js';
 import { nextCode } from '../lib/codes.js';
 import {
@@ -56,19 +56,130 @@ export default function settlementRoutes(db) {
   r.use(requireAuth);
   r.use(settlementAccess);
 
-  // قائمة الباتشات
+  // ===== قائمة المطالبات المجمعة + داشبورد مقدم الخدمة =====
+  // الاستحقاق بيتحسب من تاريخ إرسال المطالبة للكليمز + مدة الدورة اللي في العقد.
   r.get('/', (req, res) => {
     const scope = visibleProviders(db, req.user);
     const where = scope ? `cb.provider_id IN (${scope.map(() => '?').join(',')})` : '1=1';
-    const batches = q.all(db, `SELECT cb.*, p.name AS provider_name,
+    const rows = q.all(db, `SELECT cb.*, p.name AS provider_name,
+        COALESCE(p.settlement_days, 60) AS settlement_days,
         (SELECT COUNT(*) FROM batch_invoices bi WHERE bi.batch_id = cb.id) AS invoices_count,
-        (SELECT COUNT(*) FROM claims c WHERE c.batch_id = cb.id) AS claims_count
+        (SELECT COUNT(*) FROM claims c WHERE c.batch_id = cb.id) AS claims_count,
+        (SELECT COUNT(*) FROM claims c WHERE c.batch_id = cb.id) AS invoices_total,
+        (SELECT COALESCE(SUM(c.net_payable_piasters), 0) FROM claims c WHERE c.batch_id = cb.id) AS batch_net_piasters,
+        (SELECT COALESCE(SUM(c.paid_piasters), 0) FROM claims c WHERE c.batch_id = cb.id) AS batch_paid_piasters,
+        (SELECT e.id FROM settlement_escalations e WHERE e.batch_id = cb.id ORDER BY e.id DESC LIMIT 1) AS escalation_id,
+        (SELECT e.status FROM settlement_escalations e WHERE e.batch_id = cb.id ORDER BY e.id DESC LIMIT 1) AS escalation_status
       FROM claim_batches cb JOIN providers p ON p.id = cb.provider_id
       WHERE ${where} ORDER BY cb.created_at DESC, cb.id DESC LIMIT 100`, ...(scope || []));
-    const providers = q.all(db, "SELECT id, name, type FROM providers ORDER BY name");
-    res.render('settlement/index', {
-      title: 'Provider settlement', batches, BATCH_STATUS, periodLabel, providers,
+
+    const now = Date.now();
+    const batches = rows.map((row) => {
+      // الأساس: تاريخ إرسال المطالبة للكليمز (created_at)، مش تاريخ الخدمة
+      const sentAt = row.created_at ? new Date(row.created_at).getTime() : now;
+      const days = Number(row.settlement_days || 60);
+      const dueAt = sentAt + days * 86400000;
+      const daysLeft = Math.ceil((dueAt - now) / 86400000);
+      return {
+        ...row,
+        due_date: new Date(dueAt).toISOString().slice(0, 10),
+        days_left: daysLeft,
+        overdue_days: daysLeft < 0 ? Math.abs(daysLeft) : 0,
+        can_escalate: daysLeft <= 0 && String(row.status) !== 'settled' && !row.escalation_id,
+        reminder: daysLeft > 0 && daysLeft <= 5,
+      };
     });
+
+    const isProvider = req.user.role === 'provider';
+    let dashboard = null;
+    if (isProvider) {
+      const pid = Number(req.user.provider_id);
+      const volume = q.get(db, `SELECT COALESCE(SUM(COALESCE(c.invoice_amount_piasters, c.unit_price_piasters, c.billable_piasters, 0)), 0) AS gross,
+                                      COALESCE(SUM(c.patient_share_piasters), 0) AS copay,
+                                      COALESCE(SUM(c.discount_piasters), 0) AS discount,
+                                      COALESCE(SUM(c.net_payable_piasters), 0) AS net,
+                                      COALESCE(SUM(c.paid_piasters), 0) AS paid,
+                                      COUNT(*) AS invoices
+                               FROM claims c WHERE c.provider_id = ?`, pid) || {};
+      const settlements = q.all(db, `SELECT pm.*, c.claim_no, cb.batch_no FROM payments pm
+                                     JOIN claims c ON c.id = pm.claim_id
+                                     LEFT JOIN claim_batches cb ON cb.id = c.batch_id
+                                     WHERE c.provider_id = ? ORDER BY pm.created_at DESC, pm.id DESC LIMIT 20`, pid);
+      const deductions = q.get(db, `SELECT COALESCE(SUM(CASE WHEN d.status = 'upheld' THEN d.amount_piasters
+                                        WHEN d.status = 'partially_refunded' THEN d.amount_piasters - d.refund_piasters ELSE 0 END), 0) AS notice,
+                                        COALESCE(SUM(CASE WHEN d.status = 'refunded' THEN d.amount_piasters
+                                        WHEN d.status = 'partially_refunded' THEN d.refund_piasters ELSE 0 END), 0) AS refunded
+                                 FROM claim_deductions d WHERE d.provider_id = ?`, pid) || {};
+      const underPayment = batches.filter((b) => String(b.status) !== 'settled');
+      dashboard = {
+        volume, settlements, deductions,
+        balance: Number(volume.net || 0) - Number(deductions.notice || 0) - Number(volume.paid || 0),
+        underPaymentCount: underPayment.length,
+        overdueCount: underPayment.filter((b) => b.overdue_days > 0).length,
+      };
+    }
+
+    const escalations = q.all(db, `SELECT e.*, cb.batch_no, p.name AS provider_name, cb.created_at AS sent_at,
+                                          COALESCE(p.settlement_days, 60) AS settlement_days, u.full_name AS requested_by_name
+                                   FROM settlement_escalations e
+                                   JOIN claim_batches cb ON cb.id = e.batch_id
+                                   JOIN providers p ON p.id = e.provider_id
+                                   LEFT JOIN users u ON u.id = e.requested_by
+                                   WHERE e.status = 'open' ORDER BY e.overdue_days DESC, e.id DESC LIMIT 50`);
+
+    res.render('settlement/index', {
+      title: 'Provider settlement', batches, dashboard, escalations, BATCH_STATUS, periodLabel,
+      providers: q.all(db, "SELECT id, name, type FROM providers ORDER BY name"),
+      isProvider,
+    });
+  });
+
+  // ===== استعجال السداد: في اليوم الستين (أو بعده) بيروح للشبكة الطبية =====
+  r.post('/:id/escalate', (req, res) => {
+    if (req.user.role !== 'provider') throw new HttpError(403, 'Escalation is raised by the provider.');
+    const bid = id(req.params.id, { field: 'consolidated claim' });
+    const scope = visibleProviders(db, req.user);
+    const batch = q.get(db, `SELECT cb.*, COALESCE(p.settlement_days, 60) AS settlement_days FROM claim_batches cb
+                             JOIN providers p ON p.id = cb.provider_id
+                             WHERE cb.id = ? AND cb.provider_id IN (${scope.map(() => '?').join(',')})`,
+      bid, ...scope);
+    if (!batch) throw new HttpError(404, 'Consolidated claim not found.');
+    const sentAt = batch.created_at ? new Date(batch.created_at).getTime() : Date.now();
+    const dueAt = sentAt + Number(batch.settlement_days || 60) * 86400000;
+    const daysLeft = Math.ceil((dueAt - Date.now()) / 86400000);
+    if (daysLeft > 0) throw new HttpError(409, 'The settlement cycle has not ended yet.');
+    if (String(batch.status) === 'settled') throw new HttpError(409, 'This claim is already settled.');
+    const open = q.get(db, "SELECT id FROM settlement_escalations WHERE batch_id = ? AND status = 'open'", bid);
+    if (open) { setFlash(db, req, msgFor(req)('An escalation is already open on this claim.'), 'warn'); res.redirect(303, '/settlement'); return; }
+    const note = String(req.body.note || '').trim().slice(0, 500) || null;
+    const at = nowIso();
+    const ins = q.run(db, `INSERT INTO settlement_escalations (batch_id, provider_id, requested_by, requested_at, overdue_days, note, status)
+                           VALUES (?,?,?,?,?,?, 'open')`, bid, batch.provider_id, req.user.id, at, Math.abs(daysLeft), note);
+    audit(db, req.user.id, 'settlement.escalated', 'claim_batch', bid, { overdue_days: Math.abs(daysLeft) });
+    // الاستعجال بيروح للشبكة الطبية
+    for (const admin of q.all(db, "SELECT id FROM users WHERE role = 'admin' AND active = 1")) {
+      notify(db, admin.id, {
+        title: `استعجال سداد ${batch.batch_no}`,
+        body: `مقدم الخدمة طلب استعجال — متأخر ${Math.abs(daysLeft)} يوم.`,
+        link: '/settlement',
+      });
+    }
+    setFlash(db, req, msgFor(req)('Escalation {no} sent to the medical network.', { no: `#${ins.lastId}` }));
+    res.redirect(303, '/settlement');
+  });
+
+  // ===== الشبكة الطبية: رد على الاستعجال =====
+  r.post('/escalations/:id/answer', requirePerm('network', 'edit'), (req, res) => {
+    const eid = id(req.params.id, { field: 'escalation' });
+    const row = q.get(db, 'SELECT * FROM settlement_escalations WHERE id = ?', eid);
+    if (!row) throw new HttpError(404, 'Escalation not found.');
+    const answer = text(req.body.answer, { field: 'answer', min: 3, max: 500 });
+    q.run(db, `UPDATE settlement_escalations SET status = 'answered', answered_by = ?, answered_at = ?, answer = ? WHERE id = ?`,
+      req.user.id, nowIso(), answer, eid);
+    audit(db, req.user.id, 'settlement.escalation_answered', 'settlement_escalation', eid, { answer });
+    notifyProvider(db, row.provider_id, { title: 'رد الشبكة الطبية على استعجال السداد', body: answer, link: '/settlement' });
+    setFlash(db, req, msgFor(req)('The answer was sent to the provider.'));
+    res.redirect(303, '/settlement');
   });
 
   // إنشاء/فتح باتش الشهر لمقدم خدمة

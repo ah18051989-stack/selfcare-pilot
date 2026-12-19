@@ -178,6 +178,10 @@ export default function performRoutes(db) {
       setFlash(db, req, 'This service was already delivered.', 'warn');
       return res.redirect(`/perform?member=${row.member_id}`);
     }
+    // مقدم الخدمة مايقفلش الخدمة غير بعد ما المشترك يدوس "تم استلام الخدمة"
+    if (!row.member_confirmed_at) {
+      throw new HttpError(409, 'The member has not confirmed receiving the service yet. You can close it after their confirmation.');
+    }
     // ===== إغلاق الخدمة =====
     // مقدم الخدمة مابيحددش سعر خالص: الخدمة بتتقفل بالسعر اللي الطلب اتفتح بيه (سعر التعاقد وقت الطلب).
     // تغيير السعر مسؤولية الشبكة الطبية، وبيأثر على الطلبات الجديدة بس.

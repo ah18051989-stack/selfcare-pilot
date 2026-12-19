@@ -151,12 +151,14 @@
                   <button class="btn btn-primary" type="submit"><%= t('perform.receive') %></button>
                   <div class="muted small" style="margin-top:6px"><%= t('perform.reserved_hint') %></div>
                 </form>
-              <% } else if (row.state === 'received') { %>
+              <% } else if (row.state === 'received' && row.member_confirmed_at) { %>
                 <form method="post" action="/perform/<%= row.id %>/deliver">
                   <input type="hidden" name="_csrf" value="<%= csrf %>">
                   <button class="btn btn-primary" type="submit"><%= t('perform.deliver') %></button>
                   <div class="muted small" style="margin-top:6px"><%= t('perform.closes_at_contract_price') %></div>
                 </form>
+              <% } else if (row.state === 'received') { %>
+                <div class="badge warn" style="white-space:normal;line-height:1.5"><%= t('perform.waiting_member_confirm') %></div>
               <% } %>
             </td>
           </tr>

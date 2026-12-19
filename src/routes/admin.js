@@ -247,6 +247,11 @@ export default function adminRoutes(db) {
     const code = String(req.body.code || '').trim().toUpperCase().slice(0, 20) || null;
     const contact = String(req.body.contact_email || '').trim().slice(0, 120) || null;
     const phone = String(req.body.phone || '').trim().slice(0, 30) || null;
+    // مدة دورة السداد: حقل في العقد، والشبكة الطبية هي اللي بتحطه (افتراضي 60 يوم)
+    const settlementDays = Number(req.body.settlement_days || 60);
+    if (!Number.isInteger(settlementDays) || settlementDays < 1 || settlementDays > 365) {
+      throw new HttpError(400, 'The settlement cycle must be between 1 and 365 days.');
+    }
     const ins = q.run(db, `INSERT INTO companies (name, code, contact_email, phone, created_at) VALUES (?,?,?,?,?)`,
       name, code, contact, phone, nowIso());
     audit(db, req.user.id, 'company.created', 'company', ins.lastId, { name, code });
@@ -451,8 +456,7 @@ export default function adminRoutes(db) {
       if (!parent) throw new HttpError(400, 'A doctor must belong to a hospital or clinic in the network.');
       if (!specialty) throw new HttpError(400, 'Choose the doctor specialty.');
     }
-    const ins = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, specialty_id, phone, created_at)
-                           VALUES (?,?,?,?,?,?,?,?)`, name, type, city, parentId, specialty, specialtyRow ? specialtyRow.id : null, phone, nowIso());
+    const ins = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, specialty_id, phone, created_at, settlement_days) VALUES (?,?,?,?,?,?,?,?, ?)`, name, type, city, parentId, specialty, specialtyRow ? specialtyRow.id : null, phone, nowIso(), settlementDays);
     audit(db, req.user.id, 'provider.created', 'provider', ins.lastId, { name, type, parentId });
     setFlash(db, req, msgFor(req)('{name} added to the medical network.', { name }));
     res.redirect(303, `/admin/prices?provider=${ins.lastId}`);

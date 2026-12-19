@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS specialties (
 
 CREATE TABLE IF NOT EXISTS providers (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  settlement_days INTEGER NOT NULL DEFAULT 60,
   name      TEXT NOT NULL,
   type      TEXT NOT NULL CHECK (type IN ('hospital','clinic','lab','pharmacy','scan','doctor')),
   city      TEXT,
@@ -752,3 +753,19 @@ CREATE TABLE IF NOT EXISTS claim_deductions (
 );
 CREATE INDEX IF NOT EXISTS idx_claim_deductions_batch ON claim_deductions(batch_id);
 CREATE INDEX IF NOT EXISTS idx_claim_deductions_claim ON claim_deductions(claim_id);
+
+-- ===== استعجال السداد: مقدم الخدمة بيطلبه في اليوم الستين، وبيوصل للشبكة الطبية =====
+CREATE TABLE IF NOT EXISTS settlement_escalations (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_id     INTEGER NOT NULL REFERENCES claim_batches(id) ON DELETE CASCADE,
+  provider_id  INTEGER NOT NULL REFERENCES providers(id),
+  requested_by INTEGER REFERENCES users(id),
+  requested_at TEXT NOT NULL,
+  overdue_days INTEGER NOT NULL DEFAULT 0,
+  note         TEXT,
+  status       TEXT NOT NULL DEFAULT 'open',
+  answered_by  INTEGER REFERENCES users(id),
+  answered_at  TEXT,
+  answer       TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_settlement_escalations_status ON settlement_escalations(status, requested_at DESC);

@@ -110,6 +110,8 @@ test('pricing: closing at the request price keeps the balance, and the refund en
     await scanUser.login('admin@demo.local');
     scanUser.actAs(scan.id);
     await scanUser.post(`/perform/${request.id}/receive`);
+    q.run(app.db, "UPDATE approval_requests SET member_confirmed_at = ?, member_confirmed_by = ? WHERE id = ?",
+      new Date().toISOString(), request.member_id, request.id);
     const delivered = await scanUser.post(`/perform/${request.id}/deliver`);
     assert.ok([302, 303].includes(delivered.status));
 
@@ -157,6 +159,8 @@ test('pricing: the provider has no price ability, and a network price change onl
 
     // الطلب القائم بيحتفظ بسعره، ومقدم الخدمة بيقفل بيه (مفيش تعديل)
     await scanUser.post(`/perform/${request.id}/receive`);
+    q.run(app.db, "UPDATE approval_requests SET member_confirmed_at = ?, member_confirmed_by = ? WHERE id = ?",
+      new Date().toISOString(), request.member_id, request.id);
     const delivered = await scanUser.post(`/perform/${request.id}/deliver`);
     assert.ok([302, 303].includes(delivered.status));
     const closed = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', request.id);
