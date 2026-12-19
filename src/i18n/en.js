@@ -1538,4 +1538,8 @@ export default {
   'ui.you_have': 'You have',
   'ui.your_encounters': 'Your encounters:',
   'ui.your_price': 'Your price',
+  'policy.pool_intro': 'Approved exceptions are paid out of the policy pool and are tied to a single request.',
+  'policy.pool_used_of': '{used} used of {total}',
+  'policy.pool_remaining': 'remaining {left}',
+  'policy.pool_exceptions_intro': 'approved exceptions are paid out of the policy pool and apply to one request only.',
 };

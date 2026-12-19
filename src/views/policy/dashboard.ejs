@@ -16,9 +16,9 @@
 
 <div class="card">
   <h2><%= t('ui.exception_pool') %></h2>
-  <p class="muted">Approved exceptions are paid out of the pool and are tied to a single request.</p>
-  <p><strong class="num"><%= formatEGP(policy.pool_used_piasters) %></strong> used of <strong class="num"><%= formatEGP(policy.pool_piasters) %></strong>
-    — remaining <strong class="num"><%= formatEGP(Number(policy.pool_piasters) - Number(policy.pool_used_piasters)) %></strong></p>
+  <p class="muted"><%= t('policy.pool_intro') %></p>
+  <p><%= t('policy.pool_used_of', { used: formatEGP(policy.pool_used_piasters), total: formatEGP(policy.pool_piasters) }) %>
+    — <%= t('policy.pool_remaining', { left: formatEGP(Number(policy.pool_piasters) - Number(policy.pool_used_piasters)) }) %></p>
   <p><a class="btn btn-primary btn-sm" href="/policy/exceptions"><%= t('ui.exceptions_waiting') %><%= pending.length %>)</a></p>
 </div>
 
