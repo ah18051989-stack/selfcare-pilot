@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= t('deduction_notice.document') %> · <%= notice.notice_no %></h1>
+    <p class="muted"><%= batch.provider_name %> · <%= t('payments.batch') %>: <%= batch.batch_no %></p>
+  </div>
+  <div class="actions-row">
+    <button class="btn btn-outline" onclick="window.print()"><%= t('deduction_notice.print') %></button>
+    <a class="btn btn-outline" href="/batches/<%= batch.id %>"><%= t('claims_batch.back') %></a>
+  </div>
+</div>
+
+<div class="card">
+  <table>
+    <tbody>
+      <tr><th style="width:220px"><%= t('deduction_notice.no') %></th><td class="num"><%= notice.notice_no %></td></tr>
+      <tr><th><%= t('deduction_notice.issued_at') %></th><td class="num"><%= String(notice.created_at || '').slice(0, 10) %></td></tr>
+      <tr><th><%= t('role.provider') %></th><td><%= batch.provider_name %></td></tr>
+      <tr><th><%= t('payments.batch') %></th><td class="num"><%= batch.batch_no %></td></tr>
+      <tr><th><%= t('deductions.type') %></th><td><%= categoryLabel %></td></tr>
+      <tr><th><%= t('deductions.amount') %></th><td class="num"><strong><%= formatEGP(notice.amount_piasters) %></strong></td></tr>
+      <tr><th><%= t('deductions.reason') %></th><td><%= notice.note || '—' %></td></tr>
+      <tr><th><%= t('deduction_notice.issued_by') %></th><td><%= notice.issued_by_name || '—' %></td></tr>
+    </tbody>
+  </table>
+  <p class="muted small" style="margin-top:14px"><%= t('deduction_notice.footer_note') %></p>
+</div>
+<%- include('../partials/footer') %>

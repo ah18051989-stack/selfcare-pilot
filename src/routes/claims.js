@@ -112,8 +112,9 @@ export default function claimsRoutes(db) {
       ORDER BY c.batch_position, c.id`, bid);
     const deductions = deductionsFor(db, bid);
     const due = q.get(db, 'SELECT * FROM settlement_dues WHERE batch_id = ?', bid);
+    const providerNotices = q.all(db, `SELECT * FROM deduction_notices WHERE batch_id = ? ORDER BY id DESC`, bid);
     res.render('claims/batch', {
-      title: batch.batch_no, batch, claims, deductions, due, deductionTotals: deductionTotals(deductions),
+      title: batch.batch_no, batch, claims, deductions, due, providerNotices, deductionTotals: deductionTotals(deductions),
       deductionCategories: DEDUCTION_CATEGORIES, deductionStatus: DEDUCTION_STATUS,
       stage: batchStage(batch), totals: batchTotals(claims),
       stageActors: {

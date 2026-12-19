@@ -136,6 +136,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'Service Catalog', key: 'nav.service_catalog', href: '/admin/services', icon: 'list' },
         { label: 'Drug Catalog', key: 'nav.drug_catalog', href: '/drugs', icon: 'pill' },
         { label: 'Payments', key: 'nav.payments', href: '/payments', icon: 'cash' },
+        { label: 'Annual reconciliation', key: 'nav.reconciliation', href: '/reconciliations', icon: 'chart' },
       ],
     });
   }
@@ -175,6 +176,7 @@ export function buildNav(db, user, currentPath = '') {
     '/approvals': ['requests', 'view'],
     '/claims': ['claims', 'view'],
     '/payments': ['payments', 'view'],
+    '/reconciliations': ['network', 'view'],
     '/portal': [null, 'view'],
     '/portal/requests': ['requests', 'view'],
     '/portal/requests/new': ['requests', 'create'],

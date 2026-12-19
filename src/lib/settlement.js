@@ -114,11 +114,15 @@ export function openDue(db, batchId, userId) {
                                FROM claims WHERE batch_id = ?`, batchId)?.g || 0);
   }
   const amount = Math.max(0, payable - paid);
+  // مطالبة اتسدّدت قبل الميزة: المستحق بيتقفل مدفوع على طول بدل سطر بصفر
+  const closedAtBirth = amount <= 0;
   const sentAt = batch.created_at ? new Date(batch.created_at).getTime() : Date.now();
   const dueAt = new Date(sentAt + Number(batch.settlement_days || 60) * 86400000).toISOString();
   const at = nowIso();
-  const res = q.run(db, `INSERT INTO settlement_dues (batch_id, provider_id, amount_piasters, due_at, status, created_at)
-                         VALUES (?,?,?,?, 'due', ?)`, batchId, batch.provider_id, amount, dueAt, at);
+  const res = q.run(db, `INSERT INTO settlement_dues (batch_id, provider_id, amount_piasters, due_at, status, paid_at, created_at)
+                         VALUES (?,?,?,?,?,?,?)`,
+    batchId, batch.provider_id, amount, dueAt, closedAtBirth ? 'paid' : 'due', closedAtBirth ? at : null, at);
+  if (closedAtBirth) return q.get(db, 'SELECT * FROM settlement_dues WHERE id = ?', res.lastId);
   notifyProvider(db, batch.provider_id, {
     title: `المطالبة المجمعة ${batch.batch_no} اتحولت للسداد`,
     body: `قرار الكليمز اتقفل، والمستحق ${(amount / 100).toFixed(2)} EGP ميعاده ${dueAt.slice(0, 10)}.`,

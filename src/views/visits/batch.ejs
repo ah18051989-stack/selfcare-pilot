@@ -86,4 +86,37 @@
   </div>
   <% } %>
 </div>
+<div class="card" style="margin-top:14px">
+  <h3 style="margin:0 0 10px"><%= t('deduction_notice.title') %></h3>
+  <p class="muted small" style="margin:0 0 10px"><%= t('deduction_notice.hint') %></p>
+  <form method="post" action="/batches/<%= batch.id %>/deduction-notices" class="actions-row" style="gap:8px;flex-wrap:wrap">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label style="min-width:200px"><span><%= t('deductions.type') %></span>
+      <select name="category">
+        <% Object.keys(deductionCategories).forEach((k) => { %><option value="<%= k %>"><%= deductionCategories[k].labelAr %></option><% }) %>
+      </select>
+    </label>
+    <label style="max-width:140px"><span><%= t('deductions.amount') %></span><input name="amount" inputmode="decimal" placeholder="0.00"></label>
+    <label style="flex:1;min-width:220px"><span><%= t('deductions.reason') %></span><input name="reason" placeholder="<%= t('deduction_notice.reason_placeholder') %>"></label>
+    <button class="btn btn-primary btn-sm" type="submit"><%= t('deduction_notice.issue') %></button>
+  </form>
+  <% if (notices && notices.length) { %>
+  <div class="table-wrap" style="margin-top:12px">
+    <table>
+      <thead><tr><th><%= t('deduction_notice.no') %></th><th><%= t('deductions.type') %></th><th><%= t('deductions.amount') %></th><th><%= t('deduction_notice.issued_at') %></th><th></th></tr></thead>
+      <tbody>
+        <% notices.forEach((n) => { %>
+        <tr>
+          <td class="num"><%= n.notice_no %></td>
+          <td><%= (deductionCategories[n.kind] && deductionCategories[n.kind].labelAr) || n.kind %></td>
+          <td class="num"><%= formatEGP(n.amount_piasters) %></td>
+          <td class="num"><%= String(n.created_at || '').slice(0, 10) %></td>
+          <td><a class="btn btn-outline btn-sm" href="/batches/<%= batch.id %>/deduction-notices/<%= n.id %>"><%= t('deduction_notice.open_document') %></a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
 <%- include('../partials/footer') %>

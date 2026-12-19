@@ -190,4 +190,25 @@
 </div>
 <% } %>
 
+<% if (providerNotices && providerNotices.length) { %>
+<div class="card" style="margin-top:14px">
+  <h3 style="margin:0 0 10px"><%= t('deduction_notice.from_provider') %></h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th><%= t('deduction_notice.no') %></th><th><%= t('deductions.type') %></th><th><%= t('deductions.amount') %></th><th><%= t('deductions.reason') %></th><th><%= t('deduction_notice.issued_at') %></th></tr></thead>
+      <tbody>
+        <% providerNotices.forEach((n) => { %>
+        <tr>
+          <td class="num"><%= n.notice_no %></td>
+          <td><%= (deductionCategories[n.kind] && deductionCategories[n.kind].labelAr) || n.kind %></td>
+          <td class="num"><%= formatEGP(n.amount_piasters) %></td>
+          <td class="small"><%= n.note || '—' %></td>
+          <td class="num"><%= String(n.created_at || '').slice(0, 10) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
 <%- include('../partials/footer') %>

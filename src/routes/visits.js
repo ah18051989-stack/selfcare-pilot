@@ -8,10 +8,11 @@ import { providerScope } from '../lib/pricing.js';
 import { nowIso } from '../lib/dates.js';
 import { notifyRole, audit } from '../lib/notify.js';
 import { id, text, oneOf, HttpError } from '../lib/validate.js';
+import { parseAmountToPiasters } from '../lib/money.js';
 import { resolveDiagnosisCode, getIcd10 } from '../db/icd10.js';
 import { resolveCoverage, COVERAGE } from '../lib/coverage.js';
 import { isExamination } from '../lib/perform.js';
-import { nextBatchNo, invoiceNoFor } from '../lib/codes.js';
+import { nextBatchNo, invoiceNoFor, nextCode } from '../lib/codes.js';
 import { docsFor } from './documents.js';
 import { DEDUCTION_CATEGORIES, DEDUCTION_STATUS, deductionsFor, deductionTotals, refreshBatchDeductions } from '../lib/deductions.js';
 import {
@@ -417,8 +418,9 @@ export default function visitRoutes(db) {
       JOIN approval_requests ar ON ar.id = c.approval_request_id
       WHERE c.batch_id = ? ORDER BY c.batch_position, c.id`, batch.id);
     const deductions = deductionsFor(db, batch.id);
+    const notices = q.all(db, `SELECT * FROM deduction_notices WHERE batch_id = ? ORDER BY id DESC`, batch.id);
     res.render('visits/batch', {
-      title: batch.batch_no, batch, claims, deductions, deductionTotals: deductionTotals(deductions),
+      title: batch.batch_no, batch, claims, deductions, notices, deductionTotals: deductionTotals(deductions),
       deductionCategories: DEDUCTION_CATEGORIES, deductionStatus: DEDUCTION_STATUS,
       docs: docsFor(db, 'claim', claims[0] ? claims[0].id : 0),
     });
@@ -457,6 +459,50 @@ export default function visitRoutes(db) {
     });
     setFlash(db, req, msgFor(req)('Your response was sent to claims.'));
     res.redirect(303, `/batches/${batch.id}`);
+  });
+
+  // ===== مقدم الخدمة بيصدر إشعار خصم كمستند برقمه وتاريخه =====
+  r.post('/batches/:id/deduction-notices', requirePerm('visits', 'create'), (req, res) => {
+    if (req.user.role !== 'provider') throw new HttpError(403, 'Deduction notices are issued by provider accounts.');
+    const scope = providerScopeOf(req.user);
+    const batch = q.get(db, `SELECT * FROM claim_batches WHERE id = ? AND provider_id IN (${scope.map(() => '?').join(',')})`,
+      Number(req.params.id), ...scope);
+    if (!batch) throw new HttpError(404, 'Consolidated claim not found.');
+    const category = oneOf(req.body.category, Object.keys(DEDUCTION_CATEGORIES), { field: 'deduction type' });
+    const amount = parseAmountToPiasters(req.body.amount);
+    if (!amount || amount <= 0) throw new HttpError(400, 'The notice amount is not valid.');
+    const reason = String(req.body.reason || '').trim().slice(0, 500);
+    if (reason.length < 5) throw new HttpError(400, 'Write the reason on the notice.');
+    const at = nowIso();
+    const noticeNo = nextCode(db, { table: 'deduction_notices', column: 'notice_no', prefix: 'DN' });
+    const ins = q.run(db, `INSERT INTO deduction_notices (notice_no, batch_id, kind, amount_piasters, reason_code, note, created_by, created_at)
+                           VALUES (?,?,?,?,?,?,?,?)`,
+      noticeNo, batch.id, category, amount, category, reason, req.user.id, at);
+    audit(db, req.user.id, 'deduction_notice.issued', 'deduction_notice', ins.lastId, { notice_no: noticeNo, amount });
+    notifyRole(db, 'claims', {
+      title: `إشعار خصم من مقدم الخدمة على ${batch.batch_no}`,
+      body: `إشعار ${noticeNo} بمبلغ ${(amount / 100).toFixed(2)} EGP — ${DEDUCTION_CATEGORIES[category].labelAr}.`,
+      link: `/claims/batch/${batch.id}`,
+    });
+    setFlash(db, req, `إشعار الخصم ${noticeNo} اتسجل على ${batch.batch_no}.`);
+    res.redirect(303, `/batches/${batch.id}/deduction-notices/${ins.lastId}`);
+  });
+
+  // المستند نفسه: صفحة للطباعة
+  r.get('/batches/:id/deduction-notices/:nid', requirePerm('visits', 'view'), (req, res) => {
+    const scope = providerScopeOf(req.user);
+    const batch = q.get(db, `SELECT cb.*, p.name AS provider_name FROM claim_batches cb JOIN providers p ON p.id = cb.provider_id
+                             WHERE cb.id = ? AND cb.provider_id IN (${scope.map(() => '?').join(',')})`,
+      Number(req.params.id), ...scope);
+    if (!batch) throw new HttpError(404, 'Consolidated claim not found.');
+    const notice = q.get(db, `SELECT dn.*, u.full_name AS issued_by_name FROM deduction_notices dn
+                              LEFT JOIN users u ON u.id = dn.created_by
+                              WHERE dn.id = ? AND dn.batch_id = ?`, Number(req.params.nid), batch.id);
+    if (!notice) throw new HttpError(404, 'Deduction notice not found.');
+    res.render('visits/deduction-notice', {
+      title: notice.notice_no, batch, notice,
+      categoryLabel: DEDUCTION_CATEGORIES[notice.kind] ? DEDUCTION_CATEGORIES[notice.kind].labelAr : notice.kind,
+    });
   });
 
   r.post('/batches', requirePerm('visits', 'create'), (req, res) => {

@@ -1,0 +1,40 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= row.provider_name %> — <%= row.year %></h1>
+    <p class="muted"><%= t('reconciliation.subtitle') %></p>
+  </div>
+  <div class="actions-row">
+    <% if (row.status !== 'closed' && can('network', 'edit')) { %>
+    <form method="post" action="/reconciliations/<%= row.id %>/close">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn btn-primary" type="submit"><%= t('reconciliation.close') %></button>
+    </form>
+    <% } %>
+    <a class="btn btn-outline" href="/reconciliations"><%= t('claims_batch.back') %></a>
+  </div>
+</div>
+
+<div class="card">
+  <table>
+    <tbody>
+      <tr><th style="width:260px"><%= t('approvals_list.status') %></th>
+        <td><span class="badge <%= row.status === 'closed' ? 'ok' : 'warn' %>"><%= row.status === 'closed' ? t('reconciliation.closed') : t('reconciliation.open') %></span></td></tr>
+      <tr><th><%= t('reconciliation.claims_count') %></th><td class="num"><%= row.claims_count %></td></tr>
+      <tr><th><%= t('claims_batch.gross') %></th><td class="num"><%= formatEGP(row.gross_piasters) %></td></tr>
+      <tr><th><%= t('claims_batch.discount') %></th><td class="num"><%= formatEGP(row.discount_piasters) %></td></tr>
+      <tr><th><%= t('claims_batch.copay') %></th><td class="num"><%= formatEGP(row.patient_share_piasters) %></td></tr>
+      <tr><th><%= t('claims_batch.net') %></th><td class="num"><%= formatEGP(row.net_piasters) %></td></tr>
+      <tr><th><%= t('reconciliation.admin_fee') %></th><td class="num"><%= formatEGP(row.admin_fee_piasters) %></td></tr>
+      <tr><th><%= t('reconciliation.tax') %></th><td class="num"><%= formatEGP(row.tax_piasters) %></td></tr>
+      <tr><th><%= t('reconciliation.payable') %></th><td class="num"><strong><%= formatEGP(row.payable_piasters) %></strong></td></tr>
+      <tr><th><%= t('claims_list.paid') %></th><td class="num"><%= formatEGP(row.paid_piasters) %></td></tr>
+      <tr><th><%= t('deductions.notice') %></th><td class="num"><%= formatEGP(row.deductions_piasters) %></td></tr>
+      <tr><th><%= t('reconciliation.balance') %></th><td class="num"><strong><%= formatEGP(row.balance_piasters) %></strong></td></tr>
+      <% if (row.note) { %><tr><th><%= t('reconciliation.note') %></th><td><%= row.note %></td></tr><% } %>
+      <tr><th><%= t('reconciliation.created_by') %></th><td><%= row.created_by_name || '—' %> · <%= String(row.created_at || '').slice(0, 10) %></td></tr>
+      <% if (row.closed_at) { %><tr><th><%= t('reconciliation.closed') %></th><td><%= row.closed_by_name || '—' %> · <%= String(row.closed_at || '').slice(0, 10) %></td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+<%- include('../partials/footer') %>

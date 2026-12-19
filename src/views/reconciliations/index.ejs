@@ -1,0 +1,55 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= t('reconciliation.title') %></h1>
+    <p class="muted"><%= t('reconciliation.subtitle') %></p>
+  </div>
+</div>
+
+<% if (can('network', 'edit')) { %>
+<div class="card">
+  <h2><%= t('reconciliation.create') %></h2>
+  <form method="post" action="/reconciliations" class="actions-row" style="gap:8px;flex-wrap:wrap">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label style="min-width:220px"><span><%= t('role.provider') %></span>
+      <select name="provider_id">
+        <% providers.forEach((p) => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
+      </select>
+    </label>
+    <label style="max-width:120px"><span><%= t('reconciliation.year') %></span><input name="year" inputmode="numeric" value="<%= currentYear %>"></label>
+    <label style="flex:1;min-width:200px"><span><%= t('reconciliation.note') %></span><input name="note" placeholder="<%= t('reconciliation.note_placeholder') %>"></label>
+    <button class="btn btn-primary" type="submit"><%= t('reconciliation.create') %></button>
+  </form>
+</div>
+<% } %>
+
+<div class="card" style="margin-top:14px">
+  <% if (!rows.length) { %>
+    <div class="empty"><%= t('reconciliation.none') %></div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th><%= t('role.provider') %></th><th><%= t('reconciliation.year') %></th><th><%= t('claims_batch.net') %></th>
+        <th><%= t('claims_list.paid') %></th><th><%= t('deductions.notice') %></th><th><%= t('reconciliation.balance') %></th>
+        <th><%= t('approvals_list.status') %></th><th></th>
+      </tr></thead>
+      <tbody>
+        <% rows.forEach((row) => { %>
+        <tr>
+          <td><%= row.provider_name %></td>
+          <td class="num"><%= row.year %></td>
+          <td class="num"><%= formatEGP(row.payable_piasters) %></td>
+          <td class="num"><%= formatEGP(row.paid_piasters) %></td>
+          <td class="num"><%= formatEGP(row.deductions_piasters) %></td>
+          <td class="num"><strong><%= formatEGP(row.balance_piasters) %></strong></td>
+          <td><span class="badge <%= row.status === 'closed' ? 'ok' : 'warn' %>"><%= row.status === 'closed' ? t('reconciliation.closed') : t('reconciliation.open') %></span></td>
+          <td><a class="btn btn-outline btn-sm" href="/reconciliations/<%= row.id %>"><%= t('member_dashboard.details') %></a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

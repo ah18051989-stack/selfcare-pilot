@@ -755,6 +755,31 @@ CREATE TABLE IF NOT EXISTS claim_deductions (
 CREATE INDEX IF NOT EXISTS idx_claim_deductions_batch ON claim_deductions(batch_id);
 CREATE INDEX IF NOT EXISTS idx_claim_deductions_claim ON claim_deductions(claim_id);
 
+-- ===== التسوية السنوية على جانب الشبكة: مرة كل سنة لكل مقدم خدمة =====
+CREATE TABLE IF NOT EXISTS provider_reconciliations (
+  id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+  provider_id          INTEGER NOT NULL REFERENCES providers(id),
+  year                 INTEGER NOT NULL,
+  status               TEXT NOT NULL DEFAULT 'open',
+  gross_piasters       INTEGER NOT NULL DEFAULT 0,
+  discount_piasters    INTEGER NOT NULL DEFAULT 0,
+  patient_share_piasters INTEGER NOT NULL DEFAULT 0,
+  net_piasters         INTEGER NOT NULL DEFAULT 0,
+  admin_fee_piasters   INTEGER NOT NULL DEFAULT 0,
+  tax_piasters         INTEGER NOT NULL DEFAULT 0,
+  payable_piasters     INTEGER NOT NULL DEFAULT 0,
+  paid_piasters        INTEGER NOT NULL DEFAULT 0,
+  deductions_piasters  INTEGER NOT NULL DEFAULT 0,
+  balance_piasters     INTEGER NOT NULL DEFAULT 0,
+  claims_count         INTEGER NOT NULL DEFAULT 0,
+  note                 TEXT,
+  created_by           INTEGER REFERENCES users(id),
+  created_at           TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  closed_by            INTEGER REFERENCES users(id),
+  closed_at            TEXT,
+  UNIQUE (provider_id, year)
+);
+
 -- ===== المستحق الآلي للسداد: بيتولد لوحده لما الكليمز تقفل قرار المطالبة المجمعة =====
 CREATE TABLE IF NOT EXISTS settlement_dues (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,

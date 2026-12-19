@@ -25,6 +25,7 @@ import portalRoutes from './routes/portal.js';
 import catalogRoutes from './routes/catalog.js';
 import documentRoutes, { DOC_TYPES, DOC_STATUS } from './routes/documents.js';
 import paymentRoutes from './routes/payments.js';
+import reconciliationRoutes from './routes/reconciliations.js';
 import assistantRoutes from './routes/assistant.js';
 import preAuthRoutes from './routes/preauth.js';
 import visitRoutes from './routes/visits.js';
@@ -298,6 +299,7 @@ export function createApp({ db, config }) {
   app.use('/catalog', catalogRoutes(db, config));
   app.use('/documents', documentRoutes(db, config));
   app.use('/payments', paymentRoutes(db, config));
+  app.use('/reconciliations', reconciliationRoutes(db, config));
   app.use('/assistant', assistantRoutes(db, config));
   app.use('/preauth', preAuthRoutes(db, config));
   app.use('/', visitRoutes(db, config));
