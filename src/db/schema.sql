@@ -504,7 +504,17 @@ CREATE TABLE IF NOT EXISTS claim_batches (
   provider_id INTEGER NOT NULL REFERENCES providers(id),
   note        TEXT,
   created_by  INTEGER REFERENCES users(id),
-  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  status      TEXT NOT NULL DEFAULT 'procedural',
+  procedural_reviewed_by INTEGER,
+  procedural_reviewed_at TEXT,
+  medical_reviewed_by    INTEGER,
+  medical_reviewed_at    TEXT,
+  financial_reviewed_by  INTEGER,
+  financial_reviewed_at  TEXT,
+  closed_by   INTEGER,
+  closed_at   TEXT,
+  updated_at  TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_visits_member ON visits(member_id, visit_date DESC);

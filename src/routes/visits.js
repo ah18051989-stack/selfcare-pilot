@@ -412,8 +412,8 @@ export default function visitRoutes(db) {
 
     const created = tx(db, () => {
       const batchNo = nextBatchNo(db);
-      const ins = q.run(db, `INSERT INTO claim_batches (batch_no, provider_id, note, created_by, created_at)
-                             VALUES (?,?,?,?,?)`, batchNo, req.user.provider_id, note, req.user.id, nowIso());
+      const ins = q.run(db, `INSERT INTO claim_batches (batch_no, provider_id, note, created_by, created_at, status, updated_at)
+                             VALUES (?,?,?,?,?,?,?)`, batchNo, req.user.provider_id, note, req.user.id, nowIso(), 'procedural', nowIso());
       claims.forEach((claim, index) => {
         const position = index + 1;
         q.run(db, 'UPDATE claims SET batch_id = ?, batch_position = ?, invoice_no = ?, updated_at = ? WHERE id = ?',

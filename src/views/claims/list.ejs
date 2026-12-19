@@ -1,51 +1,62 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1><%= t('nav_group.claims') %></h1>
+    <h1><%= t('claims_list.title') %></h1>
     <p class="muted"><%= t('claims_list.subtitle') %></p>
   </div>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label"><%= t('claims_list.awaiting_pricing') %></div><div class="value"><%= totals.received || 0 %></div></div>
-  <div class="stat"><div class="label"><%= t('claims_list.calculated') %></div><div class="value"><%= totals.calculated || 0 %></div></div>
-  <div class="stat"><div class="label"><%= t('claims_list.partially_paid') %></div><div class="value"><%= totals.partial || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_stage.procedural') %></div><div class="value"><%= totals.procedural || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_stage.medical') %></div><div class="value"><%= totals.medical || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_stage.financial') %></div><div class="value"><%= totals.financial || 0 %></div></div>
   <div class="stat"><div class="label"><%= t('claims_list.remaining_to_pay') %></div><div class="value sm num"><%= formatEGP(totals.outstanding || 0) %></div></div>
 </div>
 
 <div class="tabs">
   <a href="/claims?tab=all" class="<%= tab === 'all' ? 'active' : '' %>"><%= t('approvals_list.all') %></a>
-  <a href="/claims?tab=received" class="<%= tab === 'received' ? 'active' : '' %>"><%= t('claims_list.awaiting_pricing') %></a>
-  <a href="/claims?tab=calculated" class="<%= tab === 'calculated' ? 'active' : '' %>"><%= t('claims_list.calculated') %></a>
-  <a href="/claims?tab=partially_paid" class="<%= tab === 'partially_paid' ? 'active' : '' %>"><%= t('claims_list.partially_paid') %></a>
-  <a href="/claims?tab=paid" class="<%= tab === 'paid' ? 'active' : '' %>"><%= t('claims_list.paid') %></a>
-  <a href="/claims?tab=rejected" class="<%= tab === 'rejected' ? 'active' : '' %>"><%= t('approvals_list.rejected') %></a>
+  <a href="/claims?tab=procedural" class="<%= tab === 'procedural' ? 'active' : '' %>"><%= t('claims_stage.procedural') %></a>
+  <a href="/claims?tab=medical" class="<%= tab === 'medical' ? 'active' : '' %>"><%= t('claims_stage.medical') %></a>
+  <a href="/claims?tab=financial" class="<%= tab === 'financial' ? 'active' : '' %>"><%= t('claims_stage.financial') %></a>
+  <a href="/claims?tab=closed" class="<%= tab === 'closed' ? 'active' : '' %>"><%= t('claims_stage.closed') %></a>
+  <a href="/claims?tab=paid" class="<%= tab === 'paid' ? 'active' : '' %>"><%= t('claims_stage.paid') %></a>
 </div>
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty"><%= t('claims_list.no_claims_in_this_section') %></div>
+    <div class="empty"><%= t('claims_list.no_consolidated_claims') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th><%= t('approvals_detail.claim') %></th><th><%= t('approvals_detail.service_code') %></th><th><%= t('approvals_detail.encounter_no') %></th><th><%= t('claims_list.invoice_no') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.service') %></th>
-        <th><%= t('claims_list.invoice_amount') %></th><th><%= t('claims.net_before_fees') %></th><th><%= t('claims_list.paid') %></th><th><%= t('approvals_list.status') %></th><th></th></tr>
+        <tr>
+          <th><%= t('claims_batch.no') %></th>
+          <th><%= t('claims_batch.provider') %></th>
+          <th><%= t('claims_batch.sent_at') %></th>
+          <th><%= t('claims_batch.invoices') %></th>
+          <th><%= t('claims_batch.gross') %></th>
+          <th><%= t('claims_batch.copay') %></th>
+          <th><%= t('claims_batch.discount') %></th>
+          <th><%= t('claims.net_before_fees') %></th>
+          <th><%= t('claims_batch.net') %></th>
+          <th><%= t('approvals_list.status') %></th>
+          <th></th>
+        </tr>
       </thead>
       <tbody>
-        <% rows.forEach((c) => { %>
+        <% rows.forEach((b) => { %>
         <tr>
-          <td class="num"><a href="/claims/<%= c.id %>"><%= c.claim_no %></a></td>
-          <td class="num"><% if (c.svc_code) { %><a href="/s/<%= c.svc_code %>"><%= c.svc_code %></a><% } else { %>—<% } %></td>
-          <td class="num"><% if (c.visit_no) { %><a href="/v/<%= c.visit_no %>"><%= c.visit_no %></a><% } else { %>—<% } %></td>
-          <td class="num"><%= c.invoice_no || '—' %></td>
-          <td><%= c.member_name %></td>
-          <td><%= c.service_name %><br><small class="muted"><%= c.provider_name %></small></td>
-          <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
-          <td class="num"><%= c.net_payable_piasters ? formatEGP(netBeforeFees(c)) : '—' %></td>
-          <td class="num"><%= formatEGP(c.paid_piasters) %></td>
-          <td><span class="badge <%= tone(c.status) %>"><%= statusLabel(c.status) %></span></td>
-          <td><a class="btn <%= c.status === 'received' ? 'btn-primary' : 'btn-outline' %> btn-sm" href="/claims/<%= c.id %>"><%= c.status === 'received' ? 'Price' : 'View' %></a></td>
+          <td class="num"><a href="/claims/batch/<%= b.id %>"><%= b.batch_no %></a></td>
+          <td><%= b.provider_name %></td>
+          <td class="num"><%= String(b.created_at || '').slice(0, 16).replace('T', ' ') %></td>
+          <td class="num"><%= b.invoice_count %></td>
+          <td class="num"><%= formatEGP(b.gross_piasters) %></td>
+          <td class="num"><%= formatEGP(b.copay_piasters) %></td>
+          <td class="num"><%= formatEGP(b.discount_piasters) %></td>
+          <td class="num"><%= formatEGP(b.prefee_piasters) %></td>
+          <td class="num"><strong><%= formatEGP(b.net_piasters) %></strong></td>
+          <td><span class="badge <%= b.stage === 'closed' || b.stage === 'paid' ? 'ok' : b.stage === 'financial' ? 'info' : 'warn' %>"><%= t('claims_stage.' + b.stage) %></span></td>
+          <td><a class="btn btn-outline btn-sm" href="/claims/batch/<%= b.id %>"><%= t('claims_batch.open') %></a></td>
         </tr>
         <% }) %>
       </tbody>

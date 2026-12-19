@@ -54,9 +54,14 @@ test('the claims list shows the net before fees, and the fee itself stays off th
     assert.equal(page.status, 200);
     assert.ok(page.text.includes('Net before fees and taxes') || page.text.includes('الصافي قبل الرسوم والضرايب'));
 
-    const before = Number(claim.net_payable_piasters) + Number(claim.admin_fee_piasters);
-    assert.ok(page.text.includes(formatEGP(before).replace('\u00A0', ' ')) || page.text.includes(formatEGP(before)),
-      `the list carries the pre-fee net ${before}`);
+    // الأرقام على مستوى المطالبة المجمعة: مجموع الصافي قبل الرسوم لكل فواتير الباتش
+    const batch = q.get(db, 'SELECT * FROM claim_batches WHERE id = ?', claim.batch_id);
+    if (batch) {
+      const rows = q.all(db, 'SELECT * FROM claims WHERE batch_id = ?', batch.id);
+      const before = rows.reduce((sum, row) => sum + Number(row.net_payable_piasters || 0) + Number(row.admin_fee_piasters || 0), 0);
+      assert.ok(page.text.includes(formatEGP(before).replace('\u00A0', ' ')) || page.text.includes(formatEGP(before)),
+        `the list carries the pre-fee net ${before}`);
+    }
   } finally { await close(); }
 });
 

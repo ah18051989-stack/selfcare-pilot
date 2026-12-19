@@ -1,0 +1,100 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= batch.batch_no %></h1>
+    <p class="muted"><%= batch.provider_name %> · <%= t('claims_batch.sent_at') %>: <%= String(batch.created_at || '').slice(0, 16).replace('T', ' ') %></p>
+  </div>
+  <a class="btn btn-outline" href="/claims"><%= t('claims_batch.back') %></a>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat"><div class="label"><%= t('claims_batch.invoices') %></div><div class="value"><%= totals.invoiceCount %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_batch.gross') %></div><div class="value sm num"><%= formatEGP(totals.gross) %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_batch.copay') %></div><div class="value sm num"><%= formatEGP(totals.copay) %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_batch.discount') %></div><div class="value sm num"><%= formatEGP(totals.discount) %></div></div>
+  <div class="stat"><div class="label"><%= t('claims_batch.net') %></div><div class="value sm num"><strong><%= formatEGP(totals.net) %></strong></div></div>
+  <div class="stat"><div class="label"><%= t('claims_batch.paid') %></div><div class="value sm num"><%= formatEGP(totals.paid) %></div></div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3 style="margin:0 0 10px"><%= t('claims_batch.stages') %></h3>
+  <div class="steps">
+    <% const stages = ['procedural', 'medical', 'financial', 'closed', 'paid']; %>
+    <% const order = { procedural: 0, medical: 1, financial: 2, closed: 3, paid: 4 }; %>
+    <% stages.forEach((st, i) => { %>
+      <div class="step <%= order[stage] > i ? 'done' : (order[stage] === i ? 'current' : '') %>">
+        <span class="step-mark"><%= order[stage] > i ? '✓' : (i + 1) %></span>
+        <span class="step-body">
+          <span class="step-label"><%= t('claims_stage.' + st) %></span>
+          <% if (st === 'procedural' && batch.procedural_reviewed_at) { %><span class="muted small"><%= (stageActors.procedural && stageActors.procedural.full_name) || '' %> · <%= String(batch.procedural_reviewed_at).slice(0, 16).replace('T', ' ') %></span><% } %>
+          <% if (st === 'medical' && batch.medical_reviewed_at) { %><span class="muted small"><%= (stageActors.medical && stageActors.medical.full_name) || '' %> · <%= String(batch.medical_reviewed_at).slice(0, 16).replace('T', ' ') %></span><% } %>
+          <% if (st === 'financial' && batch.financial_reviewed_at) { %><span class="muted small"><%= (stageActors.financial && stageActors.financial.full_name) || '' %> · <%= String(batch.financial_reviewed_at).slice(0, 16).replace('T', ' ') %></span><% } %>
+          <% if (st === 'closed' && batch.closed_at) { %><span class="muted small"><%= String(batch.closed_at).slice(0, 16).replace('T', ' ') %></span><% } %>
+        </span>
+      </div>
+    <% }); %>
+  </div>
+
+  <div class="actions-row" style="margin-top:12px;gap:8px">
+    <% if (stage === 'procedural') { %>
+      <form method="post" action="/claims/batch/<%= batch.id %>/stage">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="stage" value="medical">
+        <button class="btn btn-primary" type="submit"><%= t('claims_batch.send_medical') %></button>
+      </form>
+    <% } else if (stage === 'medical') { %>
+      <form method="post" action="/claims/batch/<%= batch.id %>/stage">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="stage" value="financial">
+        <button class="btn btn-primary" type="submit"><%= t('claims_batch.send_financial') %></button>
+      </form>
+    <% } else if (stage === 'financial') { %>
+      <form method="post" action="/claims/batch/<%= batch.id %>/stage">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="stage" value="closed">
+        <button class="btn btn-primary" type="submit"><%= t('claims_batch.close') %></button>
+      </form>
+      <span class="muted small"><%= t('claims_batch.close_warning') %></span>
+    <% } else if (stage === 'closed') { %>
+      <span class="muted small"><%= t('claims_batch.closed_note') %></span>
+    <% } else { %>
+      <span class="muted small"><%= t('claims_batch.paid_note') %></span>
+    <% } %>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th><%= t('claims_list.invoice_no') %></th>
+          <th><%= t('claims_batch.member') %></th>
+          <th><%= t('claims_batch.service') %></th>
+          <th><%= t('claims_batch.gross') %></th>
+          <th><%= t('claims_batch.copay') %></th>
+          <th><%= t('claims_batch.discount') %></th>
+          <th><%= t('claims_batch.net') %></th>
+          <th><%= t('claims_list.paid') %></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% claims.forEach((c) => { %>
+        <tr>
+          <td class="num"><%= c.invoice_no || '—' %></td>
+          <td><%= c.member_name %></td>
+          <td><%= c.service_name %><br><small class="muted"><%= c.service_code || '' %> · <%= c.visit_no || '' %></small></td>
+          <td class="num"><%= formatEGP(c.invoice_amount_piasters || c.unit_price_piasters || c.billable_piasters || 0) %></td>
+          <td class="num"><%= formatEGP(c.patient_share_piasters) %></td>
+          <td class="num"><%= formatEGP(c.discount_piasters) %></td>
+          <td class="num"><%= formatEGP(c.net_payable_piasters) %></td>
+          <td class="num"><%= formatEGP(c.paid_piasters) %></td>
+          <td><a class="btn btn-outline btn-sm" href="/claims/<%= c.id %>"><%= t('claims_batch.open') %></a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/footer') %>

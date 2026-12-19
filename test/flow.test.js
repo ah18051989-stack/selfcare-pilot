@@ -1148,8 +1148,13 @@ test('باتش المطالبات: أرقام إنفويس مرتبة وبتظه
     // الكليمز بتعرض كود الخدمة وكود الكشف ورقم الإنفويس
     const claimsClient = new Client(app.base);
     await claimsClient.login('claims@demo.local');
+    // الكليمز بتعرض المطالبات المجمعة بس، والفواتير جواها بتتفتح من صفحة المطالبة
     const list = await claimsClient.get('/claims');
-    assert.ok(list.text.includes(batched[0].invoice_no));
+    assert.ok(list.text.includes(batch.batch_no), 'المطالبة المجمعة ظاهرة في الكليمز');
+    const batchPage = await claimsClient.get('/claims/batch/' + batch.id);
+    assert.equal(batchPage.status, 200);
+    assert.ok(batchPage.text.includes(batched[0].invoice_no), 'الفاتورة الأولى ظاهرة جوه المطالبة');
+    assert.ok(batchPage.text.includes(batched[1].invoice_no), 'الفاتورة التانية ظاهرة جوه المطالبة');
     const detail = await claimsClient.get('/claims/' + batched[0].id);
     assert.equal(detail.status, 200);
     assert.ok(detail.text.includes(batched[0].invoice_no));

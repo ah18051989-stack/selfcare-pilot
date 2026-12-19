@@ -50,34 +50,102 @@ export default function claimsRoutes(db) {
   r.use(requireRole('claims', 'admin'));
   r.use(requirePerm('claims', 'view'));
 
+  // ===== الكليمز بتعرض المطالبات المجمعة بس (اللي مقدم الخدمة بعتها في باتش) =====
+  // الطلبات اللي لسه متقفلتش أو مش مربوطة بمطالبة مجمعة مابتظهرش هنا خالص.
   r.get('/', (req, res) => {
-    const allowed = ['all', 'received', 'calculated', 'partially_paid', 'paid', 'rejected'];
+    const allowed = ['all', 'procedural', 'medical', 'financial', 'closed', 'paid'];
     const tab = allowed.includes(String(req.query.tab)) ? String(req.query.tab) : 'all';
-    const where = tab === 'all' ? '1 = 1' : 'c.status = ?';
-    const params = tab === 'all' ? [] : [tab];
     const rows = q.all(db, `
-      SELECT c.*, s.name AS service_name, p.name AS provider_name, m.full_name AS member_name,
-             ar.service_code AS svc_code, ar.request_no, v.visit_no, v.id AS visit_id, cb.batch_no
+      SELECT cb.*, p.name AS provider_name, u.full_name AS sent_by_name,
+             COALESCE(a.invoice_count, 0) AS invoice_count,
+             COALESCE(a.gross_piasters, 0) AS gross_piasters,
+             COALESCE(a.copay_piasters, 0) AS copay_piasters,
+             COALESCE(a.discount_piasters, 0) AS discount_piasters,
+             COALESCE(a.net_piasters, 0) AS net_piasters,
+             COALESCE(a.prefee_piasters, 0) AS prefee_piasters,
+             COALESCE(a.paid_piasters, 0) AS paid_piasters
+      FROM claim_batches cb
+      JOIN providers p ON p.id = cb.provider_id
+      LEFT JOIN users u ON u.id = cb.created_by
+      LEFT JOIN (SELECT batch_id,
+                        COUNT(*) AS invoice_count,
+                        SUM(COALESCE(invoice_amount_piasters, unit_price_piasters, billable_piasters, 0)) AS gross_piasters,
+                        SUM(COALESCE(patient_share_piasters, 0)) AS copay_piasters,
+                        SUM(COALESCE(discount_piasters, 0)) AS discount_piasters,
+                        SUM(COALESCE(net_payable_piasters, 0)) AS net_piasters,
+                        SUM(COALESCE(net_payable_piasters, 0) + COALESCE(admin_fee_piasters, 0)) AS prefee_piasters,
+                        SUM(COALESCE(paid_piasters, 0)) AS paid_piasters
+                 FROM claims WHERE batch_id IS NOT NULL GROUP BY batch_id) a ON a.batch_id = cb.id
+      WHERE cb.period_year IS NULL
+      ORDER BY cb.created_at DESC, cb.id DESC
+      LIMIT 200`);
+    const withStage = rows.map((row) => ({ ...row, stage: batchStage(row) }));
+    const list = tab === 'all' ? withStage : withStage.filter((row) => row.stage === tab);
+    const countOf = (stage) => withStage.filter((row) => row.stage === stage).length;
+    const totals = {
+      procedural: countOf('procedural'),
+      medical: countOf('medical'),
+      financial: countOf('financial'),
+      closed: countOf('closed'),
+      paid: countOf('paid'),
+      outstanding: withStage.reduce((sum, row) => sum + Math.max(0, Number(row.net_piasters) - Number(row.paid_piasters)), 0),
+    };
+    res.render('claims/list', { title: 'Claims', rows: list, tab, totals });
+  });
+
+  // ===== المطالبة المجمعة: سطر واحد بأرقامها + الخدمات اللي جواها + مراحل المراجعة =====
+  r.get('/batch/:id', (req, res) => {
+    const bid = id(req.params.id, { field: 'consolidated claim' });
+    const batch = loadBatch(db, bid);
+    if (!batch) throw new HttpError(404, 'Consolidated claim not found.');
+    const claims = q.all(db, `
+      SELECT c.*, s.name AS service_name, s.code AS service_code, m.full_name AS member_name,
+             ar.request_no, ar.service_code, v.visit_no
       FROM claims c
       JOIN services s ON s.id = c.service_id
-      JOIN providers p ON p.id = c.provider_id
       JOIN users m ON m.id = c.member_id
       JOIN approval_requests ar ON ar.id = c.approval_request_id
       LEFT JOIN visits v ON v.id = ar.visit_id
-      LEFT JOIN claim_batches cb ON cb.id = c.batch_id
-      WHERE ${where}
-      ORDER BY CASE c.status WHEN 'received' THEN 0 WHEN 'calculated' THEN 1 WHEN 'partially_paid' THEN 2 ELSE 3 END,
-               c.created_at DESC, c.id DESC
-      LIMIT 200`, ...params);
-    const totals = q.get(db, `SELECT
-        SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS received,
-        SUM(CASE WHEN status = 'calculated' THEN 1 ELSE 0 END) AS calculated,
-        SUM(CASE WHEN status = 'partially_paid' THEN 1 ELSE 0 END) AS partial,
-        SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid,
-        SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
-        COALESCE(SUM(CASE WHEN status IN ('calculated','partially_paid') THEN net_payable_piasters - paid_piasters ELSE 0 END), 0) AS outstanding
-      FROM claims`);
-    res.render('claims/list', { title: 'Claims', rows, tab, totals: totals || {}, STATUS_LABEL });
+      WHERE c.batch_id = ?
+      ORDER BY c.batch_position, c.id`, bid);
+    res.render('claims/batch', {
+      title: batch.batch_no, batch, claims, stage: batchStage(batch), totals: batchTotals(claims),
+      stageActors: {
+        procedural: q.get(db, 'SELECT full_name FROM users WHERE id = ?', batch.procedural_reviewed_by || 0),
+        medical: q.get(db, 'SELECT full_name FROM users WHERE id = ?', batch.medical_reviewed_by || 0),
+        financial: q.get(db, 'SELECT full_name FROM users WHERE id = ?', batch.financial_reviewed_by || 0),
+      },
+      STATUS_LABEL,
+    });
+  });
+
+  // المراحل: إجرائية ← طبية ← مالية ← قفل. القفل بيمنع أي تعديل بعد كده.
+  r.post('/batch/:id/stage', requirePerm('claims', 'edit'), (req, res) => {
+    const bid = id(req.params.id, { field: 'consolidated claim' });
+    const batch = loadBatch(db, bid);
+    if (!batch) throw new HttpError(404, 'Consolidated claim not found.');
+    const stage = oneOf(req.body.stage, ['medical', 'financial', 'closed'], { field: 'stage' });
+    const current = batchStage(batch);
+    const expected = { medical: 'procedural', financial: 'medical', closed: 'financial' };
+    if (current !== expected[stage]) {
+      throw new HttpError(409, `This consolidated claim is at ${current}, not ${expected[stage]}.`);
+    }
+    const at = nowIso();
+    tx(db, () => {
+      if (stage === 'medical') {
+        q.run(db, `UPDATE claim_batches SET status = 'medical', procedural_reviewed_by = ?, procedural_reviewed_at = ?, updated_at = ? WHERE id = ?`,
+          req.user.id, at, at, bid);
+      } else if (stage === 'financial') {
+        q.run(db, `UPDATE claim_batches SET status = 'financial', medical_reviewed_by = ?, medical_reviewed_at = ?, updated_at = ? WHERE id = ?`,
+          req.user.id, at, at, bid);
+      } else {
+        q.run(db, `UPDATE claim_batches SET status = 'closed', financial_reviewed_by = ?, financial_reviewed_at = ?, closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?`,
+          req.user.id, at, req.user.id, at, at, bid);
+      }
+      audit(db, req.user.id, `claim_batch.${stage}`, 'claim_batch', bid, { batch_no: batch.batch_no });
+    });
+    setFlash(db, req, msgFor(req)('Consolidated claim {no} moved to {stage}.', { no: batch.batch_no, stage }));
+    res.redirect(303, `/claims/batch/${bid}`);
   });
 
   r.get('/:id', (req, res) => {
@@ -103,6 +171,7 @@ export default function claimsRoutes(db) {
     const cid = id(req.params.id, { field: 'claim' });
     const claim = loadClaim(db, cid);
     if (!claim) throw new HttpError(404, 'Claim not found.');
+    assertBatchOpen(db, claim);
     if (!['received', 'calculated'].includes(claim.status) || Number(claim.paid_piasters) > 0) {
       throw new HttpError(409, 'A claim with payments or closed cannot be recalculated.');
     }
@@ -194,6 +263,7 @@ export default function claimsRoutes(db) {
     const cid = id(req.params.id, { field: 'claim' });
     const claim = loadClaim(db, cid);
     if (!claim) throw new HttpError(404, 'Claim not found.');
+    assertBatchOpen(db, claim);
     if (!['received', 'calculated'].includes(claim.status)) {
       throw new HttpError(409, 'A claim with payments cannot be rejected, or is already rejected.');
     }
@@ -215,3 +285,42 @@ export default function claimsRoutes(db) {
 
   return r;
 }
+
+// ===== المطالبة المجمعة: المرحلة والأرقام =====
+export const BATCH_STAGES = ['procedural', 'medical', 'financial', 'closed'];
+
+export const batchStage = (batch) => {
+  const status = String((batch && batch.status) || 'procedural');
+  if (status === 'paid' || status === 'settled') return 'paid';
+  if (BATCH_STAGES.includes(status)) return status;
+  // الباتشات القديمة اللي اتفتحت بحالة draft/submitted بتبدأ من المراجعة الإجرائية
+  return 'procedural';
+};
+
+export const batchTotals = (claims) => {
+  const sum = (key) => claims.reduce((total, row) => total + Number(row[key] || 0), 0);
+  return {
+    invoiceCount: claims.length,
+    gross: claims.reduce((total, row) => total + Number(row.invoice_amount_piasters || row.unit_price_piasters || row.billable_piasters || 0), 0),
+    copay: sum('patient_share_piasters'),
+    discount: sum('discount_piasters'),
+    net: sum('net_payable_piasters'),
+    paid: sum('paid_piasters'),
+  };
+};
+
+const loadBatch = (db, bid) => q.get(db, `
+  SELECT cb.*, p.name AS provider_name, u.full_name AS sent_by_name
+  FROM claim_batches cb
+  JOIN providers p ON p.id = cb.provider_id
+  LEFT JOIN users u ON u.id = cb.created_by
+  WHERE cb.id = ? AND cb.period_year IS NULL`, bid);
+
+// بعد قفل المراجعة المالية مفيش تعديل: أي تغيير بيبقى بطلب من مقدم الخدمة.
+const assertBatchOpen = (db, claim) => {
+  if (!claim.batch_id) return;
+  const batch = q.get(db, 'SELECT * FROM claim_batches WHERE id = ?', claim.batch_id);
+  if (batch && ['closed', 'settled', 'paid'].includes(String(batch.status))) {
+    throw new HttpError(409, 'This consolidated claim is closed. Changes go through a request from the provider.');
+  }
+};
