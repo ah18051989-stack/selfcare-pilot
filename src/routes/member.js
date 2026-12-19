@@ -16,6 +16,7 @@ import { nextServiceCode } from '../lib/codes.js';
 import { chargeEstimate } from '../lib/ledger.js';
 import { coverageByService } from '../lib/coverage-usage.js';
 import { memberProgramLimits } from '../lib/program-limits.js';
+import { checkEligibility } from '../lib/eligibility.js';
 
 const STATUS_LABEL = {
   pending: 'Under review',
@@ -223,6 +224,10 @@ export default function memberRoutes(db) {
     if (!service) return render('Service is not available.');
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ? AND active = 1', providerId);
     if (!provider) return render('Provider is not available.');
+
+    // الأهلية: فترة انتظار الوثيقة، وحدود البرنامج (الحد الأقصى والحد الفرعي للفئة)
+    const eligible = checkEligibility(db, { user: req.user, service });
+    if (!eligible.ok) return render(eligible.reason);
 
     // خدمة مخصصة للسيدات وقدمها عضو رجل: الطلب بيتسجل مرفوض أوتوماتيك بسبب واضح، ومابيدخلش طابور الموافقات
     if (genderBlocked(service, req.user)) {

@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS policies (
   status            TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','expired','suspended')),
   pool_piasters     INTEGER NOT NULL DEFAULT 0,
   pool_used_piasters INTEGER NOT NULL DEFAULT 0,
+  -- الأهلية: فترة انتظار قبل بدء التغطية، ومدة انتظار الحالات السابقة
+  waiting_days     INTEGER NOT NULL DEFAULT 0,
+  pre_existing_months INTEGER NOT NULL DEFAULT 0,
   notes             TEXT,
   created_by        INTEGER REFERENCES users(id),
   created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
