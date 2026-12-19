@@ -108,6 +108,14 @@
     <label style="min-width:160px"><span><%= t('programs.name') %></span><input name="name" value="<%= program.name %>"></label>
     <label style="min-width:160px"><span><%= t('programs.name_ar') %></span><input name="name_ar" value="<%= program.name_ar || '' %>"></label>
     <label style="max-width:180px"><span><%= t('programs.maximum') %></span><input name="annual_max" value="<%= (Number(program.annual_max_piasters || 0) / 100).toFixed(2) %>"></label>
+    <label style="max-width:180px"><span><%= t('programs.tier_ceiling') %></span>
+      <select name="tier_ceiling">
+        <option value=""><%= t('programs.tier_all') %></option>
+        <% (tiers || []).forEach((tier) => { %>
+          <option value="<%= tier.code %>" <%= program.tier_ceiling === tier.code ? 'selected' : '' %>><%= tier.name_ar || tier.name %></option>
+        <% }) %>
+      </select>
+    </label>
     <label style="max-width:140px"><span><%= t('programs.status') %></span>
       <select name="active">
         <option value="1" <%= program.active ? 'selected' : '' %>><%= t('programs.active') %></option>

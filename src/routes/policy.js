@@ -1,7 +1,7 @@
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
-import { audit } from '../lib/notify.js';
+import { audit, notify, notifyRole } from '../lib/notify.js';
 import { requireRole } from '../lib/auth.js';
 import { id, text, oneOf, HttpError } from '../lib/validate.js';
 import { formatEGP } from '../lib/money.js';
@@ -97,6 +97,19 @@ export default function policyRoutes(db) {
       const updated = tx(db, () => decideException(db, {
         exceptionId: exId, status: action === 'approve' ? 'approved' : 'rejected', userId: req.user.id, reason,
       }));
+      // القرار بيرجع للمشترك وللإدارة الطبية، والفلوس من الوعاء بس مش من رصيد المشترك
+      notify(db, row.member_id, {
+        title: action === 'approve' ? 'تمت الموافقة على استثناء على وثيقتك' : 'تم رفض طلب الاستثناء',
+        body: action === 'approve'
+          ? `المبلغ ${formatEGP(row.amount_piasters)} اتغطى من وعاء الاستثناءات${reason ? ' — ' + reason : ''}.`
+          : (reason || ''),
+        link: '/member/requests',
+      });
+      notifyRole(db, 'approvals', {
+        title: action === 'approve' ? 'صاحب الوثيقة وافق على استثناء' : 'صاحب الوثيقة رفض استثناء',
+        body: `${formatEGP(row.amount_piasters)} — ${reason || ''}`,
+        link: `/approvals/${row.request_id || ''}`,
+      });
       setFlash(db, req, action === 'approve'
         ? `Exception approved${updated ? '' : ''} — ${formatEGP(row.amount_piasters)} was taken from the policy pool.`
         : 'Exception rejected.');

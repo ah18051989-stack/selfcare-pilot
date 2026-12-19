@@ -8,6 +8,7 @@ import { audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { id, text, oneOf, HttpError } from '../lib/validate.js';
 import { parseAmountToPiasters } from '../lib/money.js';
+import { ensureTiers, tiersOf } from '../lib/provider-tiers.js';
 
 export const PROGRAM_CATEGORIES = {
   dental: { labelAr: 'أسنان', labelEn: 'Dental' },
@@ -59,6 +60,8 @@ export default function programRoutes(db) {
     const programs = policy
       ? q.all(db, 'SELECT * FROM policy_programs WHERE policy_id = ? ORDER BY id', policy.id).map((row) => ({ ...row, limits: limitsOf(row.id) }))
       : [];
+    ensureTiers(db);
+    const tiers = tiersOf(db);
     const members = policy
       ? q.all(db, `SELECT u.id, u.full_name, u.email, u.employee_no, u.program_id
                    FROM users u WHERE u.role = 'member' AND u.policy_id = ? ORDER BY u.full_name`, policy.id)
@@ -68,7 +71,7 @@ export default function programRoutes(db) {
       : [];
     res.render('admin/programs', {
       title: 'Policy programs', policies, policy, programs, members, unassigned,
-      categories: PROGRAM_CATEGORIES, openProgram: Number(req.query.program) || null,
+      categories: PROGRAM_CATEGORIES, tiers, openProgram: Number(req.query.program) || null,
       canEdit: true,
     });
   });
@@ -116,8 +119,11 @@ export default function programRoutes(db) {
     const max = parseAmountToPiasters(req.body.annual_max);
     if (max == null || max < 0) throw new HttpError(400, 'The program coverage maximum is not valid.');
     const note = String(req.body.note || '').trim().slice(0, 300) || null;
-    const ins = q.run(db, `INSERT INTO policy_programs (policy_id, name, name_ar, annual_max_piasters, note, active, created_at, updated_at)
-                           VALUES (?,?,?,?,?,1,?,?)`, policyId, name, nameAr, max, note, nowIso(), nowIso());
+    ensureTiers(db);
+    const tierCodesNew = tiersOf(db).map((row) => row.code);
+    const tierCeilingNew = req.body.tier_ceiling ? oneOf(req.body.tier_ceiling, tierCodesNew, { field: 'tier ceiling' }) : null;
+    const ins = q.run(db, `INSERT INTO policy_programs (policy_id, name, name_ar, annual_max_piasters, note, active, tier_ceiling, created_at, updated_at)
+                           VALUES (?,?,?,?,?,1,?,?,?)`, policyId, name, nameAr, max, note, tierCeilingNew, nowIso(), nowIso());
     audit(db, req.user.id, 'policy_program.created', 'policy_program', ins.lastId, { policy_no: policy.policy_no, name });
     setFlash(db, req, `البرنامج ${name} اتضاف على الوثيقة ${policy.policy_no}.`);
     res.redirect(303, `/programs?policy=${policyId}&program=${ins.lastId}`);
@@ -132,8 +138,12 @@ export default function programRoutes(db) {
     const max = parseAmountToPiasters(req.body.annual_max);
     if (max == null || max < 0) throw new HttpError(400, 'The program coverage maximum is not valid.');
     const active = req.body.active === '0' ? 0 : 1;
-    q.run(db, 'UPDATE policy_programs SET name = ?, name_ar = ?, annual_max_piasters = ?, note = ?, active = ?, updated_at = ? WHERE id = ?',
-      name, nameAr, max, String(req.body.note || '').trim().slice(0, 300) || null, active, nowIso(), pid);
+    // سقف الفئة: البرنامج بيغطي المقدمين لحد الفئة دي وخلاص
+    ensureTiers(db);
+    const tierCodes = tiersOf(db).map((row) => row.code);
+    const tierCeiling = req.body.tier_ceiling ? oneOf(req.body.tier_ceiling, tierCodes, { field: 'tier ceiling' }) : null;
+    q.run(db, 'UPDATE policy_programs SET name = ?, name_ar = ?, annual_max_piasters = ?, note = ?, active = ?, tier_ceiling = ?, updated_at = ? WHERE id = ?',
+      name, nameAr, max, String(req.body.note || '').trim().slice(0, 300) || null, active, tierCeiling, nowIso(), pid);
     audit(db, req.user.id, 'policy_program.updated', 'policy_program', pid, { name });
     setFlash(db, req, `بيانات البرنامج ${name} اتحدّثت.`);
     res.redirect(303, `/programs?policy=${program.policy_id}&program=${pid}`);

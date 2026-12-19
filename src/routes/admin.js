@@ -4,6 +4,7 @@ import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash, hashPassword, ROLES, ROLE_LABEL, ACT_AS_COOKIE } from '../lib/auth.js';
 import { requirePerm, MODULES, LEVELS, LEVEL_LABEL, PRESETS, permsOf } from '../lib/perms.js';
 import { audit } from '../lib/notify.js';
+import { ensureTiers, tiersOf } from '../lib/provider-tiers.js';
 import { nowIso } from '../lib/dates.js';
 import { SUBSCRIBER_TYPES, needsPrincipal } from '../lib/subscribers.js';
 import { parseAmountToPiasters, parsePercentToBps, computeClaim, formatEGP } from '../lib/money.js';
@@ -435,6 +436,8 @@ export default function adminRoutes(db) {
 
   // ===== Medical network =====
   r.get('/providers', requirePerm('network', 'view'), (req, res) => {
+    ensureTiers(db);
+    const tiers = tiersOf(db);
     const providers = q.all(db, `SELECT p.*, parent.name AS parent_name,
         (SELECT COUNT(*) FROM users u WHERE u.provider_id = p.id) AS accounts,
         (SELECT COUNT(*) FROM price_list_items pl WHERE pl.provider_id = p.id AND pl.active = 1) AS prices,
@@ -448,7 +451,7 @@ export default function adminRoutes(db) {
     const parents = q.all(db, `SELECT * FROM providers WHERE active = 1 AND type IN (${PARENT_TYPES.map(() => '?').join(',')}) ORDER BY name`, ...PARENT_TYPES);
     res.render('admin/providers', {
       title: 'Network providers',
-      providers, accounts, parents,
+      providers, accounts, parents, tiers,
       PROVIDER_TYPES, PARENT_TYPES,
       specialties: q.all(db, 'SELECT * FROM specialties WHERE active = 1 ORDER BY name'),
     });
@@ -471,8 +474,12 @@ export default function adminRoutes(db) {
       if (!parent) throw new HttpError(400, 'A doctor must belong to a hospital or clinic in the network.');
       if (!specialty) throw new HttpError(400, 'Choose the doctor specialty.');
     }
-    const ins = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, specialty_id, phone, created_at, settlement_days) VALUES (?,?,?,?,?,?,?,?, ?)`, name, type, city, parentId, specialty, specialtyRow ? specialtyRow.id : null, phone, nowIso(), settlementDays);
-    audit(db, req.user.id, 'provider.created', 'provider', ins.lastId, { name, type, parentId });
+    // فئة مقدم الخدمة بتتحدد من الشبكة وقت الإنشاء حسب مستوى خدمته
+    ensureTiers(db);
+    const tierCodes = tiersOf(db).map((row) => row.code);
+    const tier = oneOf(req.body.tier || 'silver', tierCodes, { field: 'provider tier' });
+    const ins = q.run(db, `INSERT INTO providers (name, type, city, parent_id, specialty, specialty_id, phone, created_at, settlement_days, tier) VALUES (?,?,?,?,?,?,?,?,?,?)`, name, type, city, parentId, specialty, specialtyRow ? specialtyRow.id : null, phone, nowIso(), settlementDays, tier);
+    audit(db, req.user.id, 'provider.created', 'provider', ins.lastId, { name, type, parentId, tier });
     setFlash(db, req, msgFor(req)('{name} added to the medical network.', { name }));
     res.redirect(303, `/admin/prices?provider=${ins.lastId}`);
   });

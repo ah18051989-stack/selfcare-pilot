@@ -97,6 +97,8 @@ export default function approvalsRoutes(db) {
       title: row.request_no, request: row, estimate, STATUS_LABEL, diagnosisItem,
       priceSource, PRICE_SOURCE_LABEL,
       brief: decisionBrief(db, rid),
+      exceptions: q.all(db, `SELECT e.*, u.full_name AS decided_by_name FROM policy_exceptions e
+                             LEFT JOIN users u ON u.id = e.decided_by WHERE e.request_id = ? ORDER BY e.id DESC`, rid),
       docs: docsFor(db, 'request', rid),
       docEntity: { type: 'request', id: rid, back: `/approvals/${rid}` },
       canUpload: true, canRequest: true, canReview: true,
@@ -120,6 +122,37 @@ export default function approvalsRoutes(db) {
       diagnosisItem: row.diagnosis_code ? getIcd10(db, row.diagnosis_code) : null,
       printedAt: nowIso(),
     });
+  });
+
+  // ===== طلب استثناء من شاشة القرار: بيروح لصاحب الوثيقة، والفلوس من وعاء الوثيقة بس =====
+  r.post('/:id/exception', requirePerm('requests', 'edit'), (req, res) => {
+    const rid = id(req.params.id, { field: 'request' });
+    const row = loadRequest(db, rid);
+    if (!row) throw new HttpError(404, 'Request not found.');
+    const member = q.get(db, 'SELECT id, full_name, policy_id FROM users WHERE id = ?', row.member_id);
+    if (!member || !member.policy_id) throw new HttpError(409, 'The member is not attached to a policy, so there is no pool to draw from.');
+    const policy = q.get(db, 'SELECT * FROM policies WHERE id = ?', member.policy_id);
+    const reason = String(req.body.reason || '').trim().slice(0, 400);
+    if (reason.length < 5) throw new HttpError(400, 'اكتب سبب الاستثناء.');
+    const amount = parseAmountToPiasters(req.body.amount) || Number(row.estimated_amount_piasters || 0);
+    if (!amount || amount <= 0) throw new HttpError(400, 'مبلغ الاستثناء غير صحيح.');
+    const existing = q.get(db, "SELECT * FROM policy_exceptions WHERE request_id = ? AND status = 'pending'", rid);
+    if (existing) throw new HttpError(409, 'فيه طلب استثناء مفتوح على الطلب ده بالفعل.');
+    const ins = q.run(db, `INSERT INTO policy_exceptions (policy_id, member_id, service_id, request_id, amount_piasters, status, reason, created_at)
+                           VALUES (?,?,?,?,?, 'pending', ?, ?)`,
+    policy.id, member.id, row.service_id, rid, amount, reason, nowIso());
+    audit(db, req.user.id, 'exception.requested', 'policy_exception', ins.lastId, { request_no: row.request_no, amount });
+    // الطلب بيروح لصاحب الوثيقة
+    const owners = q.all(db, "SELECT id FROM users WHERE role = 'policy_owner' AND policy_id = ? AND active = 1", policy.id);
+    for (const owner of owners) {
+      notify(db, owner.id, {
+        title: `طلب استثناء على الوثيقة ${policy.policy_no}`,
+        body: `${member.full_name} — ${row.service_name} بمبلغ ${(amount / 100).toFixed(2)} EGP. السبب: ${reason}`,
+        link: '/policy/exceptions',
+      });
+    }
+    setFlash(db, req, `طلب الاستثناء اتحول لصاحب الوثيقة ${policy.policy_no}.`);
+    res.redirect(303, `/approvals/${rid}`);
   });
 
   r.post('/:id/decide', requirePerm('requests', 'edit'), (req, res) => {

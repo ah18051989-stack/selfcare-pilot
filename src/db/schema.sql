@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS policy_programs (
   name               TEXT NOT NULL,
   name_ar            TEXT,
   annual_max_piasters INTEGER NOT NULL DEFAULT 0,
+  -- سقف الفئة: بريميوم بيوصل لكل المقدمين، وجولد لحد الجولد، وسيلفر للسيلفر بس
+  tier_ceiling       TEXT,
   note               TEXT,
   active             INTEGER NOT NULL DEFAULT 1,
   created_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
@@ -133,6 +135,8 @@ CREATE TABLE IF NOT EXISTS specialties (
 CREATE TABLE IF NOT EXISTS providers (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   settlement_days INTEGER NOT NULL DEFAULT 60,
+  -- فئة مقدم الخدمة: كود من جدول فئات الشبكة (بريميوم > جولد > سيلفر)
+  tier            TEXT NOT NULL DEFAULT 'silver',
   name      TEXT NOT NULL,
   type      TEXT NOT NULL CHECK (type IN ('hospital','clinic','lab','pharmacy','scan','doctor')),
   city      TEXT,
@@ -141,6 +145,17 @@ CREATE TABLE IF NOT EXISTS providers (
   specialty_id INTEGER REFERENCES specialties(id),
   phone     TEXT,
   active    INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+-- ===== فئات مقدمي الخدمة في الشبكة: هرمية، والأسماء قابلة للتعديل =====
+CREATE TABLE IF NOT EXISTS provider_tiers (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  code       TEXT NOT NULL UNIQUE,
+  name       TEXT NOT NULL,
+  name_ar    TEXT,
+  level      INTEGER NOT NULL DEFAULT 1,
+  active     INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 

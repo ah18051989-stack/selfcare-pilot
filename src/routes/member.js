@@ -17,6 +17,7 @@ import { chargeEstimate } from '../lib/ledger.js';
 import { coverageByService } from '../lib/coverage-usage.js';
 import { memberProgramLimits } from '../lib/program-limits.js';
 import { checkEligibility } from '../lib/eligibility.js';
+import { tierBlockedReason } from '../lib/provider-tiers.js';
 
 const STATUS_LABEL = {
   pending: 'Under review',
@@ -243,6 +244,24 @@ export default function memberRoutes(db) {
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
       q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
       setFlash(db, req, reason, 'warn');
+      res.redirect(303, '/member/requests');
+      return;
+    }
+
+    // مقدم الخدمة بره سقف فئة برنامج المشترك: الطلب بيترفض أوتوماتيك، ومابيدخلش طابور الموافقات
+    const tierReason = tierBlockedReason(db, req.user, provider);
+    if (tierReason) {
+      const now = nowIso();
+      const svcCode = nextServiceCode(db);
+      const ins = q.run(db, `INSERT INTO approval_requests
+        (request_no, member_id, service_id, provider_id, medical_recommendation, status, decided_at, decision_reason,
+         created_by, source, service_code, estimated_amount_piasters, unit_price_piasters,
+         patient_share_estimate_piasters, created_at, updated_at)
+        VALUES (?,?,?,?,?,'rejected',?,?,?,?,?,0,0,0,?,?)`,
+      'TMP-' + crypto.randomUUID(), req.user.id, serviceId, providerId, recommendation, now, tierReason, req.user.id, 'member', svcCode, now, now);
+      const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
+      q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
+      setFlash(db, req, tierReason, 'warn');
       res.redirect(303, '/member/requests');
       return;
     }
