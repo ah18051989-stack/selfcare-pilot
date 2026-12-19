@@ -1350,4 +1350,5 @@ export default {
   'msg.tooth_already_has_an_active_procedure_finish_or_cancel_it_first': 'This tooth already has an active procedure. Finish or cancel it first.',
   'msg.tooth_was_already_extracted_no_further_treatment_on_it': 'This tooth was already extracted — no further treatment on it.',
   'msg.tooth_already_had_this_procedure': 'This tooth already had this procedure.',
+  'msg.tooth_already_has_an_active_procedure_finish_or_cancel_it_fi': 'Tooth already has an active procedure. Finish or cancel it first.',
 };

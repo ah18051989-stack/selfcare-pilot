@@ -1350,4 +1350,5 @@ export default {
   'msg.tooth_already_has_an_active_procedure_finish_or_cancel_it_first': 'السن ده عليه إجراء شغّال. خلّصه أو ألغيه الأول.',
   'msg.tooth_was_already_extracted_no_further_treatment_on_it': 'السن ده اتخلع خلاص — مينفعش يتعمله أي علاج تاني.',
   'msg.tooth_already_had_this_procedure': 'السن ده اتعمله نفس الإجراء قبل كده.',
+  'msg.tooth_already_has_an_active_procedure_finish_or_cancel_it_fi': 'السن ده عليه إجراء شغّال. خلّصه أو ألغيه الأول.',
 };
