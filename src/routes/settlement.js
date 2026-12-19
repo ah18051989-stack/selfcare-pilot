@@ -109,7 +109,7 @@ export default function settlementRoutes(db) {
                                       COALESCE(SUM(c.net_payable_piasters), 0) AS net,
                                       COALESCE(SUM(c.paid_piasters), 0) AS paid,
                                       COUNT(*) AS invoices
-                               FROM claims c WHERE c.provider_id = ?`, pid) || {};
+                               FROM claims c WHERE c.provider_id = ? AND c.status <> 'rejected'`, pid) || {};
       const settlements = q.all(db, `SELECT pm.*, c.claim_no, cb.batch_no FROM payments pm
                                      JOIN claims c ON c.id = pm.claim_id
                                      LEFT JOIN claim_batches cb ON cb.id = c.batch_id

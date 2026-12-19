@@ -25,7 +25,8 @@ const METHODS = { bank_transfer: 'Bank transfer', cheque: 'Cheque', cash: 'Cash'
 
 const loadClaim = (db, cid) => q.get(db, `
   SELECT c.*, s.name AS service_name, s.code AS service_code, s.category AS category,
-         COALESCE(c.unit_price_piasters, s.contract_price_piasters) AS contract_price_piasters,
+         s.contract_price_piasters AS contract_price_piasters,
+         c.unit_price_piasters AS provider_price_piasters,
          s.patient_share_bps, s.patient_share_cap_piasters, s.admin_fee_bps,
          p.name AS provider_name, p.type AS provider_type,
          m.full_name AS member_name, m.email AS member_email, m.employee_no,
