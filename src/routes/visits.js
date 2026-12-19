@@ -125,8 +125,10 @@ export default function visitRoutes(db) {
     }
 
     // الأدوية: بحث بالمادة الفعالة أو الاسم التجاري
-    if (q.get(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'drugs'") ||
-        q.get(db, "SELECT to_regclass('public.drugs') AS t")) {
+    const hasDrugs = db.driver === 'pg'
+      ? Boolean(q.get(db, "SELECT to_regclass('public.drugs') AS t"))
+      : Boolean(q.get(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'drugs'"));
+    if (hasDrugs) {
       groups.drugs = q.all(db, `SELECT id, code, trade_name, active_ingredient, form, strength
         FROM drugs WHERE active = 1 AND (LOWER(trade_name) LIKE ? OR LOWER(active_ingredient) LIKE ?)
         ORDER BY trade_name LIMIT 20`, like, like);
