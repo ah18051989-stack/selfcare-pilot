@@ -37,12 +37,13 @@ test('the service approval rule decides: automatic, refused, or reviewed', async
     decision = decideServiceApproval(db, { service: reviewed, memberId: member.id, diagnosisCodes: ['M54.5'] });
     assert.equal(decision.decision, 'review');
 
-    // ربط بتشخيص: تشخيص تاني → رفض
+    // ربط بتشخيص: تشخيص تاني → مراجعة (مش رفض)
     q.run(db, "UPDATE services SET approval_mode = 'auto_approve' WHERE id = ?", consult.id);
     q.run(db, "INSERT INTO service_diagnoses (service_id, code, mode) VALUES (?, 'M54.5', 'allow')", consult.id);
     const bound = q.get(db, 'SELECT * FROM services WHERE id = ?', consult.id);
-    assert.equal(decideServiceApproval(db, { service: bound, memberId: member.id, diagnosisCodes: ['K02.9'] }).decision, 'auto_reject',
-      'a service bound to M54.5 refuses another diagnosis');
+    const otherDx = decideServiceApproval(db, { service: bound, memberId: member.id, diagnosisCodes: ['K02.9'] });
+    assert.equal(otherDx.decision, 'review', 'a service bound to M54.5 sends another diagnosis to review');
+    assert.match(otherDx.reason, /M54\.5/, 'the reason names the bound diagnosis');
     assert.equal(decideServiceApproval(db, { service: bound, memberId: member.id, diagnosisCodes: ['M54.5'] }).decision, 'auto_approve');
     q.run(db, 'DELETE FROM service_diagnoses WHERE service_id = ?', consult.id);
 

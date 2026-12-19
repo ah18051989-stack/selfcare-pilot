@@ -83,7 +83,8 @@
           <td><%= s.service_name %><br><small class="muted num"><%= s.service_code_ref %></small></td>
           <td class="small"><%= s.result_note || '—' %></td>
           <td><%= s.provider_name %></td>
-          <td><span class="badge <%= tone(s.status) %>"><%= REQUEST_STATUS[s.status] %></span></td>
+          <td><span class="badge <%= tone(s.status) %>"><%= REQUEST_STATUS[s.status] %></span>
+            <% if (s.decision_reason) { %><br><small class="muted"><%= s.decision_reason %></small><% } %></td>
           <td class="num"><%= formatEGP(s.estimated_amount_piasters) %></td>
           <td class="num"><a href="/s/<%= s.request_no %>"><%= s.request_no %></a></td>
           <td class="num"><% if (s.claim_no && claimHref(s.claim_id)) { %><a href="<%= claimHref(s.claim_id) %>"><%= s.claim_no %></a><% } else if (s.claim_no) { %><%= s.claim_no %><% } else { %>—<% } %></td>

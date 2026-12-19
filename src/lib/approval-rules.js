@@ -43,15 +43,15 @@ const daysBetween = (fromIso, nowIso) => Math.floor((new Date(nowIso).getTime() 
 export function decideServiceApproval(db, { service, memberId, diagnosisCodes = [], now = new Date().toISOString() }) {
   const codes = (diagnosisCodes || []).filter(Boolean).map((c) => String(c).toUpperCase());
 
-  // 1) ربط التشخيصات: لو الخدمة مربوطة بتشخيصات، لازم واحد منها يكون في تشخيصات الكشف
+  // 1) ربط التشخيصات: لو الخدمة مربوطة بتشخيصات وولا واحد منها في تشخيصات الكشف، الخدمة بتروح للمراجعة (مش رفض)
   const bindings = diagnosesForService(db, service.id);
   if (bindings.length) {
     const match = bindings.find((b) => codes.includes(String(b.code).toUpperCase()));
     if (!match) {
       return {
-        decision: 'auto_reject',
+        decision: 'review',
         matched: null,
-        reason: `The service is tied to ${bindings.map((b) => b.code).join(', ')} and none of them is the encounter diagnosis.`,
+        reason: `The service is tied to diagnosis ${bindings.map((b) => b.code).join(', ')} and the encounter diagnosis is different — so it needs a review.`,
       };
     }
     if (match.mode === 'review') {
