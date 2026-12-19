@@ -52,7 +52,9 @@ export default function programRoutes(db) {
     const policies = q.all(db, `SELECT p.id, p.policy_no, p.name, p.start_date, p.end_date, c.name AS company_name,
         (SELECT COUNT(*) FROM policy_programs pp WHERE pp.policy_id = p.id) AS programs
       FROM policies p JOIN companies c ON c.id = p.company_id ORDER BY p.id DESC`);
-    const policyId = Number(req.query.policy) || (policies[0] ? Number(policies[0].id) : null);
+    // الشاشة بتفتح على الوثيقة اللي عليها برامج فعلاً، وإلا أول وثيقة
+    const withPrograms = policies.find((row) => Number(row.programs) > 0);
+    const policyId = Number(req.query.policy) || (withPrograms ? Number(withPrograms.id) : (policies[0] ? Number(policies[0].id) : null));
     const policy = policyId ? q.get(db, `SELECT p.*, c.name AS company_name FROM policies p JOIN companies c ON c.id = p.company_id WHERE p.id = ?`, policyId) : null;
     const programs = policy
       ? q.all(db, 'SELECT * FROM policy_programs WHERE policy_id = ? ORDER BY id', policy.id).map((row) => ({ ...row, limits: limitsOf(row.id) }))
