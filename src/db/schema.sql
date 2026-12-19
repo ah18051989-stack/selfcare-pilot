@@ -726,3 +726,28 @@ CREATE TABLE IF NOT EXISTS provider_category_rates (
   UNIQUE (provider_id, category)
 );
 CREATE INDEX IF NOT EXISTS idx_provider_category_rates ON provider_category_rates(provider_id);
+
+-- ===== الاستقطاعات على المطالبة المجمعة =====
+CREATE TABLE IF NOT EXISTS claim_deductions (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_id              INTEGER NOT NULL REFERENCES claim_batches(id) ON DELETE CASCADE,
+  claim_id              INTEGER REFERENCES claims(id) ON DELETE CASCADE,
+  provider_id           INTEGER NOT NULL REFERENCES providers(id),
+  category              TEXT NOT NULL,
+  amount_piasters       INTEGER NOT NULL CHECK (amount_piasters > 0),
+  reason                TEXT NOT NULL,
+  status                TEXT NOT NULL DEFAULT 'with_provider',
+  provider_action       TEXT,
+  provider_response     TEXT,
+  provider_responded_by INTEGER REFERENCES users(id),
+  provider_responded_at TEXT,
+  claims_decision       TEXT,
+  refund_piasters       INTEGER NOT NULL DEFAULT 0,
+  claims_note           TEXT,
+  claims_decided_by     INTEGER REFERENCES users(id),
+  claims_decided_at     TEXT,
+  created_by            INTEGER REFERENCES users(id),
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_claim_deductions_batch ON claim_deductions(batch_id);
+CREATE INDEX IF NOT EXISTS idx_claim_deductions_claim ON claim_deductions(claim_id);

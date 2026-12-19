@@ -92,4 +92,60 @@
   </div>
   <% } %>
 </div>
+
+<div class="card" style="margin-top:14px">
+  <div class="section-title">
+    <h2><%= t('deductions.sent_under_payment') %></h2>
+    <span class="muted small"><%= batches.length %></span>
+  </div>
+  <% if (!batches.length) { %>
+    <div class="empty"><%= t('deductions.no_sent_claims') %></div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th><%= t('claims_batch.no') %></th><th><%= t('claims_batch.sent_at') %></th><th><%= t('claims_batch.invoices') %></th>
+        <th><%= t('claims_batch.net') %></th><th><%= t('approvals_list.status') %></th><th></th>
+      </tr></thead>
+      <tbody>
+        <% batches.forEach((b) => { %>
+        <tr>
+          <td class="num"><a href="/batches/<%= b.id %>"><%= b.batch_no %></a></td>
+          <td class="num"><%= String(b.created_at || '').slice(0, 16).replace('T', ' ') %></td>
+          <td class="num"><%= b.claims_count %></td>
+          <td class="num"><%= formatEGP(b.total_piasters || 0) %></td>
+          <td><span class="badge"><%= b.status %></span></td>
+          <td><a class="btn btn-outline btn-sm" href="/batches/<%= b.id %>"><%= t('claims_batch.open') %></a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<% if (sentDeductions.length) { %>
+<div class="card" style="margin-top:14px">
+  <div class="section-title"><h2><%= t('deductions.open_deductions') %></h2><span class="muted small"><%= sentDeductions.length %></span></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th><%= t('claims_batch.no') %></th><th><%= t('claims_list.invoice_no') %></th><th><%= t('deductions.type') %></th><th><%= t('deductions.amount') %></th><th><%= t('deductions.reason') %></th><th><%= t('approvals_list.status') %></th><th></th></tr></thead>
+      <tbody>
+        <% sentDeductions.forEach((d) => { %>
+        <tr>
+          <td class="num"><a href="/batches/<%= d.batch_id %>"><%= d.batch_no %></a></td>
+          <td class="num"><%= d.invoice_no || d.claim_no || '—' %></td>
+          <td><%= (deductionCategories[d.category] && deductionCategories[d.category].labelAr) || d.category %></td>
+          <td class="num"><%= formatEGP(d.amount_piasters) %></td>
+          <td class="small"><%= d.reason %></td>
+          <td><span class="badge warn"><%= deductionStatus[d.status] || d.status %></span></td>
+          <td><a class="btn btn-primary btn-sm" href="/batches/<%= d.batch_id %>"><%= t('deductions.respond') %></a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+
 <%- include('../partials/footer') %>

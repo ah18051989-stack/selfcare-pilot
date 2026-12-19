@@ -7,11 +7,13 @@ import { requirePerm } from '../lib/perms.js';
 import { providerScope } from '../lib/pricing.js';
 import { nowIso } from '../lib/dates.js';
 import { notifyRole, audit } from '../lib/notify.js';
-import { id, text, HttpError } from '../lib/validate.js';
+import { id, text, oneOf, HttpError } from '../lib/validate.js';
 import { resolveDiagnosisCode, getIcd10 } from '../db/icd10.js';
 import { resolveCoverage, COVERAGE } from '../lib/coverage.js';
 import { isExamination } from '../lib/perform.js';
 import { nextBatchNo, invoiceNoFor } from '../lib/codes.js';
+import { docsFor } from './documents.js';
+import { DEDUCTION_CATEGORIES, DEDUCTION_STATUS, deductionsFor, deductionTotals, refreshBatchDeductions } from '../lib/deductions.js';
 import {
   VISIT_STATUS, REQUEST_STATUS, createVisit, addServiceToVisit, visitServices, loadVisit,
 } from '../lib/visit.js';
@@ -389,9 +391,72 @@ export default function visitRoutes(db) {
       LEFT JOIN visits v ON v.id = ar.visit_id
       WHERE c.batch_id IS NOT NULL AND c.provider_id IN (${m})
       ORDER BY c.batch_id DESC, c.batch_position ASC`, ...scope);
+    const sentDeductions = q.all(db, `SELECT d.*, cb.batch_no, c.invoice_no, c.claim_no
+      FROM claim_deductions d
+      JOIN claim_batches cb ON cb.id = d.batch_id
+      LEFT JOIN claims c ON c.id = d.claim_id
+      WHERE cb.provider_id IN (${m}) AND d.status IN ('with_provider','with_claims')
+      ORDER BY d.id DESC`, ...scope);
     res.render('visits/batches', {
-      title: 'Claim batches', pending, batches, batchClaims, CLAIM_STATUS,
+      title: 'Claim batches', pending, batches, batchClaims, sentDeductions, CLAIM_STATUS,
+      deductionCategories: DEDUCTION_CATEGORIES, deductionStatus: DEDUCTION_STATUS,
     });
+  });
+
+  // ===== المطالبة المجمعة عند مقدم الخدمة: قراءة بس + الرد على الاستقطاع =====
+  r.get('/batches/:id', requirePerm('visits', 'view'), (req, res) => {
+    if (req.user.role !== 'provider') throw new HttpError(403, 'Claim batches are available to provider accounts.');
+    const scope = providerScopeOf(req.user);
+    const batch = q.get(db, `SELECT cb.*, u.full_name AS sent_by_name FROM claim_batches cb
+                             LEFT JOIN users u ON u.id = cb.created_by
+                             WHERE cb.id = ? AND cb.provider_id IN (${scope.map(() => '?').join(',')})`,
+      Number(req.params.id), ...scope);
+    if (!batch) throw new HttpError(404, 'Consolidated claim not found.');
+    const claims = q.all(db, `SELECT c.*, s.name AS service_name, m.full_name AS member_name, ar.service_code
+      FROM claims c JOIN services s ON s.id = c.service_id JOIN users m ON m.id = c.member_id
+      JOIN approval_requests ar ON ar.id = c.approval_request_id
+      WHERE c.batch_id = ? ORDER BY c.batch_position, c.id`, batch.id);
+    const deductions = deductionsFor(db, batch.id);
+    res.render('visits/batch', {
+      title: batch.batch_no, batch, claims, deductions, deductionTotals: deductionTotals(deductions),
+      deductionCategories: DEDUCTION_CATEGORIES, deductionStatus: DEDUCTION_STATUS,
+      docs: docsFor(db, 'claim', claims[0] ? claims[0].id : 0),
+    });
+  });
+
+  // رد مقدم الخدمة على الاستقطاع: قبول، أو رفض بسبب مربوط بالاستقطاع نفسه
+  r.post('/batches/:id/deductions/:did/respond', requirePerm('visits', 'create'), (req, res) => {
+    if (req.user.role !== 'provider') throw new HttpError(403, 'Claim batches are available to provider accounts.');
+    const scope = providerScopeOf(req.user);
+    const batch = q.get(db, `SELECT * FROM claim_batches WHERE id = ? AND provider_id IN (${scope.map(() => '?').join(',')})`,
+      Number(req.params.id), ...scope);
+    if (!batch) throw new HttpError(404, 'Consolidated claim not found.');
+    const row = q.get(db, 'SELECT * FROM claim_deductions WHERE id = ? AND batch_id = ?', Number(req.params.did), batch.id);
+    if (!row) throw new HttpError(404, 'Deduction not found.');
+    if (row.status !== 'with_provider') throw new HttpError(409, 'This deduction is not waiting for your response.');
+    const action = oneOf(req.body.action, ['accept', 'reject'], { field: 'response' });
+    const response = String(req.body.response || '').trim().slice(0, 1000);
+    if (action === 'reject' && response.length < 5) {
+      throw new HttpError(400, 'A rejection must answer the deduction reason itself.');
+    }
+    if (action === 'reject' && row.category === 'documents') {
+      const attached = q.get(db, `SELECT COUNT(*) AS n FROM documents WHERE entity_type = 'claim' AND entity_id = ? AND status IN ('received','accepted')`, row.claim_id);
+      if (!Number(attached.n || 0)) throw new HttpError(400, 'Upload the missing documents first, then reject the deduction.');
+    }
+    const at = nowIso();
+    tx(db, () => {
+      q.run(db, `UPDATE claim_deductions SET status = 'with_claims', provider_action = ?, provider_response = ?, provider_responded_by = ?, provider_responded_at = ? WHERE id = ?`,
+        action, response || null, req.user.id, at, row.id);
+      refreshBatchDeductions(db, batch.id, at);
+      audit(db, req.user.id, 'claim.deduction_responded', 'claim_deduction', row.id, { action });
+      notifyRole(db, 'claims', {
+        title: `رد مقدم الخدمة على استقطاع ${batch.batch_no}`,
+        body: `${action === 'accept' ? 'قبل الاستقطاع' : 'رفض الاستقطاع ورد على السبب'} — ${(row.amount_piasters / 100).toFixed(2)} EGP.`,
+        link: `/claims/batch/${batch.id}`,
+      });
+    });
+    setFlash(db, req, msgFor(req)('Your response was sent to claims.'));
+    res.redirect(303, `/batches/${batch.id}`);
   });
 
   r.post('/batches', requirePerm('visits', 'create'), (req, res) => {

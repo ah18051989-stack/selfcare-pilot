@@ -8,7 +8,7 @@ import { openPgSync } from './pg-sync.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // كل الجداول بترتيب الحذف (الأبناء قبل الآباء)
-export const ALL_TABLES = ['visit_diagnoses', 'diagnosis_conflicts', 'policy_exceptions', 'policy_coverages', 'icd10_codes', 'assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
+export const ALL_TABLES = ['claim_deductions', 'visit_diagnoses', 'diagnosis_conflicts', 'policy_exceptions', 'policy_coverages', 'icd10_codes', 'assistant_exchanges', 'dispense_items', 'dispenses', 'drugs', 'claim_batches', 'visits',
   'pre_authorization_services', 'pre_authorizations', 'appointments', 'assistant_messages', 'assistant_threads', 'documents',
   'payments', 'payment_batches', 'claims', 'approval_requests', 'notifications', 'sessions', 'audit_events',
   'price_list_items', 'services', 'member_ledger', 'price_adjustments', 'price_change_log', 'users', 'providers', 'specialties', 'policies', 'companies'];
@@ -55,7 +55,7 @@ export function openDb(dbPath, opts = {}) {
 }
 
 // Bump this when the migration adds DDL the schema hash cannot see (constraint rebuilds etc.)
-const SCHEMA_REVISION = 14;
+const SCHEMA_REVISION = 15;
 
 const tableSql = (db, name) => {
   const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
@@ -184,6 +184,11 @@ const COLUMN_UPGRADES = [
   ['claim_batches', 'financial_reviewed_by', 'INTEGER'],
   ['claim_batches', 'financial_reviewed_at', 'TEXT'],
   ['claim_batches', 'reviewed_badge', 'INTEGER NOT NULL DEFAULT 0'],
+  ['claim_batches', 'under_payment_at', 'TEXT'],
+  ['claim_batches', 'deduction_status', "TEXT NOT NULL DEFAULT 'none'"],
+  ['claim_batches', 'final_deduction_piasters', 'INTEGER NOT NULL DEFAULT 0'],
+  ['claim_batches', 'notice_piasters', 'INTEGER NOT NULL DEFAULT 0'],
+  ['claim_batches', 'refunded_piasters', 'INTEGER NOT NULL DEFAULT 0'],
   ['claim_batches', 'procedural_reviewed_by', 'INTEGER'],
   ['claim_batches', 'procedural_reviewed_at', 'TEXT'],
   ['claim_batches', 'closed_by', 'INTEGER'],

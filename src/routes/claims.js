@@ -6,10 +6,11 @@ import { requirePerm } from '../lib/perms.js';
 import { getIcd10 } from '../db/icd10.js';
 import { notify, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
-import { parseAmountToPiasters, computeClaim } from '../lib/money.js';
+import { parseAmountToPiasters, computeClaim, formatEGP } from '../lib/money.js';
 import { text, id, oneOf, HttpError } from '../lib/validate.js';
 import { docsFor } from './documents.js';
 import { claimPricingBrief } from '../lib/claims-advice.js';
+import { DEDUCTION_CATEGORIES, DEDUCTION_KEYS, DEDUCTION_STATUS, deductionsFor, deductionTotals, refreshBatchDeductions } from '../lib/deductions.js';
 
 const STATUS_LABEL = {
   received: 'Received (awaiting pricing)',
@@ -108,8 +109,11 @@ export default function claimsRoutes(db) {
       LEFT JOIN visits v ON v.id = ar.visit_id
       WHERE c.batch_id = ?
       ORDER BY c.batch_position, c.id`, bid);
+    const deductions = deductionsFor(db, bid);
     res.render('claims/batch', {
-      title: batch.batch_no, batch, claims, stage: batchStage(batch), totals: batchTotals(claims),
+      title: batch.batch_no, batch, claims, deductions, deductionTotals: deductionTotals(deductions),
+      deductionCategories: DEDUCTION_CATEGORIES, deductionStatus: DEDUCTION_STATUS,
+      stage: batchStage(batch), totals: batchTotals(claims),
       stageActors: {
         procedural: q.get(db, 'SELECT full_name FROM users WHERE id = ?', batch.procedural_reviewed_by || 0),
         medical: q.get(db, 'SELECT full_name FROM users WHERE id = ?', batch.medical_reviewed_by || 0),
@@ -117,6 +121,83 @@ export default function claimsRoutes(db) {
       },
       STATUS_LABEL,
     });
+  });
+
+  // ===== الكليمز بتحط استقطاع على فاتورة جوه المطالبة المجمعة =====
+  r.post('/batch/:id/deductions', requirePerm('claims', 'edit'), (req, res) => {
+    const bid = id(req.params.id, { field: 'consolidated claim' });
+    const batch = loadBatch(db, bid);
+    if (!batch) throw new HttpError(404, 'Consolidated claim not found.');
+    if (String(batch.status) === 'paid' || String(batch.status) === 'settled') {
+      throw new HttpError(409, 'This consolidated claim is finally closed.');
+    }
+    const claimId = id(req.body.claim_id, { field: 'invoice' });
+    const claim = q.get(db, 'SELECT * FROM claims WHERE id = ? AND batch_id = ?', claimId, bid);
+    if (!claim) throw new HttpError(404, 'That invoice is not part of this consolidated claim.');
+    const category = oneOf(req.body.category, DEDUCTION_KEYS, { field: 'deduction type' });
+    const amount = parseAmountToPiasters(req.body.amount);
+    if (!amount || amount <= 0) throw new HttpError(400, 'The deduction amount is not valid.');
+    if (amount > Number(claim.net_payable_piasters || 0)) {
+      throw new HttpError(400, 'The deduction is larger than the invoice net amount.');
+    }
+    const reason = text(req.body.reason, { field: 'deduction reason', min: 3, max: 500 });
+    const at = nowIso();
+    const needsResponse = Boolean(DEDUCTION_CATEGORIES[category].needsResponse);
+    tx(db, () => {
+      q.run(db, `INSERT INTO claim_deductions (batch_id, claim_id, provider_id, category, amount_piasters, reason, status, created_by, created_at)
+                 VALUES (?,?,?,?,?,?,?,?,?)`,
+      bid, claimId, batch.provider_id, category, amount, reason, needsResponse ? 'with_provider' : 'upheld', req.user.id, at);
+      refreshBatchDeductions(db, bid, at);
+      audit(db, req.user.id, 'claim.deduction_added', 'claim_batch', bid, { claim_no: claim.claim_no, category, amount });
+      if (needsResponse) {
+        notifyProvider(db, batch.provider_id, {
+          title: `استقطاع على المطالبة ${batch.batch_no}`,
+          body: `${DEDUCTION_CATEGORIES[category].labelAr} بمبلغ ${formatEGP(amount)} على الفاتورة ${claim.invoice_no || claim.claim_no}. راجع أسباب الاستقطاع ورد.`,
+          link: `/batches/${bid}`,
+        });
+      }
+    });
+    setFlash(db, req, msgFor(req)('Deduction of {amount} EGP recorded on {no}.', { amount: formatEGP(amount), no: claim.invoice_no || claim.claim_no }));
+    res.redirect(303, `/claims/batch/${bid}`);
+  });
+
+  // ===== قرار الكليمز في استقطاع: تأكيد، رد بالكامل، أو رد جزء =====
+  r.post('/batch/:id/deductions/:did/decide', requirePerm('claims', 'edit'), (req, res) => {
+    const bid = id(req.params.id, { field: 'consolidated claim' });
+    const did = id(req.params.did, { field: 'deduction' });
+    const row = q.get(db, 'SELECT * FROM claim_deductions WHERE id = ? AND batch_id = ?', did, bid);
+    if (!row) throw new HttpError(404, 'Deduction not found.');
+    if (row.status === 'upheld' || row.status === 'refunded' || row.status === 'partially_refunded') {
+      throw new HttpError(409, 'This deduction already has a final decision.');
+    }
+    const decision = oneOf(req.body.decision, ['uphold', 'refund', 'partial'], { field: 'decision' });
+    const note = String(req.body.note || '').trim().slice(0, 500) || null;
+    let refund = 0;
+    if (decision === 'refund') refund = Number(row.amount_piasters);
+    if (decision === 'partial') {
+      refund = parseAmountToPiasters(req.body.refund_amount);
+      if (!refund || refund <= 0 || refund >= Number(row.amount_piasters)) {
+        throw new HttpError(400, 'A partial refund must be more than zero and less than the deduction.');
+      }
+    }
+    const at = nowIso();
+    const status = decision === 'uphold' ? 'upheld' : decision === 'refund' ? 'refunded' : 'partially_refunded';
+    tx(db, () => {
+      q.run(db, `UPDATE claim_deductions SET status = ?, claims_decision = ?, refund_piasters = ?, claims_note = ?, claims_decided_by = ?, claims_decided_at = ? WHERE id = ?`,
+        status, decision, refund, note, req.user.id, at, did);
+      refreshBatchDeductions(db, bid, at);
+      audit(db, req.user.id, 'claim.deduction_decided', 'claim_deduction', did, { decision, refund });
+      const batch = q.get(db, 'SELECT provider_id, batch_no FROM claim_batches WHERE id = ?', bid);
+      notifyProvider(db, batch.provider_id, {
+        title: `قرار الكليمز في استقطاع ${batch.batch_no}`,
+        body: decision === 'uphold' ? 'الاستقطاع اتأكد واتعمل إشعار خصم.'
+          : decision === 'refund' ? `الاستقطاع اترد بالكامل (${formatEGP(refund)}).`
+            : `اترد جزء من الاستقطاع (${formatEGP(refund)}) والباقي إشعار خصم.`,
+        link: `/batches/${bid}`,
+      });
+    });
+    setFlash(db, req, msgFor(req)('Decision recorded on the deduction.'));
+    res.redirect(303, `/claims/batch/${bid}`);
   });
 
   // المراحل: إجرائية ← طبية ← مالية ← قفل. القفل بيمنع أي تعديل بعد كده.
@@ -139,8 +220,16 @@ export default function claimsRoutes(db) {
         q.run(db, `UPDATE claim_batches SET status = 'financial', medical_reviewed_by = ?, medical_reviewed_at = ?, updated_at = ? WHERE id = ?`,
           req.user.id, at, at, bid);
       } else {
-        q.run(db, `UPDATE claim_batches SET status = 'closed', financial_reviewed_by = ?, financial_reviewed_at = ?, closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?`,
-          req.user.id, at, req.user.id, at, at, bid);
+        q.run(db, `UPDATE claim_batches SET status = 'closed', financial_reviewed_by = ?, financial_reviewed_at = ?, closed_by = ?, closed_at = ?, under_payment_at = ?, updated_at = ? WHERE id = ?`,
+          req.user.id, at, req.user.id, at, at, at, bid);
+        const provider = q.get(db, 'SELECT provider_id FROM claim_batches WHERE id = ?', bid);
+        if (provider) {
+          notifyProvider(db, provider.provider_id, {
+            title: `المطالبة المجمعة ${batch.batch_no} تحت السداد`,
+            body: 'خلصت المراجعة المالية واتقفلت، والمطالبة بقت تحت السداد.',
+            link: `/batches/${bid}`,
+          });
+        }
       }
       audit(db, req.user.id, `claim_batch.${stage}`, 'claim_batch', bid, { batch_no: batch.batch_no });
     });

@@ -1,0 +1,89 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= batch.batch_no %></h1>
+    <p class="muted"><%= t('claims_batch.sent_at') %>: <%= String(batch.created_at || '').slice(0, 16).replace('T', ' ') %> · <span class="badge"><%= batch.status %></span></p>
+  </div>
+  <a class="btn btn-outline" href="/batches"><%= t('claims_batch.back') %></a>
+</div>
+
+<div class="grid cols-3">
+  <div class="stat"><div class="label"><%= t('deductions.applied') %></div><div class="value sm num"><%= formatEGP(deductionTotals.applied) %></div></div>
+  <div class="stat"><div class="label"><%= t('deductions.notice') %></div><div class="value sm num"><%= formatEGP(deductionTotals.notice) %></div></div>
+  <div class="stat"><div class="label"><%= t('deductions.refunded') %></div><div class="value sm num"><%= formatEGP(deductionTotals.refunded) %></div></div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3 style="margin:0 0 10px"><%= t('claims_batch.invoices') %></h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th><%= t('claims_list.invoice_no') %></th><th><%= t('claims_batch.service') %></th><th><%= t('claims_batch.member') %></th>
+        <th><%= t('claims_batch.gross') %></th><th><%= t('claims_batch.copay') %></th><th><%= t('claims_batch.net') %></th><th><%= t('claims_list.paid') %></th>
+      </tr></thead>
+      <tbody>
+        <% claims.forEach((c) => { %>
+        <tr>
+          <td class="num"><%= c.invoice_no || c.claim_no %></td>
+          <td><%= c.service_name %></td>
+          <td><%= c.member_name %></td>
+          <td class="num"><%= formatEGP(c.invoice_amount_piasters || c.unit_price_piasters || 0) %></td>
+          <td class="num"><%= formatEGP(c.patient_share_piasters) %></td>
+          <td class="num"><%= formatEGP(c.net_payable_piasters) %></td>
+          <td class="num"><%= formatEGP(c.paid_piasters) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small" style="margin:8px 0 0"><%= t('deductions.provider_read_only') %></p>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3 style="margin:0 0 10px"><%= t('deductions.title') %></h3>
+  <% if (!deductions.length) { %>
+    <div class="empty"><%= t('deductions.none') %></div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th><%= t('claims_list.invoice_no') %></th><th><%= t('deductions.type') %></th><th><%= t('deductions.amount') %></th>
+        <th><%= t('deductions.reason') %></th><th><%= t('approvals_list.status') %></th><th><%= t('deductions.respond') %></th>
+      </tr></thead>
+      <tbody>
+        <% deductions.forEach((d) => { %>
+        <tr>
+          <td class="num"><%= d.invoice_no || d.claim_no || '—' %></td>
+          <td><%= (deductionCategories[d.category] && deductionCategories[d.category].labelAr) || d.category %></td>
+          <td class="num"><%= formatEGP(d.amount_piasters) %></td>
+          <td class="small"><%= d.reason %></td>
+          <td><span class="badge <%= d.status === 'refunded' ? 'ok' : d.status === 'partially_refunded' ? 'info' : 'warn' %>"><%= deductionStatus[d.status] || d.status %></span></td>
+          <td>
+            <% if (d.status === 'with_provider') { %>
+              <form method="post" action="/batches/<%= batch.id %>/deductions/<%= d.id %>/respond" class="stack" style="gap:4px">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <select name="action">
+                  <option value="accept"><%= t('deductions.accept') %></option>
+                  <option value="reject"><%= t('deductions.reject') %></option>
+                </select>
+                <textarea name="response" rows="2" placeholder="<%= t('deductions.response_placeholder') %>"></textarea>
+                <button class="btn btn-primary btn-sm" type="submit"><%= t('deductions.send_to_claims') %></button>
+              </form>
+              <% if (d.category === 'documents') { %>
+                <a class="small" href="/documents?entity_type=claim&amp;entity_id=<%= d.claim_id %>"><%= t('deductions.upload_documents') %></a>
+              <% } %>
+            <% } else if (d.provider_action) { %>
+              <span class="small"><strong><%= d.provider_action === 'accept' ? t('deductions.accepted') : t('deductions.rejected') %></strong>
+              <% if (d.provider_response) { %><br><%= d.provider_response %><% } %></span>
+            <% } else { %>
+              <span class="muted small"><%= t('deductions.final_no_response') %></span>
+            <% } %>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

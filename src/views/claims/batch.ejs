@@ -97,4 +97,87 @@
     </table>
   </div>
 </div>
+
+<% if (stage === 'closed' || stage === 'paid' || deductions.length) { %>
+<div class="card" style="margin-top:14px">
+  <h3 style="margin:0 0 10px"><%= t('deductions.title') %></h3>
+  <div class="grid cols-3">
+    <div class="stat"><div class="label"><%= t('deductions.applied') %></div><div class="value sm num"><%= formatEGP(deductionTotals.applied) %></div></div>
+    <div class="stat"><div class="label"><%= t('deductions.notice') %></div><div class="value sm num"><%= formatEGP(deductionTotals.notice) %></div></div>
+    <div class="stat"><div class="label"><%= t('deductions.refunded') %></div><div class="value sm num"><%= formatEGP(deductionTotals.refunded) %></div></div>
+  </div>
+
+  <% if (deductions.length) { %>
+  <div class="table-wrap" style="margin-top:10px">
+    <table>
+      <thead><tr>
+        <th><%= t('claims_list.invoice_no') %></th><th><%= t('deductions.type') %></th><th><%= t('deductions.amount') %></th>
+        <th><%= t('deductions.reason') %></th><th><%= t('deductions.provider_response') %></th><th><%= t('approvals_list.status') %></th><th><%= t('deductions.decision') %></th>
+      </tr></thead>
+      <tbody>
+        <% deductions.forEach((d) => { %>
+        <tr>
+          <td class="num"><%= d.invoice_no || d.claim_no || '—' %></td>
+          <td><%= (deductionCategories[d.category] && deductionCategories[d.category].labelAr) || d.category %></td>
+          <td class="num"><%= formatEGP(d.amount_piasters) %></td>
+          <td class="small"><%= d.reason %></td>
+          <td class="small">
+            <% if (d.provider_action) { %>
+              <strong><%= d.provider_action === 'accept' ? t('deductions.accepted') : t('deductions.rejected') %></strong>
+              <% if (d.provider_response) { %><br><%= d.provider_response %><% } %>
+              <br><span class="muted"><%= d.responded_by_name || '' %></span>
+            <% } else if (d.status === 'with_provider') { %>
+              <span class="muted"><%= t('deductions.waiting_provider') %></span>
+            <% } else { %>
+              <span class="muted"><%= t('deductions.final_no_response') %></span>
+            <% } %>
+          </td>
+          <td><span class="badge <%= d.status === 'upheld' ? 'warn' : d.status === 'refunded' ? 'ok' : d.status === 'partially_refunded' ? 'info' : 'warn' %>"><%= deductionStatus[d.status] || d.status %></span></td>
+          <td>
+            <% if (d.status === 'with_claims') { %>
+              <form method="post" action="/claims/batch/<%= batch.id %>/deductions/<%= d.id %>/decide" class="stack" style="gap:4px">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <select name="decision">
+                  <option value="uphold"><%= t('deductions.uphold') %></option>
+                  <option value="refund"><%= t('deductions.refund_all') %></option>
+                  <option value="partial"><%= t('deductions.refund_part') %></option>
+                </select>
+                <input name="refund_amount" placeholder="<%= t('deductions.refund_amount') %>" inputmode="decimal">
+                <input name="note" placeholder="<%= t('deductions.note') %>">
+                <button class="btn btn-primary btn-sm" type="submit"><%= t('deductions.decide') %></button>
+              </form>
+            <% } else if (d.claims_decision) { %>
+              <span class="muted small"><%= d.claims_decision === 'uphold' ? t('deductions.uphold') : d.claims_decision === 'refund' ? t('deductions.refund_all') : t('deductions.refund_part') %>
+              <% if (Number(d.refund_piasters) > 0) { %> · <%= formatEGP(d.refund_piasters) %><% } %></span>
+            <% } else { %>—<% } %>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+
+  <% if (stage === 'closed') { %>
+  <form method="post" action="/claims/batch/<%= batch.id %>/deductions" class="actions-row" style="gap:8px;align-items:flex-end;margin-top:12px;flex-wrap:wrap">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label><span><%= t('claims_list.invoice_no') %></span>
+      <select name="claim_id">
+        <% claims.forEach((c) => { %><option value="<%= c.id %>"><%= c.invoice_no || c.claim_no %> — <%= formatEGP(c.net_payable_piasters) %></option><% }); %>
+      </select>
+    </label>
+    <label><span><%= t('deductions.type') %></span>
+      <select name="category">
+        <% Object.keys(deductionCategories).forEach((key) => { %><option value="<%= key %>"><%= deductionCategories[key].labelAr %></option><% }); %>
+      </select>
+    </label>
+    <label><span><%= t('deductions.amount') %></span><input name="amount" inputmode="decimal" required></label>
+    <label style="flex:1"><span><%= t('deductions.reason') %></span><input name="reason" required></label>
+    <button class="btn btn-primary" type="submit"><%= t('deductions.add') %></button>
+  </form>
+  <p class="muted small" style="margin:8px 0 0"><%= t('deductions.between_company_and_provider') %></p>
+  <% } %>
+</div>
+<% } %>
+
 <%- include('../partials/footer') %>
