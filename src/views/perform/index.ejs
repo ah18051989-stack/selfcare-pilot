@@ -22,99 +22,154 @@
   </div>
 <% } else { %>
 
-<div class="grid cols-2">
-  <div class="card">
-    <h3 style="margin:0 0 8px"><%= t('perform.encounter_code') %></h3>
-    <p class="muted small" style="margin:0 0 10px"><%= t('perform.ask_the_member_for_the_encounter_code_and_enter_it_her') %></p>
-    <form method="post" action="/perform/lookup" class="actions-row" style="gap:8px;align-items:center">
-      <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <input name="encounter_code" value="<%= search %>" placeholder="<%= t('perform.e_g_vis_2026_0001') %>" required style="flex:1">
-      <button class="btn btn-primary" type="submit"><%= t('perform.show_services') %></button>
-    </form>
-  </div>
-  <div class="card">
-    <div class="stat"><div class="label"><%= t('perform.services_waiting') %></div><div class="value"><%= open %></div></div>
-    <p class="muted small" style="margin:8px 0 0"><%= t('perform.only_services_that_belong_to_your_specialty_appear_here') %></p>
-  </div>
+<div class="card">
+  <h3 style="margin:0 0 6px"><%= t('perform.search_member_title') %></h3>
+  <p class="muted small" style="margin:0 0 10px"><%= t('perform.search_member_hint') %></p>
+  <form method="get" action="/perform" class="actions-row" style="gap:8px;align-items:center">
+    <input name="member_q" value="<%= term %>" placeholder="<%= t('perform.member_search_placeholder') %>" required style="flex:1" autofocus>
+    <button class="btn btn-primary" type="submit"><%= t('perform.search_member_title') %></button>
+  </form>
 </div>
 
-<% if (visit) { %>
-<div class="card" style="margin-top:14px">
-  <div class="actions-row" style="justify-content:space-between;align-items:center">
-    <div>
-      <strong><%= t('perform.encounter') %> <%= visit.visit_no %></strong>
-      <span class="muted"> · <%= visit.member_name %> · <%= visit.provider_name %> · <%= visit.visit_date %></span>
+<% if (visitFilter) { %>
+  <div class="card" style="margin-top:14px">
+    <div class="actions-row" style="justify-content:space-between;align-items:center">
+      <div>
+        <strong><%= t('perform.encounter') %> <%= visitFilter.visit_no %></strong>
+        <span class="muted"> · <%= visitFilter.visit_date %></span>
+      </div>
+      <a class="btn btn-outline" href="/perform"><%= t('perform.change_member') %></a>
     </div>
-    <a class="btn btn-outline" href="/perform"><%= t('perform.clear') %></a>
   </div>
-</div>
+<% } %>
+<% if (!member && !visitFilter && term.length >= 2) { %>
+  <div class="card" style="margin-top:14px">
+    <% if (!matches.length) { %>
+      <p class="muted" style="margin:0"><%= t('perform.no_member_found') %></p>
+    <% } else { %>
+      <table class="table">
+        <thead>
+          <tr>
+            <th><%= t('perform.member') %></th>
+            <th><%= t('perform.employee_no') %></th>
+            <th><%= t('perform.company') %></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% matches.forEach(function (m) { %>
+            <tr>
+              <td><strong><%= m.full_name %></strong></td>
+              <td class="code"><%= m.employee_no || '—' %></td>
+              <td><%= m.company_name || m.policy_no || '—' %></td>
+              <td><a class="btn btn-primary" href="/perform?member=<%= m.id %>"><%= t('perform.open_services') %></a></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    <% } %>
+  </div>
 <% } %>
 
-<div class="card" style="margin-top:14px">
-  <table class="table">
-    <thead>
-      <tr>
-        <th><%= t('perform.encounter') %></th>
-        <th><%= t('perform.member') %></th>
-        <th><%= t('perform.service') %></th>
-        <th><%= t('perform.approval') %></th>
-        <th><%= t('perform.state') %></th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <% if (!rows.length) { %>
-        <tr><td colspan="6" class="muted"><%= t('perform.no_services_waiting_enter_an_encounter_code_to_start') %></td></tr>
-      <% } %>
-      <% rows.forEach(function (row) { %>
+<% if (member) { %>
+  <div class="card" style="margin-top:14px">
+    <div class="actions-row" style="justify-content:space-between;align-items:center">
+      <div>
+        <strong><%= member.full_name %></strong>
+        <span class="muted"> · <%= t('perform.employee_no') %>: <%= member.employee_no || '—' %></span>
+        <span class="muted"> · <%= member.company_name || member.policy_no || '' %></span>
+      </div>
+      <a class="btn btn-outline" href="/perform"><%= t('perform.change_member') %></a>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <table class="table">
+      <thead>
         <tr>
-          <td>
-            <% if (row.visit_no) { %><strong><%= row.visit_no %></strong><br><span class="muted small"><%= row.visit_date %></span><% } else { %>—<% } %>
-          </td>
-          <td><%= row.member_name %></td>
-          <td><%= row.service_name %><br><span class="muted small"><%= row.service_code %> · <%= row.category %></span></td>
-          <td>
-            <span class="muted small"><%= row.request_no %></span><br>
-            <% if (row.status === 'approved') { %><span class="badge ok"><%= t('perform.approved') %></span>
-            <% } else { %><span class="badge warn"><%= t('perform.waiting_approval') %></span><% } %>
-          </td>
-          <td>
-            <% if (row.state === 'confirmed') { %>
-              <span class="badge ok"><%= t('ui.member_confirmed_receipt') %></span>
-              <div class="muted small"><%= String(row.member_confirmed_at || '').slice(0, 16).replace('T', ' ') %></div>
-            <% } else if (row.state === 'awaiting_member_confirmation') { %>
-              <span class="badge warn"><%= t('perform.delivered') %></span>
-              <div class="muted small"><%= row.delivered_by_name || '' %><%= row.delivered_at ? ' · ' + String(row.delivered_at).slice(0, 16).replace('T', ' ') : '' %></div>
-              <div class="muted small"><%= t('ui.waiting_for_member_confirmation') %></div>
-            <% } else if (row.state === 'received') { %>
-              <span class="badge warn"><%= t('perform.received') %></span>
-              <div class="muted small"><%= row.received_by_name || '' %> · <%= row.received_at %></div>
-            <% } else if (row.state === 'ready') { %>
-              <span class="badge"><%= t('perform.ready') %></span>
-            <% } else { %>
-              <span class="badge"><%= t('perform.waiting_approval') %></span>
-            <% } %>
-          </td>
-          <td class="actions-row" style="gap:6px">
-            <% if (row.state === 'ready') { %>
-              <form method="post" action="/perform/<%= row.id %>/receive">
-                <input type="hidden" name="_csrf" value="<%= csrf %>">
-                <button class="btn btn-outline" type="submit"><%= t('perform.receive') %></button>
-              </form>
-            <% } %>
-            <% if (row.state === 'ready' || row.state === 'received') { %>
-              <form method="post" action="/perform/<%= row.id %>/deliver">
-                <input type="hidden" name="_csrf" value="<%= csrf %>">
-                <div class="muted small"><%= t('perform.closes_at_contract_price') %></div>
-                <button class="btn btn-primary" type="submit"><%= t('perform.deliver') %></button>
-              </form>
-            <% } %>
-          </td>
+          <th><%= t('perform.encounter') %></th>
+          <th><%= t('perform.service') %></th>
+          <th><%= t('perform.approval') %></th>
+          <th><%= t('perform.steps') %></th>
+          <th></th>
         </tr>
-      <% }); %>
-    </tbody>
-  </table>
-</div>
+      </thead>
+      <tbody>
+        <% if (!rows.length) { %>
+          <tr><td colspan="5" class="muted"><%= t('perform.no_services_for_member') %></td></tr>
+        <% } %>
+        <% rows.forEach(function (row) { %>
+          <tr>
+            <td>
+              <% if (row.visit_no) { %><strong><%= row.visit_no %></strong><br><span class="muted small"><%= row.visit_date %></span><% } else { %>—<% } %>
+            </td>
+            <td><%= row.service_name %><br><span class="muted small"><%= row.service_code %> · <%= row.category %></span></td>
+            <td>
+              <span class="muted small"><%= row.request_no %></span><br>
+              <% if (row.status === 'approved') { %><span class="badge ok"><%= t('perform.approved') %></span>
+              <% } else { %><span class="badge warn"><%= t('perform.waiting_approval') %></span><% } %>
+            </td>
+            <td>
+              <% const twoSteps = Boolean(row.received_at || row.delivered_at || row.state === 'ready' || row.state === 'received'); %>
+              <% if (!twoSteps) { %>
+                <% if (row.state === 'awaiting_member_confirmation') { %>
+                  <span class="badge warn"><%= t('perform.delivered') %></span>
+                  <div class="muted small"><%= t('ui.waiting_for_member_confirmation') %></div>
+                <% } else if (row.state === 'rejected') { %>
+                  <span class="badge bad"><%= t('ui.rejected') %></span>
+                <% } else { %>
+                  <span class="badge"><%= t('perform.waiting_approval') %></span>
+                <% } %>
+              <% } else { %>
+                <div class="steps">
+                  <div class="step <%= row.received_at ? 'done' : 'current' %>">
+                    <span class="step-mark"><%= row.received_at ? '✓' : '1' %></span>
+                    <span class="step-body">
+                      <span class="step-label"><%= t('perform.step_receive') %></span>
+                      <% if (row.received_at) { %><span class="muted small"><%= row.received_by_name || '' %> · <%= String(row.received_at).slice(0, 16).replace('T', ' ') %></span><% } %>
+                    </span>
+                  </div>
+                  <div class="step <%= row.delivered_at ? 'done' : (row.received_at ? 'current' : '') %>">
+                    <span class="step-mark"><%= row.delivered_at ? '✓' : '2' %></span>
+                    <span class="step-body">
+                      <span class="step-label"><%= t('perform.step_deliver') %></span>
+                      <% if (row.delivered_at) { %><span class="muted small"><%= row.delivered_by_name || '' %> · <%= String(row.delivered_at).slice(0, 16).replace('T', ' ') %></span><% } %>
+                    </span>
+                  </div>
+                </div>
+                <% if (row.state === 'confirmed') { %>
+                  <div class="muted small"><%= t('ui.member_confirmed_receipt') %></div>
+                <% } else if (row.state === 'awaiting_member_confirmation') { %>
+                  <div class="muted small"><%= t('ui.waiting_for_member_confirmation') %></div>
+                <% } %>
+              <% } %>
+            </td>
+            <td class="actions-cell">
+              <% if (row.state === 'ready') { %>
+                <form method="post" action="/perform/<%= row.id %>/receive">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button class="btn btn-primary" type="submit"><%= t('perform.receive') %></button>
+                  <div class="muted small" style="margin-top:6px"><%= t('perform.reserved_hint') %></div>
+                </form>
+              <% } else if (row.state === 'received') { %>
+                <form method="post" action="/perform/<%= row.id %>/deliver">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button class="btn btn-primary" type="submit"><%= t('perform.deliver') %></button>
+                  <div class="muted small" style="margin-top:6px"><%= t('perform.closes_at_contract_price') %></div>
+                </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+<% } else if (!term || term.length < 2) { %>
+  <div class="card" style="margin-top:14px">
+    <p class="muted" style="margin:0"><%= t('perform.start_with_member') %></p>
+  </div>
+<% } %>
+
 <% } %>
 
 <%- include('../partials/footer') %>

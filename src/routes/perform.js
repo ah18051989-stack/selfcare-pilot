@@ -13,6 +13,7 @@ import { PERFORM_CATEGORIES, categoriesForProviderType, fulfilmentState, canPerf
 import { completeToothProcedure } from '../lib/dental.js';
 import { computeClaim, parseAmountToPiasters, formatEGP } from '../lib/money.js';
 import { refundDifference } from '../lib/ledger.js';
+import { searchMembers, memberInScope } from './visits.js';
 
 const labelOfType = (type) => PROVIDER_TYPES[type] || type;
 
@@ -44,13 +45,14 @@ export default function performRoutes(db) {
     return q.get(db, 'SELECT * FROM visits WHERE UPPER(visit_no) LIKE ?', `%${code}`) || null;
   };
 
-  const serviceRows = (provider, categories, visitId) => {
+  // الشاشة بتبدأ من المشترك: مفيش قائمة عامة بكل الطلبات. مقدم الخدمة بيدور على المشترك،
+  // وبعد ما يفتحه بيشوف طلبات المشترك ده بس، واللي من تخصصه بس.
+  const serviceRows = (provider, categories, filter) => {
     const marks = categories.map(() => '?').join(',');
     const params = [...categories];
-    // الطبيب هو اللي بيطلب الخدمة، والطلب بيدخل الموافقات عادي. هنا بنعرض الطلبات اللي لسه
-    // مستنية موافقة واللي اتوافق عليها، عشان مقدم الخدمة يشوف شغله من أول الطلب لحد التسليم.
-    let where = `ar.status IN ('pending','documents_requested','approved') AND s.category IN (${marks})`;
-    if (visitId) { where += ' AND ar.visit_id = ?'; params.push(visitId); }
+    let where = `ar.status IN ('pending','documents_requested','approved') AND s.category IN (${marks}) AND ar.member_id = ?`;
+    params.push(filter.memberId);
+    if (filter.visitId) { where += ' AND ar.visit_id = ?'; params.push(filter.visitId); }
     const rows = q.all(db, `SELECT ar.id, ar.request_no, ar.status, ar.received_at, ar.received_by, ar.delivered_at,
                                  ar.delivered_by, ar.visit_id, ar.created_at, ar.decided_at,
                                  s.name AS service_name, s.code AS service_code, s.category,
@@ -74,28 +76,33 @@ export default function performRoutes(db) {
 
   r.use(requireAuth);
 
-  // ===== قائمة الشغل + بحث بكود الكشف =====
+  // ===== الشاشة بتبدأ بالبحث عن المشترك، وبعد كده خدمات المشترك ده =====
   r.get('/perform', requirePerm('visits', 'view'), (req, res) => {
     const provider = actingProvider(req);
     // الأدمن بيشوف الشاشة من غير ما يختار مقدم خدمة: بنوريه الاختيار بدل 403
     if (!provider) {
       const providers = q.all(db, "SELECT id, name, type FROM providers WHERE active = 1 AND type IN ('scan','lab','hospital','clinic') ORDER BY type, name");
       return res.render('perform/index', {
-        title: 'Perform services', provider: null, categories: [], rows: [], visit: null, open: 0,
-        search: '', providerTypeLabel: '', providers,
+        title: 'Perform services', provider: null, categories: [], rows: [], member: null, matches: [],
+        term: '', open: 0, search: '', providerTypeLabel: '', providers, visitFilter: null,
       });
     }
     const categories = categoriesForProviderType(provider.type);
-    const visitId = req.query.visit ? Number(req.query.visit) : null;
-    const visit = visitId ? q.get(db, `SELECT v.*, m.full_name AS member_name, p.name AS provider_name
-                                       FROM visits v JOIN users m ON m.id = v.member_id
-                                       JOIN providers p ON p.id = v.provider_id
-                                       WHERE v.id = ?`, visitId) : null;
-    const rows = categories.length ? serviceRows(provider, categories, visit ? visit.id : null) : [];
-    const open = rows.filter((row) => row.state !== 'delivered').length;
+    const memberId = req.query.member ? Number(req.query.member) : null;
+    const term = String(req.query.member_q || '').trim().slice(0, 60);
+    // خانة بحث واحدة: رقم المشترك، اسم المشترك، أو رقم الزيارة. لو دخل رقم زيارة بنفتح الزيارة على طول.
+    const visit = (!memberId && term.length >= 4) ? findVisit(term) : null;
+    const resolvedMemberId = memberId || (visit ? visit.member_id : null);
+    const member = resolvedMemberId ? memberInScope(db, provider, resolvedMemberId) : null;
+    const matches = (!member && !visit && term.length >= 2) ? searchMembers(db, provider, term) : [];
+    const visitFilter = (visit && member && Number(visit.member_id) === Number(member.id)) ? visit : null;
+    const rows = (member && categories.length)
+      ? serviceRows(provider, categories, { memberId: member.id, visitId: visitFilter ? visitFilter.id : null })
+      : [];
+    const open = rows.filter((row) => row.state !== 'confirmed' && row.state !== 'awaiting_member_confirmation').length;
     res.render('perform/index', {
       title: 'Perform services',
-      provider, categories, rows, visit, open, providers: [],
+      provider, categories, rows, member, matches, term, open, providers: [], visitFilter,
       search: req.query.code || '',
       providerTypeLabel: labelOfType(provider.type),
     });
@@ -116,7 +123,7 @@ export default function performRoutes(db) {
       setFlash(db, req, `Encounter ${visit.visit_no} has no ${label} services for this provider.`, 'warn');
       return res.redirect('/perform');
     }
-    res.redirect(`/perform?visit=${visit.id}`);
+    res.redirect(`/perform?member=${visit.member_id}`);
   });
 
   const loadRequest = (id, provider) => {
@@ -137,9 +144,13 @@ export default function performRoutes(db) {
   r.post('/perform/:id/receive', requirePerm('visits', 'edit'), (req, res) => {
     const { provider } = requirePerformer(req);
     const row = loadRequest(req.params.id, provider);
+    if (row.received_by && Number(row.received_by) !== Number(req.user.id)) {
+      setFlash(db, req, `${row.service_name} is already reserved by another provider.`, 'warn');
+      return res.redirect(`/perform?member=${row.member_id}`);
+    }
     if (row.delivered_at) {
       setFlash(db, req, 'This service was already delivered.', 'warn');
-      return res.redirect(`/perform?visit=${row.visit_id || ''}`);
+      return res.redirect(`/perform?member=${row.member_id}`);
     }
     if (!row.received_at) {
       q.run(db, 'UPDATE approval_requests SET received_at = ?, received_by = ?, updated_at = ? WHERE id = ?',
@@ -152,16 +163,20 @@ export default function performRoutes(db) {
       });
     }
     setFlash(db, req, `${row.service_name} marked as received.`);
-    res.redirect(`/perform?visit=${row.visit_id || ''}`);
+    res.redirect(`/perform?member=${row.member_id}`);
   });
 
   // ===== سلّمت الخدمة للمشترك =====
   r.post('/perform/:id/deliver', requirePerm('visits', 'edit'), (req, res) => {
     const { provider } = requirePerformer(req);
     const row = loadRequest(req.params.id, provider);
+    if (row.received_by && Number(row.received_by) !== Number(req.user.id)) {
+      setFlash(db, req, `${row.service_name} is already reserved by another provider.`, 'warn');
+      return res.redirect(`/perform?member=${row.member_id}`);
+    }
     if (row.delivered_at) {
       setFlash(db, req, 'This service was already delivered.', 'warn');
-      return res.redirect(`/perform?visit=${row.visit_id || ''}`);
+      return res.redirect(`/perform?member=${row.member_id}`);
     }
     // ===== إغلاق الخدمة =====
     // مقدم الخدمة مابيحددش سعر خالص: الخدمة بتتقفل بالسعر اللي الطلب اتفتح بيه (سعر التعاقد وقت الطلب).
@@ -201,7 +216,7 @@ export default function performRoutes(db) {
       link: '/member/services',
     });
     setFlash(db, req, `${row.service_name} delivered to the member.`);
-    res.redirect(`/perform?visit=${row.visit_id || ''}`);
+    res.redirect(`/perform?member=${row.member_id}`);
   });
 
   return r;

@@ -488,7 +488,7 @@ const MEMBER_FROM = `FROM users u
 const MEMBER_SCOPE = `u.role = 'member' AND u.active = 1`;
 
 // بحث واحد بس: الرقم الوظيفي أو الاسم. النتيجة الأقرب للرقم بتيجي الأول، وبعدها اللي عالجتهم قبل كده.
-function searchMembers(db, provider, term) {
+export function searchMembers(db, provider, term) {
   const clean = String(term || '').trim();
   if (clean.length < 2) return [];
   const pid = provider ? Number(provider.id) : 0;
@@ -509,7 +509,7 @@ function searchMembers(db, provider, term) {
 }
 
 // عضو واحد جوه النطاق (للتحقق وقت الحفظ، من غير تحميل القائمة كلها)
-function memberInScope(db, provider, memberId) {
+export function memberInScope(db, provider, memberId) {
   return q.get(db, `SELECT ${MEMBER_FIELDS} ${MEMBER_FROM}
     WHERE u.id = ? AND ${MEMBER_SCOPE}`,
   provider.id, provider.id, provider.id, provider.id, memberId);

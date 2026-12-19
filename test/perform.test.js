@@ -99,10 +99,18 @@ test('the doctor requests services and each provider performs only its own categ
     const scanUser = new Client(app.base);
     await scanUser.login('admin@demo.local');
     scanUser.actAs(scan.id);
-    const queue = await scanUser.get('/perform');
-    assert.equal(queue.status, 200, 'the imaging centre opens the perform screen');
-    assert.match(queue.text, /RAD-MRI/, 'the imaging request is in its queue');
-    assert.ok(!queue.text.includes('LAB-CBC'), 'the lab request is not in the imaging queue');
+    // الشاشة بتبدأ بالبحث عن المشترك، مفيش قائمة عامة بكل الطلبات
+    const start = await scanUser.get('/perform');
+    assert.equal(start.status, 200, 'the imaging centre opens the perform screen');
+    assert.ok(!start.text.includes('RAD-MRI') && !start.text.includes('LAB-CBC'), 'no global queue of requests on the start screen');
+    const found = await scanUser.get('/perform?member_q=' + encodeURIComponent(member.full_name));
+    assert.match(found.text, new RegExp(member.full_name.split(' ')[0]), 'searching by name finds the member');
+    const byVisit = await scanUser.get('/perform?member_q=' + encodeURIComponent(q.get(app.db, 'SELECT visit_no FROM visits WHERE id = ?', visitId).visit_no));
+    assert.match(byVisit.text, /RAD-MRI/, 'the visit number opens that visit\'s services directly');
+    const queue = await scanUser.get('/perform?member=' + member.id);
+    assert.equal(queue.status, 200, 'the imaging centre opens the member');
+    assert.match(queue.text, /RAD-MRI/, 'the imaging request is in the member view');
+    assert.ok(!queue.text.includes('LAB-CBC'), 'the lab request is not in the imaging scope');
 
     // التحليل مش هيشوفه مركز الأشعة حتى لو دخل الكود
     const mriRequest = byCode['RAD-MRI'];
