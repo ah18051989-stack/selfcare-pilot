@@ -11,6 +11,7 @@ import { text, id, oneOf, HttpError } from '../lib/validate.js';
 import { docsFor } from './documents.js';
 import { claimPricingBrief } from '../lib/claims-advice.js';
 import { DEDUCTION_CATEGORIES, DEDUCTION_KEYS, DEDUCTION_STATUS, deductionsFor, deductionTotals, refreshBatchDeductions } from '../lib/deductions.js';
+import { openDue, refreshBatchTotals } from '../lib/settlement.js';
 
 const STATUS_LABEL = {
   received: 'Received (awaiting pricing)',
@@ -110,8 +111,9 @@ export default function claimsRoutes(db) {
       WHERE c.batch_id = ?
       ORDER BY c.batch_position, c.id`, bid);
     const deductions = deductionsFor(db, bid);
+    const due = q.get(db, 'SELECT * FROM settlement_dues WHERE batch_id = ?', bid);
     res.render('claims/batch', {
-      title: batch.batch_no, batch, claims, deductions, deductionTotals: deductionTotals(deductions),
+      title: batch.batch_no, batch, claims, deductions, due, deductionTotals: deductionTotals(deductions),
       deductionCategories: DEDUCTION_CATEGORIES, deductionStatus: DEDUCTION_STATUS,
       stage: batchStage(batch), totals: batchTotals(claims),
       stageActors: {
@@ -222,6 +224,9 @@ export default function claimsRoutes(db) {
       } else {
         q.run(db, `UPDATE claim_batches SET status = 'closed', financial_reviewed_by = ?, financial_reviewed_at = ?, closed_by = ?, closed_at = ?, under_payment_at = ?, updated_at = ? WHERE id = ?`,
           req.user.id, at, req.user.id, at, at, at, bid);
+        // القرار خلص: الباتش بيتحول للسداد لوحده بمستحق وتاريخ استحقاق
+        refreshBatchTotals(db, bid);
+        openDue(db, bid, req.user.id);
         const provider = q.get(db, 'SELECT provider_id FROM claim_batches WHERE id = ?', bid);
         if (provider) {
           notifyProvider(db, provider.provider_id, {

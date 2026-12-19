@@ -16,6 +16,43 @@
 
 <% if (canPay) { %>
 <div class="card">
+  <h2><%= t('payments.auto_queue') %></h2>
+  <p class="muted"><%= t('payments.auto_queue_hint') %></p>
+  <% if (!dues.length) { %>
+    <div class="empty"><%= t('payments.no_dues') %></div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th><%= t('payments.batch') %></th><th><%= t('role.provider') %></th><th><%= t('payments.amount_due') %></th>
+        <th><%= t('payments.due_date') %></th><th></th>
+      </tr></thead>
+      <tbody>
+        <% dues.forEach((d) => { %>
+        <tr>
+          <td class="num"><a href="/claims/batch/<%= d.batch_id %>"><%= d.batch_no %></a></td>
+          <td><%= d.provider_name %></td>
+          <td class="num"><strong><%= formatEGP(d.remaining_piasters || d.amount_piasters) %></strong></td>
+          <td class="num"><%= String(d.due_at || '').slice(0, 10) %></td>
+          <td>
+            <form method="post" action="/payments/dues/<%= d.id %>/pay" class="actions-row" style="gap:6px">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <select name="method">
+                <% Object.keys(METHODS).forEach((m) => { %><option value="<%= m %>"><%= METHODS[m] %></option><% }) %>
+              </select>
+              <input name="reference" placeholder="<%= t('payments.reference') %>" style="max-width:140px">
+              <button class="btn btn-primary btn-sm" type="submit"><%= t('payments.pay_now') %></button>
+            </form>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<div class="card">
   <h2><%= t('claims_detail.record_payment') %></h2>
   <form method="get" action="/payments" class="actions-row" style="margin-bottom:.8rem">
     <label style="flex:1;max-width:380px">

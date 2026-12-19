@@ -2,6 +2,7 @@
 // القرارات المحفوظة في /workspace/settlement-model.md — أي تغيير فيها يحتاج قرار من المستخدم.
 import { q, tx } from '../db/index.js';
 import { nextCode } from './codes.js';
+import { notifyProvider } from './notify.js';
 
 export const BATCH_STATUS = {
   draft: 'Draft',
@@ -88,7 +89,39 @@ export function maybeCloseBatch(db, batchId, userId) {
   q.run(db, `UPDATE claim_batches SET status = 'closed', reviewed_badge = 1, closed_by = ?, closed_at = ?,
              financial_reviewed_by = ?, financial_reviewed_at = ?, updated_at = ? WHERE id = ?`,
     userId, at, userId, at, at, batchId);
+  refreshBatchTotals(db, batchId);
+  openDue(db, batchId, userId);
   return { closed: true, batch: q.get(db, 'SELECT * FROM claim_batches WHERE id = ?', batchId) };
+}
+
+// ===== المستحق الآلي للسداد =====
+// أول ما قرار الكليمز يتقفل، المطالبة المجمعة بتتحول للسداد لوحدها: مستحق بتاريخ استحقاق
+// محسوب من تاريخ إرسال المطالبة + مدة الدورة اللي في العقد. مفيش خطوة يدوية في النص.
+export function openDue(db, batchId, userId) {
+  const batch = q.get(db, `SELECT cb.*, COALESCE(p.settlement_days, 60) AS settlement_days, p.name AS provider_name
+                          FROM claim_batches cb JOIN providers p ON p.id = cb.provider_id WHERE cb.id = ?`, batchId);
+  if (!batch) return null;
+  if (!['closed', 'settled'].includes(String(batch.status))) return null;
+  const existing = q.get(db, 'SELECT * FROM settlement_dues WHERE batch_id = ?', batchId);
+  if (existing) return existing;
+  const paid = Number(q.get(db, 'SELECT COALESCE(SUM(paid_piasters), 0) AS s FROM claims WHERE batch_id = ?', batchId)?.s || 0);
+  let payable = Number(batch.net_piasters || 0);
+  if (!payable) {
+    payable = Number(q.get(db, `SELECT COALESCE(SUM(COALESCE(invoice_amount_piasters, net_payable_piasters, 0)), 0) AS g
+                               FROM claims WHERE batch_id = ?`, batchId)?.g || 0);
+  }
+  const amount = Math.max(0, payable - paid);
+  const sentAt = batch.created_at ? new Date(batch.created_at).getTime() : Date.now();
+  const dueAt = new Date(sentAt + Number(batch.settlement_days || 60) * 86400000).toISOString();
+  const at = nowIso();
+  const res = q.run(db, `INSERT INTO settlement_dues (batch_id, provider_id, amount_piasters, due_at, status, created_at)
+                         VALUES (?,?,?,?, 'due', ?)`, batchId, batch.provider_id, amount, dueAt, at);
+  notifyProvider(db, batch.provider_id, {
+    title: `المطالبة المجمعة ${batch.batch_no} اتحولت للسداد`,
+    body: `قرار الكليمز اتقفل، والمستحق ${(amount / 100).toFixed(2)} EGP ميعاده ${dueAt.slice(0, 10)}.`,
+    link: '/settlement',
+  });
+  return q.get(db, 'SELECT * FROM settlement_dues WHERE id = ?', res.lastId);
 }
 
 // إعادة حساب إجماليات الباتش وتحديث حالته (بدون قفل)

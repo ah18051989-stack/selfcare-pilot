@@ -8,6 +8,7 @@ import { nowIso } from '../lib/dates.js';
 import { id, oneOf, HttpError } from '../lib/validate.js';
 
 import { providerBatchBrief } from '../lib/claims-advice.js';
+import { refreshBatchTotals } from '../lib/settlement.js';
 
 export const METHODS = { bank_transfer: 'Bank transfer', cheque: 'Cheque', cash: 'Cash' };
 
@@ -60,13 +61,68 @@ export default function paymentRoutes(db) {
       LEFT JOIN claims c ON c.provider_id = p.id AND c.status IN ('calculated','partially_paid')
       GROUP BY p.id HAVING COUNT(c.id) > 0
       ORDER BY due DESC`);
+    // طابور السداد التلقائي: مستحقات اتولدت لوحدها بعد قرار الكليمز
+    const dues = q.all(db, `SELECT d.*, cb.batch_no, cb.status AS batch_status, p.name AS provider_name,
+        (SELECT COUNT(*) FROM claims c WHERE c.batch_id = cb.id) AS claims_count,
+        (SELECT COALESCE(SUM(c.net_payable_piasters - c.paid_piasters), 0) FROM claims c WHERE c.batch_id = cb.id) AS remaining_piasters
+      FROM settlement_dues d
+      JOIN claim_batches cb ON cb.id = d.batch_id
+      JOIN providers p ON p.id = d.provider_id
+      WHERE d.status = 'due' ORDER BY d.due_at ASC, d.id ASC LIMIT 50`);
     res.render('payments/index', {
       title: 'Payments',
-      batches, payments, totals: totals || {}, providers: providerOptions(),
+      dues, batches, payments, totals: totals || {}, providers: providerOptions(),
       providerId, openClaims, dueByProvider, METHODS, CLAIM_LABEL,
       batchBrief: providerId ? providerBatchBrief(db, providerId) : null,
       canPay: req.user.role === 'claims',
     });
+  });
+
+
+  // ===== سداد المستحق الآلي: المطالبة المجمعة كلها بتتدفع مرة واحدة =====
+  r.post('/dues/:id/pay', requirePerm('payments', 'create'), (req, res) => {
+    if (req.user.role !== 'claims') throw new HttpError(403, 'Recording payments requires the Claims permission.');
+    const dueId = id(req.params.id, { field: 'payment due' });
+    const due = q.get(db, 'SELECT * FROM settlement_dues WHERE id = ?', dueId);
+    if (!due) throw new HttpError(404, 'The payment due does not exist.');
+    if (String(due.status) !== 'due') throw new HttpError(409, 'This consolidated claim is already paid.');
+    const batch = q.get(db, 'SELECT * FROM claim_batches WHERE id = ?', due.batch_id);
+    if (!batch) throw new HttpError(404, 'Consolidated claim not found.');
+    const method = oneOf(req.body.method, Object.keys(METHODS), { field: 'payment method' });
+    const reference = String(req.body.reference || '').trim().slice(0, 100) || null;
+    const note = String(req.body.note || '').trim().slice(0, 300) || null;
+    const claims = q.all(db, `SELECT * FROM claims WHERE batch_id = ? AND net_payable_piasters > paid_piasters
+                              ORDER BY batch_position, id`, due.batch_id);
+    if (!claims.length) throw new HttpError(409, 'Nothing is left to pay on this consolidated claim.');
+
+    const result = tx(db, () => {
+      const total = claims.reduce((sum, c) => sum + (Number(c.net_payable_piasters) - Number(c.paid_piasters)), 0);
+      const ins = q.run(db, `INSERT INTO payment_batches
+        (batch_no, provider_id, method, reference, note, total_piasters, claims_count, created_by, created_at)
+        VALUES (?,?,?,?,?,?,?,?,?)`,
+      'TMP-' + Date.now(), batch.provider_id, method, reference, note, total, claims.length, req.user.id, nowIso());
+      const batchNo = `PAY-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
+      q.run(db, 'UPDATE payment_batches SET batch_no = ? WHERE id = ?', batchNo, ins.lastId);
+      for (const c of claims) {
+        const remaining = Number(c.net_payable_piasters) - Number(c.paid_piasters);
+        q.run(db, `INSERT INTO payments (claim_id, amount_piasters, method, reference, note, batch_id, created_by, created_at)
+                   VALUES (?,?,?,?,?,?,?,?)`, c.id, remaining, method, reference, note, ins.lastId, req.user.id, nowIso());
+        q.run(db, "UPDATE claims SET paid_piasters = ?, status = 'paid', updated_at = ? WHERE id = ?",
+          Number(c.paid_piasters) + remaining, nowIso(), c.id);
+      }
+      q.run(db, "UPDATE settlement_dues SET status = 'paid', paid_at = ?, paid_by = ?, note = ? WHERE id = ?",
+        nowIso(), req.user.id, reference, due.id);
+      refreshBatchTotals(db, due.batch_id);
+      notifyProvider(db, batch.provider_id, {
+        title: `السداد اتنفذ على ${batch.batch_no}`,
+        body: `اتحول ${(total / 100).toFixed(2)} EGP (${METHODS[method]}) على المطالبة المجمعة.`,
+        link: '/settlement',
+      });
+      audit(db, req.user.id, 'settlement_due.paid', 'settlement_due', due.id, { batch_no: batch.batch_no, total });
+      return { total, batchNo };
+    });
+    setFlash(db, req, `تم سداد المطالبة المجمعة ${batch.batch_no} بمبلغ ${(result.total / 100).toFixed(2)} EGP.`);
+    res.redirect(303, '/payments');
   });
 
   r.post('/batch', requirePerm('payments', 'create'), (req, res) => {

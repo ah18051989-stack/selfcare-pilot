@@ -755,6 +755,21 @@ CREATE TABLE IF NOT EXISTS claim_deductions (
 CREATE INDEX IF NOT EXISTS idx_claim_deductions_batch ON claim_deductions(batch_id);
 CREATE INDEX IF NOT EXISTS idx_claim_deductions_claim ON claim_deductions(claim_id);
 
+-- ===== المستحق الآلي للسداد: بيتولد لوحده لما الكليمز تقفل قرار المطالبة المجمعة =====
+CREATE TABLE IF NOT EXISTS settlement_dues (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_id        INTEGER NOT NULL UNIQUE REFERENCES claim_batches(id) ON DELETE CASCADE,
+  provider_id     INTEGER NOT NULL REFERENCES providers(id),
+  amount_piasters INTEGER NOT NULL DEFAULT 0,
+  due_at          TEXT,
+  status          TEXT NOT NULL DEFAULT 'due',
+  paid_at         TEXT,
+  paid_by         INTEGER REFERENCES users(id),
+  note            TEXT,
+  created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_settlement_dues_status ON settlement_dues(status, due_at);
+
 -- ===== استعجال السداد: مقدم الخدمة بيطلبه في اليوم الستين، وبيوصل للشبكة الطبية =====
 CREATE TABLE IF NOT EXISTS settlement_escalations (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,

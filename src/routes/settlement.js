@@ -6,6 +6,7 @@ import { requireAuth, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
 import { audit, notify, notifyProvider, notifyRole } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
+import { openDue } from '../lib/settlement.js';
 import { parseAmountToPiasters } from '../lib/money.js';
 import { text, id, oneOf, HttpError } from '../lib/validate.js';
 import { providerScope } from '../lib/pricing.js';
@@ -60,6 +61,10 @@ export default function settlementRoutes(db) {
   // الاستحقاق بيتحسب من تاريخ إرسال المطالبة للكليمز + مدة الدورة اللي في العقد.
   r.get('/', (req, res) => {
     const scope = visibleProviders(db, req.user);
+    // أي مطالبة مجمعة اتقفل قرارها وملهاش مستحق لسه: بيتولد هنا مرة واحدة
+    q.all(db, `SELECT cb.id FROM claim_batches cb LEFT JOIN settlement_dues sd ON sd.batch_id = cb.id
+               WHERE sd.id IS NULL AND cb.status IN ('closed', 'settled') LIMIT 200`)
+      .forEach((row) => openDue(db, row.id, req.user.id));
     const where = scope ? `cb.provider_id IN (${scope.map(() => '?').join(',')})` : '1=1';
     const rows = q.all(db, `SELECT cb.*, p.name AS provider_name,
         COALESCE(p.settlement_days, 60) AS settlement_days,
@@ -69,8 +74,10 @@ export default function settlementRoutes(db) {
         (SELECT COALESCE(SUM(c.net_payable_piasters), 0) FROM claims c WHERE c.batch_id = cb.id) AS batch_net_piasters,
         (SELECT COALESCE(SUM(c.paid_piasters), 0) FROM claims c WHERE c.batch_id = cb.id) AS batch_paid_piasters,
         (SELECT e.id FROM settlement_escalations e WHERE e.batch_id = cb.id ORDER BY e.id DESC LIMIT 1) AS escalation_id,
-        (SELECT e.status FROM settlement_escalations e WHERE e.batch_id = cb.id ORDER BY e.id DESC LIMIT 1) AS escalation_status
+        (SELECT e.status FROM settlement_escalations e WHERE e.batch_id = cb.id ORDER BY e.id DESC LIMIT 1) AS escalation_status,
+        sd.status AS due_status, sd.due_at AS auto_due_at, sd.paid_at AS auto_paid_at
       FROM claim_batches cb JOIN providers p ON p.id = cb.provider_id
+      LEFT JOIN settlement_dues sd ON sd.batch_id = cb.id
       WHERE ${where} ORDER BY cb.created_at DESC, cb.id DESC LIMIT 100`, ...(scope || []));
 
     const now = Date.now();

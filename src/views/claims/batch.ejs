@@ -7,6 +7,16 @@
   <a class="btn btn-outline" href="/claims"><%= t('claims_batch.back') %></a>
 </div>
 
+<% if (due) { %>
+<div class="card" style="margin-top:14px">
+  <div class="section-title">
+    <h3 style="margin:0"><%= t('claims_batch.auto_due') %></h3>
+    <span class="badge <%= due.status === 'paid' ? 'ok' : 'warn' %>"><%= due.status === 'paid' ? t('claims_list.paid') : t('payments.amount_due') %></span>
+  </div>
+  <p class="muted" style="margin:6px 0 0"><%= t('claims_batch.auto_due_body', { date: String(batch.closed_at || batch.updated_at || '').slice(0, 10), amount: formatEGP(due.amount_piasters), due: String(due.due_at || '').slice(0, 10) }) %></p>
+</div>
+<% } %>
+
 <div class="grid cols-4">
   <div class="stat"><div class="label"><%= t('claims_batch.invoices') %></div><div class="value"><%= totals.invoiceCount %></div></div>
   <div class="stat"><div class="label"><%= t('claims_batch.gross') %></div><div class="value sm num"><%= formatEGP(totals.gross) %></div></div>

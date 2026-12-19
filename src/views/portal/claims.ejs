@@ -1,8 +1,8 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1><%= provider.name %> claims</h1>
-    <p class="muted">Every claim comes from an approved request. Pricing and payment happen in Claims, and you see what is due and what is paid.</p>
+    <h1><%= t('portal_claims.title', { provider: provider.name }) %></h1>
+    <p class="muted"><%= t('portal_claims.subtitle') %></p>
   </div>
 </div>
 
@@ -35,7 +35,7 @@
           <td class="num"><%= c.claim_no %></td>
           <td class="num"><%= c.request_no %></td>
           <td><%= c.member_name %></td>
-          <td><%= c.service_name %></td>
+          <td><%= serviceName(c) %></td>
           <td class="num"><%= c.invoice_amount_piasters ? formatEGP(c.invoice_amount_piasters) : '—' %></td>
           <td class="num"><%= formatEGP(c.net_payable_piasters) %></td>
           <td class="num"><%= formatEGP(c.paid_piasters) %></td>
