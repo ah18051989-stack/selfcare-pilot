@@ -122,6 +122,24 @@ export function createApp({ db, config }) {
   });
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
   app.use('/static', express.static(path.join(here, '..', 'public'), { maxAge: '1h' }));
+  // ===== Digital Asset Links لتطبيق الأندرويد (TWA) =====
+  // البصمة بتتقرأ من البيئة لو موجودة، وإلا البصمة المسجلة بتاعة keystore الإصدار.
+  app.get('/.well-known/assetlinks.json', (req, res) => {
+    const fromEnv = String(process.env.ANDROID_APP_FINGERPRINTS || '')
+      .split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
+    const fingerprints = fromEnv.length ? fromEnv : [
+      'EB:F1:75:55:B9:D1:CE:B1:9F:7A:F2:3D:00:72:65:B7:F7:ED:9C:13:BB:7E:80:D0:6B:A9:FC:A3:9B:34:FD:1A',
+    ];
+    res.type('application/json').send(JSON.stringify([{
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'com.elaraby.healthcare',
+        sha256_cert_fingerprints: fingerprints,
+      },
+    }], null, 2));
+  });
+
   app.use('/', pwaRoutes());
 
   // صفحة "صحّي المنصة" بتستضاف برّه المنصة، فمحتاجة تقرأ حالة /healthz من دومين تاني.
