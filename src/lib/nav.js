@@ -134,6 +134,7 @@ export function buildNav(db, user, currentPath = '') {
     groups.push({
       title: 'Network & Pricing', key: 'nav_group.network_pricing',
       items: [
+        { label: 'Network & Pricing', key: 'nav.network_and_pricing', href: '/admin/network', icon: 'tag' },
         { label: 'Network Providers', key: 'nav.network_providers', href: '/admin/providers', icon: 'building' },
         { label: 'Price Lists', key: 'nav.price_lists', href: '/admin/prices', icon: 'tag' },
         { label: 'Service Catalog', key: 'nav.service_catalog', href: '/admin/services', icon: 'list' },
@@ -186,6 +187,7 @@ export function buildNav(db, user, currentPath = '') {
     '/admin/users': ['users', 'view'],
     '/admin/providers': ['network', 'view'],
     '/admin/prices': ['prices', 'view'],
+    '/admin/network': ['network', 'view'],
     '/admin/services': ['catalog', 'view'],
     '/admin/audit': ['reports', 'view'],
     '/admin/assistant-log': ['reports', 'view'],

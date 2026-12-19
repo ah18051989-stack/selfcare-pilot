@@ -6,11 +6,12 @@ import { requirePerm, MODULES, LEVELS, LEVEL_LABEL, PRESETS, permsOf } from '../
 import { audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { SUBSCRIBER_TYPES, needsPrincipal } from '../lib/subscribers.js';
-import { parseAmountToPiasters, parsePercentToBps } from '../lib/money.js';
-import { PROVIDER_TYPES, PARENT_TYPES, priceListFor } from '../lib/pricing.js';
+import { parseAmountToPiasters, parsePercentToBps, computeClaim, formatEGP } from '../lib/money.js';
+import { PROVIDER_TYPES, PARENT_TYPES, priceListFor, effectivePrice } from '../lib/pricing.js';
 import { text, id, oneOf, email as emailV, password as passwordV, HttpError, safeBack } from '../lib/validate.js';
 import { listExchanges, engineName } from '../lib/assistant.js';
 import { providerNetworkBrief } from '../lib/network-advice.js';
+import { performerTypesFor } from '../lib/perform.js';
 
 const PROVIDER_ORDER = `CASE type WHEN 'hospital' THEN 0 WHEN 'clinic' THEN 1 WHEN 'scan' THEN 2
   WHEN 'lab' THEN 3 WHEN 'pharmacy' THEN 4 ELSE 5 END`;
@@ -486,6 +487,46 @@ export default function adminRoutes(db) {
   });
 
   // ===== Price lists =====
+
+  // ===== الشبكة والأسعار: خدمة واحدة × كل مقدم خدمة بيقدر يعملها =====
+  // بيعرض سعر العقد وسعر مقدم الخدمة (لو له سعر خاص) والسعر الفعلي اللي بيتحاسب عليه.
+  r.get('/network', requirePerm('network', 'view'), (req, res) => {
+    // أسعار مقدمي الخدمة التانيين تخص الإدارة، مش متاحة لحساب مقدم خدمة
+    if (req.user.role !== 'admin') throw new HttpError(403, 'Network pricing is available to the administration.');
+    const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
+    if (!services.length) {
+      return res.render('admin/network', { title: 'Network and pricing', services, service: null, rows: [], categories: [] });
+    }
+    const wanted = Number(req.query.service);
+    const service = services.find((x) => Number(x.id) === wanted) || services[0];
+    const types = performerTypesFor(service.category);
+    const providers = types.length
+      ? q.all(db, `SELECT * FROM providers WHERE active = 1 AND type IN (${types.map(() => '?').join(',')}) ORDER BY type, name`, ...types)
+      : [];
+    const rows = providers.map((provider) => {
+      const eff = effectivePrice(db, provider.id, service.id, service.contract_price_piasters);
+      const price = Number(eff.price);
+      const estimate = computeClaim({
+        invoicePiasters: price,
+        contractPricePiasters: price,
+        patientShareBps: service.patient_share_bps,
+        patientShareCapPiasters: service.patient_share_cap_piasters,
+        adminFeeBps: service.admin_fee_bps,
+      });
+      return {
+        provider, price, source: eff.source, item: eff.item,
+        diff: price - Number(service.contract_price_piasters),
+        patientShare: estimate.patientShare,
+        netPayable: estimate.netPayable,
+      };
+    });
+    const categories = [...new Set(services.map((x) => x.category))];
+    res.render('admin/network', {
+      title: 'Network and pricing', services, service, rows, categories, formatEGP,
+      PROVIDER_TYPES, performerTypesFor,
+    });
+  });
+
   r.get('/prices', requirePerm('prices', 'view'), (req, res) => {
     const providers = q.all(db, `SELECT * FROM providers ORDER BY active DESC, ${PROVIDER_ORDER}, name`);
     if (!providers.length) {

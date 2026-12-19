@@ -1,0 +1,70 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1><%= t('ui.network_and_pricing') %></h1>
+    <p class="muted"><%= t('ui.pick_a_service_to_see_every_provider_that_performs_it_and_what_it_costs') %></p>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="/admin/network" class="form-grid">
+    <label><span><%= t('ui.service') %></span>
+      <select name="service" onchange="this.form.submit()">
+        <% services.forEach((s) => { %>
+          <option value="<%= s.id %>" <%= Number(service.id) === Number(s.id) ? 'selected' : '' %>>
+            <%= s.name %> — <%= s.category %> (<%= s.code %>)
+          </option>
+        <% }) %>
+      </select>
+    </label>
+    <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.show') %></button></div>
+  </form>
+  <% if (service) { %>
+  <p class="hint">
+    <%= t('ui.contract_price') %>: <strong class="num"><%= formatEGP(service.contract_price_piasters) %></strong>
+    · <%= t('ui.performer_types') %>:
+    <strong><%= (performerTypesFor(service.category) || []).map((x) => t('provider_type.' + x)).join(' · ') || '—' %></strong>
+  </p>
+  <% } %>
+</div>
+
+<div class="card">
+  <h2><%= t('ui.providers_that_perform_this_service') %></h2>
+  <% if (!rows.length) { %>
+    <div class="empty"><%= t('ui.no_provider_is_set_up_to_perform_this_service_yet') %></div>
+  <% } else { %>
+  <table>
+    <thead>
+      <tr>
+        <th><%= t('ui.provider') %></th>
+        <th><%= t('ui.type') %></th>
+        <th><%= t('ui.price_source') %></th>
+        <th><%= t('ui.effective_price') %></th>
+        <th><%= t('ui.difference_from_contract') %></th>
+        <th><%= t('ui.patient_share') %></th>
+        <th><%= t('ui.net_payable') %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% rows.forEach((r) => { %>
+      <tr>
+        <td><%= r.provider.name %></td>
+        <td><%= t('provider_type.' + r.provider.type) %></td>
+        <td>
+          <% if (r.source === 'provider') { %><span class="badge ok"><%= t('ui.provider_price') %></span>
+          <% } else if (r.source === 'parent') { %><span class="badge"><%= t('ui.inherited_from_parent') %></span>
+          <% } else { %><span class="badge"><%= t('ui.contract_price') %></span><% } %>
+        </td>
+        <td class="num"><strong><%= formatEGP(r.price) %></strong></td>
+        <td class="num"><%= r.diff === 0 ? '—' : formatEGP(r.diff) %></td>
+        <td class="num"><%= formatEGP(r.patientShare) %></td>
+        <td class="num"><%= formatEGP(r.netPayable) %></td>
+        <td><a class="btn btn-outline btn-sm" href="/admin/prices?provider=<%= r.provider.id %>"><%= t('ui.edit_price') %></a></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>
