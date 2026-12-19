@@ -114,6 +114,46 @@ export function claimConfirmed(db, claimId) {
   return Boolean(row && row.delivered_at && row.member_confirmed_at);
 }
 
+// ===== مصدر واحد لأرقام مستحقات مقدم الخدمة =====
+// كل شاشة بتسأل الدالة دي: حجم التعامل، الصافي، المسدد، الاستقطاعات المؤكدة، والرصيد.
+// المرفوض خارج الحساب، والاستقطاع المؤكد بيتخصم، والباقي من الرد الجزئي كذلك.
+export function providerDues(db, providerId) {
+  const sums = q.get(db, `SELECT
+      COALESCE(SUM(COALESCE(c.invoice_amount_piasters, c.net_payable_piasters, 0)), 0) AS gross,
+      COALESCE(SUM(c.patient_share_piasters), 0) AS copay,
+      COALESCE(SUM(c.discount_piasters), 0) AS discount,
+      COALESCE(SUM(c.net_payable_piasters), 0) AS net,
+      COALESCE(SUM(c.paid_piasters), 0) AS paid,
+      COUNT(*) AS invoices
+    FROM claims c WHERE c.provider_id = ? AND c.status <> 'rejected'`, providerId) || {};
+  const deductions = q.get(db, `SELECT
+      COALESCE(SUM(CASE WHEN status = 'upheld' THEN amount_piasters
+                        WHEN status = 'partially_refunded' THEN amount_piasters - COALESCE(refund_piasters, 0)
+                        ELSE 0 END), 0) AS notice,
+      COALESCE(SUM(CASE WHEN status = 'refunded' THEN amount_piasters
+                        WHEN status = 'partially_refunded' THEN COALESCE(refund_piasters, 0)
+                        ELSE 0 END), 0) AS refunded
+    FROM claim_deductions WHERE provider_id = ?`, providerId) || {};
+  const openDue = q.get(db, `SELECT COALESCE(SUM(amount_piasters), 0) AS amount, COUNT(*) AS n
+                             FROM settlement_dues WHERE provider_id = ? AND status = 'due'`, providerId) || {};
+  const net = Number(sums.net || 0);
+  const paid = Number(sums.paid || 0);
+  const notice = Number(deductions.notice || 0);
+  return {
+    gross: Number(sums.gross || 0),
+    copay: Number(sums.copay || 0),
+    discount: Number(sums.discount || 0),
+    net,
+    paid,
+    invoices: Number(sums.invoices || 0),
+    deductionsNotice: notice,
+    deductionsRefunded: Number(deductions.refunded || 0),
+    balance: net - notice - paid,
+    openDue: Number(openDue.amount || 0),
+    openDueCount: Number(openDue.n || 0),
+  };
+}
+
 // ===== المستحق الآلي للسداد =====
 // أول ما قرار الكليمز يتقفل، المطالبة المجمعة بتتحول للسداد لوحدها: مستحق بتاريخ استحقاق
 // محسوب من تاريخ إرسال المطالبة + مدة الدورة اللي في العقد. مفيش خطوة يدوية في النص.

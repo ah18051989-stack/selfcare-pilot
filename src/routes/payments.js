@@ -8,7 +8,7 @@ import { nowIso } from '../lib/dates.js';
 import { id, oneOf, HttpError } from '../lib/validate.js';
 
 import { providerBatchBrief } from '../lib/claims-advice.js';
-import { refreshBatchTotals, unconfirmedClaims } from '../lib/settlement.js';
+import { refreshBatchTotals, unconfirmedClaims, providerDues } from '../lib/settlement.js';
 
 export const METHODS = { bank_transfer: 'Bank transfer', cheque: 'Cheque', cash: 'Cash' };
 
@@ -69,10 +69,15 @@ export default function paymentRoutes(db) {
       JOIN claim_batches cb ON cb.id = d.batch_id
       JOIN providers p ON p.id = d.provider_id
       WHERE d.status = 'due' ORDER BY d.due_at ASC, d.id ASC LIMIT 50`);
+    // نفس أرقام المستحقات من المصدر الواحد
+    const duesByProvider = dueByProvider.map((row) => {
+      const summary = providerDues(db, Number(row.id));
+      return { ...row, due: summary.balance, claims_count: summary.invoices, open_due: summary.openDue };
+    });
     res.render('payments/index', {
       title: 'Payments',
-      dues, batches, payments, totals: totals || {}, providers: providerOptions(),
-      providerId, openClaims, dueByProvider, METHODS, CLAIM_LABEL,
+      dues, duesByProvider, batches, payments, totals: totals || {}, providers: providerOptions(),
+      providerId, openClaims, dueByProvider: duesByProvider, METHODS, CLAIM_LABEL,
       batchBrief: providerId ? providerBatchBrief(db, providerId) : null,
       canPay: req.user.role === 'claims',
     });

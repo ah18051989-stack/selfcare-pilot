@@ -6,7 +6,7 @@ import { requireAuth, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
 import { audit, notify, notifyProvider, notifyRole } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
-import { openDue } from '../lib/settlement.js';
+import { openDue, providerDues } from '../lib/settlement.js';
 import { parseAmountToPiasters } from '../lib/money.js';
 import { text, id, oneOf, HttpError } from '../lib/validate.js';
 import { providerScope } from '../lib/pricing.js';
@@ -103,26 +103,19 @@ export default function settlementRoutes(db) {
     let dashboard = null;
     if (isProvider) {
       const pid = Number(req.user.provider_id);
-      const volume = q.get(db, `SELECT COALESCE(SUM(COALESCE(c.invoice_amount_piasters, c.unit_price_piasters, c.billable_piasters, 0)), 0) AS gross,
-                                      COALESCE(SUM(c.patient_share_piasters), 0) AS copay,
-                                      COALESCE(SUM(c.discount_piasters), 0) AS discount,
-                                      COALESCE(SUM(c.net_payable_piasters), 0) AS net,
-                                      COALESCE(SUM(c.paid_piasters), 0) AS paid,
-                                      COUNT(*) AS invoices
-                               FROM claims c WHERE c.provider_id = ? AND c.status <> 'rejected'`, pid) || {};
+      // مصدر واحد: نفس أرقام المستحقات في كل الشاشات
+      const dues = providerDues(db, pid);
+      const volume = { gross: dues.gross, copay: dues.copay, discount: dues.discount, net: dues.net, paid: dues.paid, invoices: dues.invoices };
       const settlements = q.all(db, `SELECT pm.*, c.claim_no, cb.batch_no FROM payments pm
                                      JOIN claims c ON c.id = pm.claim_id
                                      LEFT JOIN claim_batches cb ON cb.id = c.batch_id
                                      WHERE c.provider_id = ? ORDER BY pm.created_at DESC, pm.id DESC LIMIT 20`, pid);
-      const deductions = q.get(db, `SELECT COALESCE(SUM(CASE WHEN d.status = 'upheld' THEN d.amount_piasters
-                                        WHEN d.status = 'partially_refunded' THEN d.amount_piasters - d.refund_piasters ELSE 0 END), 0) AS notice,
-                                        COALESCE(SUM(CASE WHEN d.status = 'refunded' THEN d.amount_piasters
-                                        WHEN d.status = 'partially_refunded' THEN d.refund_piasters ELSE 0 END), 0) AS refunded
-                                 FROM claim_deductions d WHERE d.provider_id = ?`, pid) || {};
+      const deductions = { notice: dues.deductionsNotice, refunded: dues.deductionsRefunded };
       const underPayment = batches.filter((b) => String(b.status) !== 'settled');
       dashboard = {
         volume, settlements, deductions,
-        balance: Number(volume.net || 0) - Number(deductions.notice || 0) - Number(volume.paid || 0),
+        balance: dues.balance,
+        openDue: dues.openDue,
         underPaymentCount: underPayment.length,
         overdueCount: underPayment.filter((b) => b.overdue_days > 0).length,
       };
