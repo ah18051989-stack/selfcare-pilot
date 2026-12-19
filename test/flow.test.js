@@ -1310,7 +1310,7 @@ test('الصيدلية: تنبيه الصرف الحديث لنفس الدواء
   } finally { await app.close(); }
 });
 
-test('الصيدلية: الصرف لحساب الصيدلية بس، وكتالوج الأدوية متاح للكل', async () => {
+test('الصيدلية: الصرف لحساب الصيدلية بس، وكتالوج الأدوية عند الشبكة الطبية بس', async () => {
   const app = await boot();
   try {
     const drug = q.get(app.db, "SELECT * FROM drugs LIMIT 1");
@@ -1321,10 +1321,15 @@ test('الصيدلية: الصرف لحساب الصيدلية بس، وكتال
 
     const member = new Client(app.base);
     await member.login('member@demo.local');
+    // كتالوج الأدوية عند الشبكة الطبية بس
     const catalog = await member.get('/drugs');
-    assert.equal(catalog.status, 200);
-    assert.ok(catalog.text.includes(drug.code));
-    assert.ok(catalog.text.includes(drug.trade_name));
+    assert.equal(catalog.status, 403);
+    const adminClient = new Client(app.base);
+    await adminClient.login('admin@demo.local');
+    const adminCatalog = await adminClient.get('/drugs');
+    assert.equal(adminCatalog.status, 200);
+    assert.ok(adminCatalog.text.includes(drug.code));
+    assert.ok(adminCatalog.text.includes(drug.trade_name));
 
     const memberDispense = await member.get('/dispense');
     assert.equal(memberDispense.status, 403);

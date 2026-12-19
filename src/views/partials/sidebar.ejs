@@ -20,9 +20,14 @@
 %>
 <aside class="sidebar" id="sidebar">
   <nav class="side-nav">
-    <% nav.forEach((group) => { %>
-      <div class="side-group">
-        <div class="side-title"><%= t(group.key || group.title) %></div>
+    <% const anyActive = nav.some((g) => g.items.some((i) => i.active)); %>
+    <% nav.forEach((group, gi) => { %>
+      <% const open = group.items.some((i) => i.active) || (!anyActive && gi === 0); %>
+      <details class="side-group" <%= open ? 'open' : '' %>>
+        <summary class="side-title">
+          <span><%= t(group.key || group.title) %></span>
+          <svg class="side-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10l4 4 4-4"/></svg>
+        </summary>
         <% group.items.forEach((item) => { %>
           <a class="side-link <%= item.sub ? 'sub' : '' %> <%= item.active ? 'active' : '' %>" href="<%= item.href %>">
             <span class="side-ico">
@@ -34,7 +39,7 @@
             <% if (item.badge) { %><span class="side-badge"><%= item.badge %></span><% } %>
           </a>
         <% }) %>
-      </div>
+      </details>
     <% }) %>
   </nav>
   <div class="side-foot">

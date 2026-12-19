@@ -416,8 +416,9 @@ export default function portalRoutes(db) {
 
   r.get('/prices', (req, res) => {
     const { provider, parent, children } = context(req);
-    const rows = priceListFor(db, provider.id);
-    const inherited = parent ? priceListFor(db, parent.id).filter((p) => p.own) : [];
+    // مقدم الخدمة بيشوف أسعاره هو بس — مفيش أسعار مقدم خدمة تاني ولا كتالوج الشبكة
+    const rows = priceListFor(db, provider.id).filter((p) => p.own);
+    const inherited = [];
     res.render('portal/prices', {
       title: 'Price list', provider, parent, children, rows, inherited,
       PRICE_SOURCE_LABEL, PROVIDER_TYPES,

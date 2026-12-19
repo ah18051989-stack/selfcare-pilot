@@ -75,8 +75,8 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
     ];
     const uid = {};
     for (const [mail, name, role, emp, providerId, hashValue] of users) {
-      const r = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, provider_id, created_at)
-                           VALUES (?,?,?,?,?,?,?)`, mail, hashValue, name, role, emp, providerId, daysAgo(30, 8));
+      const r = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, provider_id, locale, created_at)
+                           VALUES (?,?,?,?,?,?,?,?)`, mail, hashValue, name, role, emp, providerId, 'en', daysAgo(30, 8));
       uid[role] = uid[role] || r.lastId;
       uid[mail] = r.lastId;
     }

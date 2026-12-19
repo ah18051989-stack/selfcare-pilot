@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS users (
   provider_id   INTEGER REFERENCES providers(id),
   policy_id     INTEGER REFERENCES policies(id),
   gender        TEXT CHECK (gender IN ('male','female')),
-  locale        TEXT NOT NULL DEFAULT 'en' CHECK (locale IN ('en','ar')),
+  locale        TEXT NOT NULL DEFAULT 'ar' CHECK (locale IN ('en','ar')),
   permissions   TEXT,
   active        INTEGER NOT NULL DEFAULT 1,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))

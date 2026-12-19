@@ -236,7 +236,14 @@ legend { font-weight: 700; font-size: .88rem; padding: 0 .4rem; }
   max-height: calc(100vh - 57px); overflow-y: auto;
 }
 .side-nav { display: flex; flex-direction: column; gap: .9rem; }
-.side-title { font-size: .72rem; color: var(--muted); font-weight: 700; padding: .1rem .55rem .3rem; }
+.side-group { border-radius: 8px; }
+.side-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: .72rem; color: var(--muted); font-weight: 700; padding: .35rem .55rem; cursor: pointer; list-style: none; border-radius: 8px; }
+.side-title::-webkit-details-marker { display: none; }
+.side-title:hover { background: var(--brand-soft); color: var(--brand); }
+.side-chev { transition: transform .18s ease; opacity: .75; }
+.side-group[open] > .side-title .side-chev { transform: rotate(180deg); }
+.side-group[open] > .side-title { color: var(--ink); }
+.side-group + .side-group { margin-top: 2px; }
 .side-link {
   display: flex; align-items: center; gap: .55rem; padding: .5rem .55rem;
   border-radius: 10px; color: #2b3d46; font-size: .92rem; font-weight: 600;

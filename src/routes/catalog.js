@@ -1,15 +1,24 @@
 import express from 'express';
 import { q } from '../db/index.js';
 import { requireAuth } from '../lib/auth.js';
-import { requirePerm } from '../lib/perms.js';
+import { requirePerm, can } from '../lib/perms.js';
 import { effectivePrice } from '../lib/pricing.js';
 import { dictionaryBrief } from '../lib/network-advice.js';
+import { HttpError } from '../lib/validate.js';
+
+// منصة الشبكة الطبية = الأدمن أو حساب عنده موديول الشبكة
+const isNetworkPortal = (user) => Boolean(user) && user.role !== 'provider' && user.role !== 'member' && (user.role === 'admin' || can(user, 'network'));
 
 // Service catalog: one shared view for every account, showing the provider price when the account is a provider
 export default function catalogRoutes(db) {
   const r = express.Router();
   r.use(requireAuth);
   r.use(requirePerm('catalog', 'view'));
+  // الكتالوجات (خدمات وأدوية) بتاعة منصة الشبكة الطبية بس
+  r.use((req, res, next) => {
+    if (!isNetworkPortal(req.user)) throw new HttpError(403, 'The catalogs belong to the medical network portal.');
+    next();
+  });
 
   r.get('/', (req, res) => {
     const search = String(req.query.q || '').trim();

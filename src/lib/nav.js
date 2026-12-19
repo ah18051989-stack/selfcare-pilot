@@ -23,9 +23,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'My Encounters', key: 'nav.my_encounters', href: '/visits', icon: 'clipboard' },
         { label: 'My Dispenses', key: 'nav.my_dispenses', href: '/member/dispenses', icon: 'pill' },
         { label: 'Service Confirmation', key: 'nav.service_confirmation', href: '/member/services', icon: 'check' },
-        { label: 'Drug Catalog', key: 'nav.drug_catalog', href: '/drugs', icon: 'list' },
         { label: 'Documents', key: 'nav.documents', href: '/documents', icon: 'doc' },
-        { label: 'Service Catalog', key: 'nav.service_catalog', href: '/catalog', icon: 'list' },
         // حدود التغطية بتظهر بس لو صاحب الوثيقة منح المشترك الصلاحية
         ...(Number(user.show_coverage_limits) ? [{ label: 'Coverage Limits', key: 'nav.coverage_limits', href: '/member/limits', icon: 'shield' }] : []),
       ],
@@ -39,7 +37,6 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'Pre-Approvals', key: 'nav.pre_approvals', href: '/preauth', icon: 'shield', sub: true },
         { label: 'Encounters', key: 'nav.encounters', href: '/visits', icon: 'clipboard' },
         { label: 'Documents', key: 'nav.documents', href: '/documents', icon: 'doc' },
-        { label: 'Service Catalog', key: 'nav.service_catalog', href: '/catalog', icon: 'list' },
       ],
     });
   } else if (user.role === 'claims') {
@@ -50,11 +47,9 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'Claims', key: 'nav.claims', href: '/claims', icon: 'wallet', exact: true, badge: pending || null },
         { label: 'Encounters', key: 'nav.encounters', href: '/visits', icon: 'clipboard' },
         { label: 'Dispensing', key: 'nav.dispensing', href: '/dispense', icon: 'pill' },
-        { label: 'Drug Catalog', key: 'nav.drug_catalog', href: '/drugs', icon: 'list' },
         { label: 'Settlement', key: 'nav.settlement', href: '/settlement', icon: 'cash' },
         { label: 'Payments', key: 'nav.payments', href: '/payments', icon: 'cash' },
         { label: 'Documents', key: 'nav.documents', href: '/documents', icon: 'doc' },
-        { label: 'Service Catalog', key: 'nav.service_catalog', href: '/catalog', icon: 'list' },
       ],
     });
   } else if (user.role === 'provider') {
@@ -67,7 +62,6 @@ export function buildNav(db, user, currentPath = '') {
           { label: 'Overview', key: 'nav.overview', href: '/portal', icon: 'home', exact: true },
           { label: 'Dispenses', key: 'nav.dispenses', href: '/dispense', icon: 'pill', badge: pendingRx || null },
           { label: 'New Dispense', key: 'nav.new_dispense', href: '/dispense/new', icon: 'plus' },
-          { label: 'Drug Catalog', key: 'nav.drug_catalog', href: '/drugs', icon: 'list' },
           { label: 'Claims', key: 'nav.claims', href: '/portal/claims', icon: 'wallet' },
           { label: 'Payments', key: 'nav.payments', href: '/portal/payments', icon: 'cash' },
           { label: 'Documents', key: 'nav.documents', href: '/documents', icon: 'doc' },
@@ -120,7 +114,6 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'Encounters', key: 'nav.encounters', href: '/visits', icon: 'clipboard' },
         { label: 'Dispensing', key: 'nav.dispensing', href: '/dispense', icon: 'pill' },
         { label: 'Perform Services', key: 'nav.perform_services', href: '/perform', icon: 'check' },
-        { label: 'Drug Catalog', key: 'nav.drug_catalog', href: '/drugs', icon: 'list' },
         { label: 'Users & Permissions', key: 'nav.users_permissions', href: '/admin/users', icon: 'users' },
         { label: 'Companies & Policies', key: 'nav.companies_policies', href: '/admin/policies', icon: 'shield' },
         { label: 'Documents', key: 'nav.documents', href: '/documents', icon: 'doc' },
@@ -141,6 +134,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'Network Providers', key: 'nav.network_providers', href: '/admin/providers', icon: 'building' },
         { label: 'Price Lists', key: 'nav.price_lists', href: '/admin/prices', icon: 'tag' },
         { label: 'Service Catalog', key: 'nav.service_catalog', href: '/admin/services', icon: 'list' },
+        { label: 'Drug Catalog', key: 'nav.drug_catalog', href: '/drugs', icon: 'pill' },
         { label: 'Payments', key: 'nav.payments', href: '/payments', icon: 'cash' },
       ],
     });
@@ -155,6 +149,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'Network Providers', key: 'nav.network_providers', href: '/admin/providers', icon: 'building' },
         { label: 'Price Lists', key: 'nav.price_lists', href: '/admin/prices', icon: 'tag' },
         { label: 'Service Catalog', key: 'nav.service_catalog', href: '/admin/services', icon: 'list' },
+        { label: 'Drug Catalog', key: 'nav.drug_catalog', href: '/drugs', icon: 'pill' },
         { label: 'Users & Permissions', key: 'nav.users_permissions', href: '/admin/users', icon: 'users' },
         { label: 'Audit Log', key: 'nav.audit_log', href: '/admin/audit', icon: 'chart' },
         { label: 'Assistant Transcripts', key: 'nav.assistant_transcripts', href: '/admin/assistant-log', icon: 'spark' },
@@ -191,7 +186,9 @@ export function buildNav(db, user, currentPath = '') {
     '/admin/providers': ['network', 'view'],
     '/admin/prices': ['prices', 'view'],
     '/admin/network': ['network', 'view'],
-    '/admin/services': ['catalog', 'view'],
+    '/admin/services': ['network', 'view'],
+    '/drugs': ['network', 'view'],
+    '/catalog': ['network', 'view'],
     '/admin/audit': ['reports', 'view'],
     '/admin/assistant-log': ['reports', 'view'],
   };

@@ -2,7 +2,7 @@ import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
-import { requirePerm } from '../lib/perms.js';
+import { requirePerm, can } from '../lib/perms.js';
 import { formatEGP } from '../lib/money.js';
 import { id, HttpError } from '../lib/validate.js';
 import { searchDrugs, loadDrug, lineShare, computePack, packLabel, DRUG_FORMS, PACK_TYPES, UNIT_LABELS } from '../lib/drugs.js';
@@ -35,6 +35,8 @@ export default function pharmacyRoutes(db) {
 
   // ===== Drug catalog (available to every account) =====
   r.get('/drugs', requirePerm('catalog', 'view'), (req, res) => {
+    // كتالوج الأدوية عند الشبكة الطبية بس
+    if (!(req.user.role === 'admin' || (req.user.role !== 'provider' && req.user.role !== 'member' && can(req.user, 'network')))) throw new HttpError(403, 'The drug catalog belongs to the medical network portal.');
     const term = String(req.query.q || '').trim();
     const rows = searchDrugs(db, term).map((d) => {
       const { unitShare } = lineShare(d, 1, loadingOf(req));
