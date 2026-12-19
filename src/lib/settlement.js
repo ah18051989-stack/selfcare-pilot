@@ -98,16 +98,19 @@ export function maybeCloseBatch(db, batchId, userId) {
 // أول ما قرار الكليمز يتقفل، المطالبة المجمعة بتتحول للسداد لوحدها: مستحق بتاريخ استحقاق
 // محسوب من تاريخ إرسال المطالبة + مدة الدورة اللي في العقد. مفيش خطوة يدوية في النص.
 export function openDue(db, batchId, userId) {
+  const existing = q.get(db, 'SELECT * FROM settlement_dues WHERE batch_id = ?', batchId);
+  if (existing) return existing;
+  const pre = q.get(db, 'SELECT status FROM claim_batches WHERE id = ?', batchId);
+  if (!pre || !['closed', 'settled'].includes(String(pre.status))) return null;
+  // المستحق بيتحسب على الصافي بعد الرسوم، فبنضمن إن إجماليات الباتش محدثة قبل الحساب
+  refreshBatchTotals(db, batchId);
   const batch = q.get(db, `SELECT cb.*, COALESCE(p.settlement_days, 60) AS settlement_days, p.name AS provider_name
                           FROM claim_batches cb JOIN providers p ON p.id = cb.provider_id WHERE cb.id = ?`, batchId);
   if (!batch) return null;
-  if (!['closed', 'settled'].includes(String(batch.status))) return null;
-  const existing = q.get(db, 'SELECT * FROM settlement_dues WHERE batch_id = ?', batchId);
-  if (existing) return existing;
   const paid = Number(q.get(db, 'SELECT COALESCE(SUM(paid_piasters), 0) AS s FROM claims WHERE batch_id = ?', batchId)?.s || 0);
   let payable = Number(batch.net_piasters || 0);
   if (!payable) {
-    payable = Number(q.get(db, `SELECT COALESCE(SUM(COALESCE(invoice_amount_piasters, net_payable_piasters, 0)), 0) AS g
+    payable = Number(q.get(db, `SELECT COALESCE(SUM(COALESCE(net_payable_piasters, invoice_amount_piasters, 0)), 0) AS g
                                FROM claims WHERE batch_id = ?`, batchId)?.g || 0);
   }
   const amount = Math.max(0, payable - paid);
