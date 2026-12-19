@@ -14,6 +14,7 @@ import { text, id, HttpError } from '../lib/validate.js';
 import { msgFor } from '../i18n/index.js';
 import { nextServiceCode } from '../lib/codes.js';
 import { chargeEstimate } from '../lib/ledger.js';
+import { coverageByService } from '../lib/coverage-usage.js';
 
 const STATUS_LABEL = {
   pending: 'Under review',
@@ -33,11 +34,7 @@ function limitsForMember(db, user, policy) {
     if (c.scope === 'service' && c.service_id) byService.set(Number(c.service_id), c);
     else if (c.scope === 'category' && c.category) byCategory.set(String(c.category), c);
   }
-  const year = new Date().getUTCFullYear();
-  const usage = q.all(db, `SELECT service_id, COUNT(*) AS used FROM approval_requests
-    WHERE member_id = ? AND status <> 'rejected' AND created_at >= ?
-    GROUP BY service_id`, user.id, year + '-01-01');
-  const used = new Map(usage.map((u) => [Number(u.service_id), Number(u.used)]));
+  const usage = coverageByService(db, { memberId: user.id });
   return services.map((s) => {
     const rule = byService.get(Number(s.id)) || byCategory.get(String(s.category)) || null;
     return {
@@ -47,7 +44,8 @@ function limitsForMember(db, user, policy) {
       covered: rule ? rule.coverage === 'covered' : true,
       note: rule ? rule.note : null,
       annual_limit: s.annual_limit_count === null || s.annual_limit_count === undefined ? null : Number(s.annual_limit_count),
-      used: used.get(Number(s.id)) || 0,
+      used: (usage.get(Number(s.id)) || {}).claims || 0,
+      consumed: (usage.get(Number(s.id)) || {}).consumed || 0,
       patient_share_bps: Number(s.patient_share_bps || 0),
     };
   });

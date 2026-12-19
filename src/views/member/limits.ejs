@@ -17,6 +17,7 @@
           <th><%= t('member_limits.coverage') %></th>
           <th><%= t('member_limits.annual_limit') %></th>
           <th><%= t('member_limits.used') %></th>
+          <th><%= t('member_limits.consumed') %></th>
         </tr>
       </thead>
       <tbody>
@@ -28,6 +29,7 @@
             <% if (r.note) { %><br><small class="muted"><%= r.note %></small><% } %></td>
           <td class="num"><%= r.annual_limit === null ? t('member_limits.no_limit') : r.annual_limit %></td>
           <td class="num"><%= r.used %></td>
+          <td class="num"><%= formatEGP(r.consumed) %></td>
         </tr>
         <% }) %>
       </tbody>
