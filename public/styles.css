@@ -165,7 +165,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 input[dir="ltr"], .ltr { direction: ltr; text-align: left; }
 textarea { min-height: 100px; resize: vertical; }
 .form-grid { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.form-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
+.form-actions { display: flex; align-items: flex-start; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
 fieldset { border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; }
 legend { font-weight: 700; font-size: .88rem; padding: 0 .4rem; }
 .hint { font-size: .8rem; color: var(--muted); font-weight: 400; }
