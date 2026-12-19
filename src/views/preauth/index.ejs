@@ -108,13 +108,10 @@
           },
         }) %>
     </label>
-    <label><span><%= t('portal_new-request.notes_optional') %></span><input name="notes" maxlength="500" placeholder="<%= t('ui.ph_example_dept_head') %>"></label>
+    <label><span><%= t('portal_new-request.notes_optional') %></span><input name="notes" maxlength="500"></label>
 
     <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.issue_approval') %></button></div>
-    <p class="hint">
-      Chronic recurring approval: you set the dispenses per month and the system calculates the total quantity from the approval period
-      (months × dispenses). Example: 6 months × one monthly dispense = 6 dispenses.
-    </p>
+    <p class="hint"><%= t('preauth.chronic_hint') %></p>
   </form>
 </div>
 <% } %>

@@ -1486,7 +1486,6 @@ export default {
   'ui.ph_example_chronic': 'e.g. Chronic hypertension — monthly prescription for 6 months',
   'ui.ph_example_claim_review': 'e.g. Claim INV-2026-0731 needs a price review',
   'ui.ph_example_ct_report': 'e.g. CT scan report',
-  'ui.ph_example_dept_head': 'e.g. Approved by the department head',
   'ui.ph_example_dispense': 'e.g.: Monthly dispense with usage instructions',
   'ui.ph_example_exclusion': 'e.g. Immunology therapy is excluded from this plan.',
   'ui.ph_example_invoice_reason': 'e.g. The invoice is unsigned, or the service does not match the approval.',
@@ -1586,4 +1585,5 @@ export default {
   'price_adjust.changed_by': 'Changed by',
   'price_adjust.contract_price': 'general contract price',
   'price_adjust.not_retroactive': 'Not retroactive: requests raised before the change keep their price; only new requests use the new one.',
+  'preauth.chronic_hint': 'Chronic recurring approval: you set the dispenses per month and the system calculates the total quantity from the approval period (months × dispenses). Example: 6 months × one monthly dispense = 6 dispenses.',
 };
