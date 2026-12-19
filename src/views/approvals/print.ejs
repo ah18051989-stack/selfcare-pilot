@@ -36,7 +36,7 @@
 <% if (request.decision_reason) { %>
 <div class="print-block">
   <h2><%= t('print.decision') %></h2>
-  <p><%= request.decision_reason %></p>
+  <p><%= reasonText(request) %></p>
 </div>
 <% } %>
 

@@ -8,6 +8,7 @@ import { unreadCount } from './lib/notify.js';
 import { buildNav } from './lib/nav.js';
 import { can, MODULES, LEVEL_LABEL, permsOf, PRESETS } from './lib/perms.js';
 import { makeT, makeMsg, localeOf, dirOf, normalizeLocale, LOCALE_LABEL, LOCALES, LOCALE_COOKIE, DEFAULT_GUEST_LOCALE } from './i18n/index.js';
+import { localizedReason } from './lib/reasons.js';
 import { fieldLabel } from './i18n/field-labels.js';
 import { formatEGP, formatPct } from './lib/money.js';
 import { formatDate, formatDateTime } from './lib/dates.js';
@@ -221,6 +222,8 @@ export function createApp({ db, config }) {
       : normalizeLocale(cookieLang || DEFAULT_GUEST_LOCALE);
     req.locale = locale;
     const t = makeT(locale);
+    // سبب القرار بيتعرض بلغة الواجهة (السجل الإنجليزي بيفضل زي ما هو في قاعدة البيانات)
+    res.locals.reasonText = (row) => localizedReason(t, row);
     res.locals.locale = locale;
     res.locals.dir = dirOf(locale);
     res.locals.t = t;

@@ -33,7 +33,7 @@
         <dt><%= t('approvals_detail.decision') %></dt><dd><span class="badge <%= tone(request.status) %>"><%= statusLabel(request.status) %></span></dd>
         <dt>By</dt><dd><%= request.decided_by_name || '—' %></dd>
         <dt><%= t('approvals_list.date') %></dt><dd class="num"><%= formatDateTime(request.decided_at) %></dd>
-        <% if (request.decision_reason) { %><dt><%= t('approvals_detail.notes') %></dt><dd><%= request.decision_reason %></dd><% } %>
+        <% if (request.decision_reason) { %><dt><%= t('approvals_detail.notes') %></dt><dd><%= reasonText(request) %></dd><% } %>
       </dl>
     <% } else { %>
       <p class="muted"><%= t('member_request-detail.the_request_is_still_awaiting_approvals_') %></p>

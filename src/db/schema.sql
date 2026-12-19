@@ -178,6 +178,8 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   -- تأكيد المشترك من منصته إنه استلم الخدمة
   member_confirmed_at         TEXT,
   member_confirmed_by         INTEGER REFERENCES users(id),
+  decision_reason_key         TEXT,
+  decision_reason_args        TEXT,
   created_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   updated_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );

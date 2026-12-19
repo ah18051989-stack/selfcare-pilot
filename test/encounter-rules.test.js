@@ -252,3 +252,34 @@ test('encounter rules: the coverage decision shows on the claim page too', async
     assert.ok(page.text.includes('Free follow-up'), 'the claim page shows the coverage decision');
   } finally { await app.close(); }
 });
+
+test('encounter rules: a service bound to another diagnosis goes to review, and the reason reads in Arabic on the encounter', async () => {
+  const app = await boot();
+  try {
+    const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
+    const service = q.get(app.db, "SELECT * FROM services WHERE code = 'CONSULT-01'");
+    q.run(app.db, "UPDATE services SET approval_mode = 'auto_approve' WHERE id = ?", service.id);
+    q.run(app.db, "INSERT INTO service_diagnoses (service_id, code, mode) VALUES (?, 'M54.5', 'allow')", service.id);
+
+    // الواجهة عربي للمستخدم ده، والسجل بيفضل إنجليزي
+    q.run(app.db, "UPDATE users SET locale = 'ar' WHERE email = 'hospital@demo.local'");
+    const hospital = new Client(app.base);
+    await hospital.login('hospital@demo.local', PROVIDER_PASSWORD);
+    const made = await openVisit(hospital, {
+      memberId: member.id, serviceIds: [service.id], specialty: specialtyId(app.db, 'Internal Medicine'),
+    });
+    assert.equal(made.status, 303);
+
+    const visit = q.get(app.db, 'SELECT * FROM visits ORDER BY id DESC LIMIT 1');
+    const request = q.get(app.db, 'SELECT * FROM approval_requests WHERE visit_id = ? ORDER BY id DESC LIMIT 1', visit.id);
+    assert.equal(request.status, 'pending', 'a diagnosis mismatch is sent for review, not refused');
+    assert.match(String(request.decision_reason), /M54\.5/, 'the stored record keeps the English reason');
+    assert.equal(request.decision_reason_key, 'reason.diagnosis_mismatch', 'the stored key drives the localized text');
+
+    const page = await hospital.get('/visits/' + visit.id);
+    assert.equal(page.status, 200);
+    assert.ok(page.text.includes('الخدمة مربوطة بتشخيص M54.5'), 'the encounter page shows the Arabic reason');
+    assert.ok(page.text.includes('محتاجة مراجعة'), 'the Arabic reason explains why it was not approved automatically');
+    assert.ok(!page.text.includes('needs a review'), 'no English reason text is left in the Arabic UI');
+  } finally { await app.close(); }
+});

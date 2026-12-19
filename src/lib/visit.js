@@ -111,6 +111,14 @@ export function addServiceToVisit(db, {
 
   const approver = q.get(db, 'SELECT full_name FROM users WHERE id = ?', userId);
   const coverageOfRequest = freeFollowUp ? 'free_follow_up' : (visit.coverage === 'free_follow_up' ? 'free_follow_up' : 'chargeable');
+  const reasonKey = rule.reasonKey || null;
+  const reasonArgs = {
+    ...(rule.reasonArgs || {}),
+    ...(visit.visit_no ? { visit_no: visit.visit_no } : {}),
+    ...(approver && approver.full_name ? { doctor: approver.full_name } : {}),
+    ...(preAuth ? { pre_auth: preAuth.auth_no } : {}),
+    ...(freeFollowUp ? { free_follow_up: true } : {}),
+  };
   const decisionReason = [
     rule.reason,
     `encounter ${visit.visit_no}`,
@@ -124,12 +132,14 @@ export function addServiceToVisit(db, {
   const ins = q.run(db, `INSERT INTO approval_requests
     (request_no, member_id, service_id, provider_id, medical_recommendation, estimated_amount_piasters,
      unit_price_piasters, patient_share_estimate_piasters, status, decided_by, decided_at, decision_reason,
+     decision_reason_key, decision_reason_args,
      created_by, source, visit_id, service_code, pre_auth_id, coverage, diagnosis_code, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   'TMP-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8),
   visit.member_id, service.id, chargeProviderId, recommendation, chargePrice, chargePrice, freeFollowUp ? 0 : estimate.patientShare,
   autoReject ? 'rejected' : autoApprove ? 'approved' : 'pending', autoApprove || autoReject ? userId : null,
   autoApprove || autoReject ? now : null, decisionReason,
+  reasonKey, reasonKey ? JSON.stringify(reasonArgs) : null,
   userId, source, visit.id, serviceCode, preAuth ? preAuth.id : null, coverageOfRequest, visit.diagnosis_code || null, now, now);
 
   const requestNo = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;

@@ -51,11 +51,19 @@ export function decideServiceApproval(db, { service, memberId, diagnosisCodes = 
       return {
         decision: 'review',
         matched: null,
+        reasonKey: 'reason.diagnosis_mismatch',
+        reasonArgs: { codes: bindings.map((b) => b.code).join(', ') },
         reason: `The service is tied to diagnosis ${bindings.map((b) => b.code).join(', ')} and the encounter diagnosis is different — so it needs a review.`,
       };
     }
     if (match.mode === 'review') {
-      return { decision: 'review', matched: match, reason: `Diagnosis ${match.code} needs a review before this service.` };
+      return {
+        decision: 'review',
+        matched: match,
+        reasonKey: 'reason.diagnosis_review',
+        reasonArgs: { code: match.code },
+        reason: `Diagnosis ${match.code} needs a review before this service.`,
+      };
     }
     // match.mode === 'allow' → نكمل بالقواعد التانية
   }
@@ -66,13 +74,28 @@ export function decideServiceApproval(db, { service, memberId, diagnosisCodes = 
     if (last) {
       const days = daysBetween(last, now);
       if (days < REPEAT_THRESHOLDS_DAYS.reject) {
-        return { decision: 'auto_reject', reason: `The same service was used ${days} day(s) ago — under a month, so it is refused.` };
+        return {
+          decision: 'auto_reject',
+          reasonKey: 'reason.repeat_reject',
+          reasonArgs: { days },
+          reason: `The same service was used ${days} day(s) ago — under a month, so it is refused.`,
+        };
       }
       if (days < REPEAT_THRESHOLDS_DAYS.review) {
-        return { decision: 'review', reason: `The same service was used ${days} day(s) ago — within two months, so it needs a review.` };
+        return {
+          decision: 'review',
+          reasonKey: 'reason.repeat_review',
+          reasonArgs: { days },
+          reason: `The same service was used ${days} day(s) ago — within two months, so it needs a review.`,
+        };
       }
       if (days < REPEAT_THRESHOLDS_DAYS.approve) {
-        return { decision: 'auto_approve', reason: `The same service was used ${days} day(s) ago — within three months, so it is approved automatically.` };
+        return {
+          decision: 'auto_approve',
+          reasonKey: 'reason.repeat_approve',
+          reasonArgs: { days },
+          reason: `The same service was used ${days} day(s) ago — within three months, so it is approved automatically.`,
+        };
       }
     }
   }
@@ -81,6 +104,9 @@ export function decideServiceApproval(db, { service, memberId, diagnosisCodes = 
   const mode = APPROVAL_MODES.includes(service.approval_mode) ? service.approval_mode : 'auto_approve';
   return {
     decision: mode,
+    reasonKey: mode === 'auto_approve' ? 'reason.mode_auto_approve'
+      : mode === 'auto_reject' ? 'reason.mode_auto_reject' : 'reason.mode_review',
+    reasonArgs: {},
     reason: mode === 'auto_approve' ? 'The service is set to automatic approval.'
       : mode === 'auto_reject' ? 'The service is set to automatic rejection.'
         : 'The service is set to review.',
