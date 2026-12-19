@@ -41,12 +41,12 @@
           <td>
             <form method="post" action="/admin/services/<%= s.id %>/approval" class="inline-form">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <select name="approval_mode" onchange="this.form.submit()">
+              <select name="approval_mode" style="min-width:8.5rem" onchange="this.form.submit()">
                 <% APPROVAL_MODES.forEach((m) => { %>
                   <option value="<%= m %>" <%= (s.approval_mode || 'auto_approve') === m ? 'selected' : '' %>><%= t(APPROVAL_LABEL_KEY[m]) %></option>
                 <% }) %>
               </select>
-              <select name="repeat_rule" onchange="this.form.submit()">
+              <select name="repeat_rule" style="min-width:11rem" onchange="this.form.submit()">
                 <option value="off" <%= (s.repeat_rule || 'off') === 'off' ? 'selected' : '' %>><%= t('ui.repeat_rule_off') %></option>
                 <option value="escalate" <%= s.repeat_rule === 'escalate' ? 'selected' : '' %>><%= t('ui.repeat_rule_escalate') %></option>
               </select>
