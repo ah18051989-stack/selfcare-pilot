@@ -3,7 +3,7 @@ import express from 'express';
 import { q, tx } from '../db/index.js';
 import { requireRole, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
-import { assertServiceAllowed, createExceptionRequest, notifyPolicyOwner } from '../lib/policies.js';
+import { assertServiceAllowed, createExceptionRequest, notifyPolicyOwner, genderBlocked } from '../lib/policies.js';
 import { notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim, formatEGP } from '../lib/money.js';
@@ -114,8 +114,10 @@ export default function memberRoutes(db) {
     .map((a) => ({ ...a, state: authState(a) }))
     .filter((a) => a.state === 'active');
 
-  const formData = () => {
-    const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
+  const formData = (member) => {
+    // خدمات السيدات مابتظهرش خالص للعضو الرجل
+    const services = q.all(db, `SELECT * FROM services WHERE active = 1
+      AND (gender_restriction = 'any' OR ? = 'female') ORDER BY category, name`, String((member && member.gender) || ''));
     const providers = q.all(db, `SELECT p.*, sp.name AS specialty_name FROM providers p LEFT JOIN specialties sp ON sp.id = p.specialty_id WHERE p.active = 1 ORDER BY
         CASE p.type WHEN 'hospital' THEN 0 WHEN 'clinic' THEN 1 WHEN 'scan' THEN 2 WHEN 'lab' THEN 3 WHEN 'pharmacy' THEN 4 ELSE 5 END, p.name`);
     return { services, providers, matrix: priceMatrix(db), label: providerLabel };
@@ -186,7 +188,7 @@ export default function memberRoutes(db) {
   });
 
   r.get('/requests/new', (req, res) => {
-    const data = formData();
+    const data = formData(req.user);
     res.render('member/new-request', {
       title: 'New approval request',
       ...data,
@@ -199,7 +201,7 @@ export default function memberRoutes(db) {
   r.post('/requests', requirePerm('requests', 'create'), (req, res) => {
     const render = (error) => res.status(400).render('member/new-request', {
       title: 'New approval request',
-      ...formData(),
+      ...formData(req.user),
       preAuths: myAuths(req.user.id),
       error,
       form: req.body,
@@ -220,6 +222,24 @@ export default function memberRoutes(db) {
     if (!service) return render('Service is not available.');
     const provider = q.get(db, 'SELECT * FROM providers WHERE id = ? AND active = 1', providerId);
     if (!provider) return render('Provider is not available.');
+
+    // خدمة مخصصة للسيدات وقدمها عضو رجل: الطلب بيتسجل مرفوض أوتوماتيك بسبب واضح، ومابيدخلش طابور الموافقات
+    if (genderBlocked(service, req.user)) {
+      const now = nowIso();
+      const reason = `${service.name} خدمة مخصصة للسيدات فقط — الطلب اترفض أوتوماتيك ومش محتاج مراجعة.`;
+      const svcCode = nextServiceCode(db);
+      const ins = q.run(db, `INSERT INTO approval_requests
+        (request_no, member_id, service_id, provider_id, medical_recommendation, status, decided_at, decision_reason,
+         created_by, source, service_code, estimated_amount_piasters, unit_price_piasters,
+         patient_share_estimate_piasters, created_at, updated_at)
+        VALUES (?,?,?,?,?,'rejected',?,?,?,?,?,0,0,0,?,?)`,
+      'TMP-' + crypto.randomUUID(), req.user.id, serviceId, providerId, recommendation, now, reason, req.user.id, 'member', svcCode, now, now);
+      const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
+      q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', no, ins.lastId);
+      setFlash(db, req, reason, 'warn');
+      res.redirect(303, '/member/requests');
+      return;
+    }
 
     // Policy gates: a valid policy and the right member for the service. A service outside the
     // contract does not stop here — the request waits for a one-off exception from the policy owner.

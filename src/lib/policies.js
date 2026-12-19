@@ -112,6 +112,10 @@ export function assertPolicyActive(db, memberId) {
   throw err;
 }
 
+// Women-only service requested for a male member: the request is auto-rejected with a clear reason.
+export const genderBlocked = (service, member) =>
+  Boolean(service && member) && String(service.gender_restriction || 'any') === 'female' && String(member.gender || '') === 'male';
+
 // Women-only services are refused for a male member with a clear message.
 export function assertGenderAllowed(service, member) {
   if (!service || !member) return;

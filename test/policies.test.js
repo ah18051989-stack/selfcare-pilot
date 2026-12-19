@@ -141,7 +141,7 @@ test('policies: an expired policy renews itself by its term when auto_renew is o
   } finally { await app.close(); }
 });
 
-test('policies: a women-only service is refused for a male member with a clear message', async () => {
+test('policies: a women-only service is auto-rejected for a male member with a clear reason', async () => {
   const app = await boot();
   try {
     const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
@@ -155,8 +155,12 @@ test('policies: a women-only service is refused for a male member with a clear m
       service_id: String(obgyn.id), provider_id: String(provider.id),
       medical_recommendation: 'Pelvic ultrasound request from a male account', estimated_amount: '600',
     });
-    assert.equal(res.status, 400);
-    assert.ok(res.text.includes('women-only'), 'the message says it is a women-only service');
+    // الطلب بيتسجل مرفوض أوتوماتيك بسبب واضح، ومابيدخلش طابور الموافقات
+    assert.ok([302, 303].includes(res.status), 'auto-rejected and redirected, got ' + res.status + ' ' + res.text.slice(0, 200).replace(/\s+/g, ' '));
+    const created = q.get(app.db, `SELECT * FROM approval_requests WHERE member_id = ? AND service_id = ?
+                                   ORDER BY id DESC LIMIT 1`, member.id, obgyn.id);
+    assert.equal(created.status, 'rejected', 'الطلب مرفوض أوتوماتيك');
+    assert.ok(created.decision_reason && created.decision_reason.length > 10, 'السبب مكتوب على الطلب: ' + (created.decision_reason || 'لا شيء'));
   } finally { await app.close(); }
 });
 
