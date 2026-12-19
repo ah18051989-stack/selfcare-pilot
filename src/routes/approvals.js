@@ -52,6 +52,50 @@ export default function approvalsRoutes(db) {
   r.use(requireRole('approvals', 'admin'));
   r.use(requirePerm('requests', 'view'));
 
+  // ===== طلبات تعديل السعر =====
+  // مقدم الخدمة بيقفل الخدمة بسعر أعلى من التقديري: القرار هنا في إدارة الموافقات الطبية.
+  r.get('/price-changes', requirePerm('requests', 'view'), (req, res) => {
+    const rows = q.all(db, `SELECT pa.*, ar.request_no, ar.service_code, ar.member_id, ar.provider_id,
+                                   s.name AS service_name, m.full_name AS member_name, p.name AS provider_name,
+                                   ru.full_name AS requested_by_name, du.full_name AS decided_by_name
+                            FROM price_adjustments pa
+                            JOIN approval_requests ar ON ar.id = pa.approval_request_id
+                            JOIN services s ON s.id = ar.service_id
+                            JOIN users m ON m.id = ar.member_id
+                            JOIN providers p ON p.id = ar.provider_id
+                            LEFT JOIN users ru ON ru.id = pa.requested_by
+                            LEFT JOIN users du ON du.id = pa.decided_by
+                            ORDER BY CASE pa.status WHEN 'pending' THEN 0 ELSE 1 END, pa.id DESC
+                            LIMIT 200`);
+    res.render('approvals/price-changes', { title: 'Price changes', rows });
+  });
+
+  r.post('/price-changes/:id/decide', requirePerm('requests', 'edit'), (req, res) => {
+    const row = q.get(db, 'SELECT * FROM price_adjustments WHERE id = ?', Number(req.params.id));
+    if (!row) throw new HttpError(404, 'Price change request not found.');
+    if (row.status !== 'pending') {
+      setFlash(db, req, 'This price change was already decided.', 'warn');
+      return res.redirect('/approvals/price-changes');
+    }
+    const approve = String(req.body.action) === 'approve';
+    tx(db, () => {
+      q.run(db, `UPDATE price_adjustments SET status = ?, decided_by = ?, decided_at = ?, decision_note = ? WHERE id = ?`,
+        approve ? 'approved' : 'rejected', req.user.id, nowIso(), String(req.body.note || '').slice(0, 300) || null, row.id);
+      if (approve) {
+        q.run(db, `UPDATE approval_requests
+                   SET estimated_amount_piasters = ?, unit_price_piasters = ?, patient_share_estimate_piasters = ?, updated_at = ?
+                   WHERE id = ?`, row.new_piasters, row.new_piasters, row.old_piasters, nowIso(), row.approval_request_id);
+        audit(db, req.user.id, 'price_change.approved', 'approval_request', row.approval_request_id,
+          { old: row.old_piasters, next: row.new_piasters });
+      } else {
+        audit(db, req.user.id, 'price_change.rejected', 'approval_request', row.approval_request_id, { next: row.new_piasters });
+      }
+    });
+    setFlash(db, req, approve ? 'Price increase approved. The provider can close the service at the new price.'
+      : 'Price increase rejected. The service stays at the estimated price.');
+    res.redirect('/approvals/price-changes');
+  });
+
   r.get('/', (req, res) => {
     const tab = ['pending', 'decided', 'all'].includes(String(req.query.tab)) ? String(req.query.tab) : 'pending';
     const where = tab === 'pending' ? `ar.status IN ('pending','documents_requested')`

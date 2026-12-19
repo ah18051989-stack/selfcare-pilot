@@ -12,6 +12,7 @@ import { getIcd10 } from '../db/icd10.js';
 import { performerTypesFor, isExamination } from './perform.js';
 import { isFdiTooth, toothConflict, recordToothProcedure, PROCEDURE_LABEL } from './dental.js';
 import { decideServiceApproval } from './approval-rules.js';
+import { chargeEstimate } from './ledger.js';
 
 export const VISIT_STATUS = { open: 'Open', closed: 'Closed' };
 
@@ -144,6 +145,12 @@ export function addServiceToVisit(db, {
 
   const requestNo = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
   q.run(db, 'UPDATE approval_requests SET request_no = ? WHERE id = ?', requestNo, ins.lastId);
+
+  // السعر التقديري بيتحجز من رصيد المشترك لحد ما الخدمة تتقفل بالسعر النهائي
+  chargeEstimate(db, {
+    memberId: visit.member_id, approvalRequestId: ins.lastId, amountPiasters: freeFollowUp ? 0 : estimate.patientShare,
+    note: `estimate for ${service.code}`,
+  });
 
   let claimNo = null;
   if (autoApprove) {

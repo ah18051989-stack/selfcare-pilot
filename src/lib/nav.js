@@ -35,6 +35,7 @@ export function buildNav(db, user, currentPath = '') {
     groups.push({
       title: 'Approvals', key: 'nav_group.approvals',
       items: [
+        { label: 'Price changes', key: 'nav.price_changes', href: '/approvals/price-changes', icon: 'cash' },
         { label: 'Approvals', key: 'nav.approvals', href: '/approvals', icon: 'clipboard', exact: true, badge: open || null },
         { label: 'Pre-Approvals', key: 'nav.pre_approvals', href: '/preauth', icon: 'shield', sub: true },
         { label: 'Encounters', key: 'nav.encounters', href: '/visits', icon: 'clipboard' },

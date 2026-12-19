@@ -196,6 +196,34 @@ CREATE TABLE IF NOT EXISTS service_diagnoses (
   UNIQUE (service_id, code)
 );
 
+-- ===== رصيد المشترك =====
+-- كل حركة على رصيد المشترك: حجز تقديري عند الطلب، واسترداد الفرق عند الإغلاق بسعر أقل.
+CREATE TABLE IF NOT EXISTS member_ledger (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  member_id           INTEGER NOT NULL REFERENCES users(id),
+  approval_request_id INTEGER REFERENCES approval_requests(id),
+  kind                TEXT NOT NULL CHECK (kind IN ('estimate','refund','adjust')),
+  amount_piasters     INTEGER NOT NULL,
+  note                TEXT,
+  created_at          TEXT NOT NULL
+);
+
+-- ===== طلبات تعديل السعر =====
+-- مقدم الخدمة بيقفل الخدمة بسعر أعلى من التقديري: لازم موافقة إدارة الموافقات الطبية.
+CREATE TABLE IF NOT EXISTS price_adjustments (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  approval_request_id INTEGER NOT NULL REFERENCES approval_requests(id),
+  requested_by        INTEGER REFERENCES users(id),
+  old_piasters        INTEGER NOT NULL,
+  new_piasters        INTEGER NOT NULL,
+  reason              TEXT,
+  status              TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  decided_by          INTEGER REFERENCES users(id),
+  decided_at          TEXT,
+  decision_note       TEXT,
+  created_at          TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS tooth_procedures (
   id                   INTEGER PRIMARY KEY AUTOINCREMENT,
   member_id            INTEGER NOT NULL REFERENCES users(id),

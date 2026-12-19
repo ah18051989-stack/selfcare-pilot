@@ -13,6 +13,7 @@ import { findApplicable, consumeAuth, createClaimForRequest, authState, authStat
 import { text, id, HttpError } from '../lib/validate.js';
 import { msgFor } from '../i18n/index.js';
 import { nextServiceCode } from '../lib/codes.js';
+import { chargeEstimate } from '../lib/ledger.js';
 
 const STATUS_LABEL = {
   pending: 'Under review',
@@ -209,8 +210,8 @@ export default function memberRoutes(db) {
       serviceId = id(req.body.service_id, { field: 'service' });
       providerId = id(req.body.provider_id, { field: 'provider' });
       recommendation = text(req.body.medical_recommendation, { field: 'medical recommendation', max: 1000, min: 5 });
-      estimated = parseAmountToPiasters(req.body.estimated_amount);
-      if (!estimated) throw new HttpError(400, 'The estimated amount is not valid (for example 1200 or 1200.50).');
+      // السعر التقديري اختياري: بيستخدم للخدمات اللي مالها سعر تعاقد بس
+      estimated = req.body.estimated_amount ? parseAmountToPiasters(req.body.estimated_amount) : null;
     } catch (err) {
       return render(err.message);
     }
@@ -231,8 +232,14 @@ export default function memberRoutes(db) {
 
     // Effective price: the provider price list (or its parent hospital), otherwise the contract price
     const priceInfo = effectivePrice(db, providerId, serviceId, service.contract_price_piasters);
+    // التسعير إجباري من سعر التعاقد: السعر التقديري للخدمات اللي مالها سعر تعاقد بس
+    const contractPriced = Number(priceInfo.price) > 0;
+    if (!contractPriced && !estimated) {
+      return render('The estimated amount is required for a service with no contract price.');
+    }
+    const chargeBase = contractPriced ? Number(priceInfo.price) : estimated;
     const estimate = computeClaim({
-      invoicePiasters: estimated,
+      invoicePiasters: chargeBase,
       contractPricePiasters: priceInfo.price,
       patientShareBps: service.patient_share_bps,
       patientShareCapPiasters: service.patient_share_cap_piasters,
@@ -241,7 +248,7 @@ export default function memberRoutes(db) {
 
     // Is there an active pre-approval covering this service? If so the request is approved instantly and deducted from it
     const preAuth = findApplicable(db, {
-      memberId: req.user.id, serviceId, providerId, amountPiasters: estimated,
+      memberId: req.user.id, serviceId, providerId, amountPiasters: chargeBase,
     });
 
     const created = tx(db, () => {
@@ -253,13 +260,18 @@ export default function memberRoutes(db) {
          decided_at, decision_reason, pre_auth_id, created_by, source, created_at, updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'member',?,?)`,
       placeholder, req.user.id, serviceId, providerId, recommendation,
-      estimated, priceInfo.price, estimate.patientShare,
+      chargeBase, priceInfo.price, estimate.patientShare,
       preAuth ? 'approved' : 'pending',
       preAuth ? now : null,
       preAuth ? `Active pre-approval no. ${preAuth.auth_no}.`
         : policyCheck.needsException ? `Not covered by policy ${policyCheck.policy.policy_no} — waiting for a policy exception.` : null,
       preAuth ? preAuth.id : null,
       req.user.id, now, now);
+      // السعر التقديري بيتحجز من رصيد المشترك لحد ما الخدمة تتقفل بالسعر النهائي
+      chargeEstimate(db, {
+        memberId: req.user.id, approvalRequestId: ins.lastId, amountPiasters: estimate.patientShare,
+        note: `estimate for ${service.code}`,
+      });
       const no = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
       q.run(db, 'UPDATE approval_requests SET request_no = ?, service_code = ? WHERE id = ?', no, nextServiceCode(db), ins.lastId);
       audit(db, req.user.id, 'request.created', 'approval_request', ins.lastId,
