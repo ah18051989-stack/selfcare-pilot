@@ -1265,7 +1265,7 @@ export default {
   'ui.treatment_and_orders_drugs_imaging_labs_follow_up': 'العلاج والطلبات: أدوية، أشعة، تحاليل، متابعة…',
   'nav.perform_services': 'تنفيذ الخدمات',
   'perform.title': 'تنفيذ الخدمات',
-  'perform.a_provider_performs_only_its_own_services_the_member_gi': 'كل مقدم خدمة بينفّذ خدماته بس. المشترك بيديك كود الزيارة، وتشوف الخدمات المطلوبة من تخصصك، تستلمها وتسلّمها له.',
+  'perform.a_provider_performs_only_its_own_services_the_member_gi': 'ابحث عن المشترك برقمه أو اسمه أو رقم الزيارة، وافتحه تشوف الخدمات المطلوبة له من تخصصك، تحجزها عليك وبعد ما تنفّذها تسلّمها للمشترك.',
   'perform.encounter_code': 'كود الزيارة',
   'perform.ask_the_member_for_the_encounter_code_and_enter_it_her': 'اطلب من المشترك كود الزيارة واكتبه هنا.',
   'perform.e_g_vis_2026_0001': 'مثال: VIS-2026-0001',

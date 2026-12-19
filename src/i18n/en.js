@@ -1265,7 +1265,7 @@ export default {
   'ui.treatment_and_orders_drugs_imaging_labs_follow_up': 'Treatment and orders: drugs, imaging, labs, follow-up…',
   'nav.perform_services': 'Perform Services',
   'perform.title': 'Perform services',
-  'perform.a_provider_performs_only_its_own_services_the_member_gi': 'A provider performs only its own services. The member gives you the encounter code, you see the services requested for you, receive them and deliver them.',
+  'perform.a_provider_performs_only_its_own_services_the_member_gi': 'Find the member by code, name or visit number, open them to see the services requested in your scope, reserve the service, then mark it done when you deliver it to the member.',
   'perform.encounter_code': 'Encounter code',
   'perform.ask_the_member_for_the_encounter_code_and_enter_it_her': 'Ask the member for the encounter code and enter it here.',
   'perform.e_g_vis_2026_0001': 'e.g. VIS-2026-0001',
