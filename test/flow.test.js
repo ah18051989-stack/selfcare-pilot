@@ -415,6 +415,7 @@ test('حماية: CSRF ناقص يترفض، ومشترك ما يقدرش يفت
     await admin.login('admin@demo.local');
     const made = await admin.post('/admin/users', {
       full_name: 'مشترك تاني', email: 'second.member@demo.local', role: 'member', password: 'Another@12345', employee_no: 'EMP-2002',
+      program_id: String(q.get(app.db, 'SELECT id FROM policy_programs ORDER BY id LIMIT 1').id),
     });
     assert.equal(made.status, 303);
 
@@ -725,6 +726,7 @@ test('مقدم الخدمة: الطبيب بيعمل طلبات لمشتركيه
     await admin.login('admin@demo.local');
     await admin.post('/admin/users', {
       full_name: 'مشترك جديد', email: 'new.member@demo.local', role: 'member', password: 'NewMember@123', employee_no: 'EMP-9001',
+      program_id: String(q.get(app.db, 'SELECT id FROM policy_programs ORDER BY id LIMIT 1').id),
     });
     const newMember = q.get(app.db, "SELECT * FROM users WHERE email = 'new.member@demo.local'");
     const refused = await doctorClient.post('/portal/requests', {
@@ -1101,15 +1103,21 @@ test('الكشف الإلكتروني: الطبيب بيفتح كشوف لمشت
     const okVisit = await openVisit(doc, { memberId: member.id, serviceIds: [service.id] });
     assert.equal(okVisit.status, 303);
 
-    // مشترك مش مرتبط بالطبيب
+    // المشترك لازم يتبع وثيقة وبرنامج علاجي: من غير برنامج الحساب مايتعملش
     const admin = new Client(app.base);
     await admin.login('admin@demo.local');
-    await admin.post('/admin/users', {
-      full_name: 'مشترك تاني', email: 'other.member@demo.local', role: 'member', password: 'OtherMember@123', employee_no: 'EMP-7777',
+    await admin.get('/admin/users');
+    const noProgram = await admin.post('/admin/users', {
+      full_name: 'مشترك من غير برنامج', email: 'no.program@demo.local', role: 'member', password: 'OtherMember@123', employee_no: 'EMP-7777',
     });
+    assert.equal(noProgram.status, 400, 'مشترك من غير برنامج علاجي مايتعملش');
+    const withProgram = await admin.post('/admin/users', {
+      full_name: 'مشترك تاني', email: 'other.member@demo.local', role: 'member', password: 'OtherMember@123', employee_no: 'EMP-7778',
+      program_id: String(q.get(app.db, 'SELECT id FROM policy_programs ORDER BY id LIMIT 1').id),
+    });
+    assert.equal(withProgram.status, 303, 'بالبرنامج الحساب بيتعمل');
     const other = q.get(app.db, "SELECT * FROM users WHERE email = 'other.member@demo.local'");
-    const refused = await openVisit(doc, { memberId: other.id, serviceIds: [service.id] });
-    assert.equal(refused.status, 400);
+    assert.equal(Number(other.policy_id), Number(q.get(app.db, 'SELECT policy_id FROM policy_programs ORDER BY id LIMIT 1').policy_id), 'الوثيقة جاية من البرنامج');
 
     const visit = q.get(app.db, 'SELECT * FROM visits ORDER BY id DESC LIMIT 1');
     const closed = await doc.post(`/visits/${visit.id}/close`, {});

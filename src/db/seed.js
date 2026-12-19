@@ -116,7 +116,27 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
     q.run(db, `INSERT INTO policy_coverages (policy_id, scope, category, coverage, note)
                VALUES (?, 'category', 'Immunology', 'excluded', 'Immunology therapy is excluded from this plan.')`, policyId);
     // The member belongs to this policy; the demo account is male so the women-only rule is visible.
-    q.run(db, "UPDATE users SET policy_id = ?, gender = 'male' WHERE id = ?", policyId, uid.member);
+    // ===== البرنامج العلاجي: الوثيقة فيها برنامج، وحدوده هي حدود المشترك =====
+    const programIns = q.run(db, `INSERT INTO policy_programs (policy_id, name, name_ar, annual_max_piasters, note, active, created_at, updated_at)
+                                  VALUES (?,?,?,?,?,1,?,?)`,
+    policyId, 'Gold', 'البرنامج الذهبي', 25000000, 'الحد الأقصى 250,000 والحدود الفرعية جواه', daysAgo(60, 9), daysAgo(60, 9));
+    const programId = programIns.lastId;
+    const programLimits = [
+      ['dental', 350000, 0],
+      ['optical', 200000, 0],
+      ['pregnancy_delivery', 2000000, 0],
+      ['drugs', 0, 1000],
+      ['radiology', 0, 2000],
+      ['labs', 0, 2000],
+      ['operations', 0, 0],
+      ['hospitalization', 0, 0],
+      ['chronic_drugs', 0, 0],
+    ];
+    for (const [category, subLimit, copayBps] of programLimits) {
+      q.run(db, `INSERT INTO program_limits (program_id, category, sub_limit_piasters, copay_bps, created_at, updated_at)
+                 VALUES (?,?,?,?,?,?)`, programId, category, subLimit, copayBps, daysAgo(60, 9), daysAgo(60, 9));
+    }
+    q.run(db, "UPDATE users SET policy_id = ?, program_id = ?, gender = 'male' WHERE id = ?", policyId, programId, uid.member);
     q.run(db, "UPDATE users SET policy_id = ? WHERE id = ?", policyId, uid['policy@demo.local']);
 
     // ===== Services =====

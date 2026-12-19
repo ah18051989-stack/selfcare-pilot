@@ -137,6 +137,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'Drug Catalog', key: 'nav.drug_catalog', href: '/drugs', icon: 'pill' },
         { label: 'Payments', key: 'nav.payments', href: '/payments', icon: 'cash' },
         { label: 'Annual reconciliation', key: 'nav.reconciliation', href: '/reconciliations', icon: 'chart' },
+        { label: 'Policy programs', key: 'nav.policy_programs', href: '/programs', icon: 'shield' },
       ],
     });
   }
@@ -177,6 +178,7 @@ export function buildNav(db, user, currentPath = '') {
     '/claims': ['claims', 'view'],
     '/payments': ['payments', 'view'],
     '/reconciliations': ['network', 'view'],
+    '/programs': ['policies', 'view'],
     '/portal': [null, 'view'],
     '/portal/requests': ['requests', 'view'],
     '/portal/requests/new': ['requests', 'create'],

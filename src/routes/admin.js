@@ -99,6 +99,8 @@ export default function adminRoutes(db) {
   });
 
   r.get('/users', requirePerm('users', 'view'), (req, res) => {
+    const programOptions = q.all(db, `SELECT pp.id, pp.name, pp.name_ar, pp.annual_max_piasters, p.policy_no, p.name AS policy_name
+      FROM policy_programs pp JOIN policies p ON p.id = pp.policy_id WHERE pp.active = 1 ORDER BY p.policy_no, pp.id`);
     const users = q.all(db, `SELECT u.*, p.name AS provider_name, p.type AS provider_type
                              FROM users u LEFT JOIN providers p ON p.id = u.provider_id
                              ORDER BY CASE u.role WHEN 'admin' THEN 0 WHEN 'approvals' THEN 1 WHEN 'claims' THEN 2
@@ -110,7 +112,7 @@ export default function adminRoutes(db) {
       customPerms: Boolean(u.permissions) && u.role !== 'admin',
     }));
     res.render('admin/users', {
-      title: 'Users & permissions', users: withPerms, providers, ROLES, ROLE_LABEL, PROVIDER_TYPES,
+      title: 'Users & permissions', users: withPerms, providers, programOptions, ROLES, ROLE_LABEL, PROVIDER_TYPES,
       PRESETS, MODULES, LEVEL_LABEL,
     });
   });
@@ -130,13 +132,26 @@ export default function adminRoutes(db) {
       const provider = q.get(db, 'SELECT id FROM providers WHERE id = ?', providerId);
       if (!provider) throw new HttpError(400, 'The selected provider does not exist.');
     }
+    // المشترك لازم يتبع وثيقة وبرنامج علاجي، وحدود البرنامج هي حدوده هو
+    let policyId = null;
+    let programId = null;
+    if (role === 'member') {
+      programId = id(req.body.program_id, { field: 'program' });
+      const program = q.get(db, 'SELECT id, policy_id FROM policy_programs WHERE id = ?', programId);
+      if (!program) throw new HttpError(400, 'The selected program does not exist.');
+      policyId = Number(program.policy_id);
+      if (req.body.policy_id) {
+        const chosen = id(req.body.policy_id, { field: 'policy' });
+        if (chosen !== policyId) throw new HttpError(409, 'The chosen program does not belong to the member policy.');
+      }
+    }
     if (q.get(db, 'SELECT id FROM users WHERE email = ?', mail)) {
       throw new HttpError(409, 'The email address is already in use.');
     }
     const hash = await hashPassword(pass);
     const permsJson = preset ? JSON.stringify(preset.perms) : null;
-    const ins = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, provider_id, permissions, created_at)
-                           VALUES (?,?,?,?,?,?,?,?)`, mail, hash, fullName, role, employeeNo, providerId, permsJson, nowIso());
+    const ins = q.run(db, `INSERT INTO users (email, password_hash, full_name, role, employee_no, provider_id, policy_id, program_id, permissions, created_at)
+                           VALUES (?,?,?,?,?,?,?,?,?,?)`, mail, hash, fullName, role, employeeNo, providerId, policyId, programId, permsJson, nowIso());
     audit(db, req.user.id, 'user.created', 'user', ins.lastId,
       { email: mail, role, providerId, preset: preset ? preset.key : null, permissions: preset ? preset.perms : null });
     setFlash(db, req, preset

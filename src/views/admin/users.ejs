@@ -53,6 +53,14 @@
           </select>
         </label>
         <label><span><%= t('admin.employee_no_for_members') %></span><input name="employee_no" dir="ltr" maxlength="30"></label>
+        <label><span><%= t('programs.member_program') %></span>
+          <select name="program_id">
+            <option value=""><%= t('programs.choose_program') %></option>
+            <% (programOptions || []).forEach((pp) => { %>
+              <option value="<%= pp.id %>"><%= pp.policy_no %> — <%= pp.name_ar || pp.name %> · <%= formatEGP(pp.annual_max_piasters) %></option>
+            <% }) %>
+          </select>
+        </label>
         <label id="new-user-provider-wrap"><span><%= t('admin.provider_for_a_provider_account') %></span>
           <select name="provider_id">
             <option value=""><%= t('member_new-request.select') %></option>

@@ -33,6 +33,31 @@ CREATE TABLE IF NOT EXISTS policies (
   updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
+-- ===== برامج الوثيقة: الوثيقة فيها برنامج أو أكتر، وكل برنامج حدوده ونسب تحمّله =====
+CREATE TABLE IF NOT EXISTS policy_programs (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  policy_id          INTEGER NOT NULL REFERENCES policies(id) ON DELETE CASCADE,
+  name               TEXT NOT NULL,
+  name_ar            TEXT,
+  annual_max_piasters INTEGER NOT NULL DEFAULT 0,
+  note               TEXT,
+  active             INTEGER NOT NULL DEFAULT 1,
+  created_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  updated_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_policy_programs_policy ON policy_programs(policy_id);
+
+CREATE TABLE IF NOT EXISTS program_limits (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  program_id         INTEGER NOT NULL REFERENCES policy_programs(id) ON DELETE CASCADE,
+  category           TEXT NOT NULL,
+  sub_limit_piasters INTEGER NOT NULL DEFAULT 0,
+  copay_bps          INTEGER NOT NULL DEFAULT 0,
+  created_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  updated_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  UNIQUE (program_id, category)
+);
+
 -- The contract: what the policy covers and what it excludes, by category or by service.
 CREATE TABLE IF NOT EXISTS policy_coverages (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -74,6 +99,8 @@ CREATE TABLE IF NOT EXISTS users (
   principal_employee_no TEXT,
   provider_id   INTEGER REFERENCES providers(id),
   policy_id     INTEGER REFERENCES policies(id),
+  -- البرنامج العلاجي اللي المشترك بيمشي على حدوده: حدود البرنامج هي حدوده هو
+  program_id    INTEGER REFERENCES policy_programs(id),
   gender        TEXT CHECK (gender IN ('male','female')),
   locale        TEXT NOT NULL DEFAULT 'ar' CHECK (locale IN ('en','ar')),
   permissions   TEXT,
