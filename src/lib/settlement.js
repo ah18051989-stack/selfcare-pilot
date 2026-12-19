@@ -306,13 +306,21 @@ export function computeBatch(db, batchId) {
   const claims = q.all(db, `SELECT c.*, s.category AS service_category, s.name AS service_name
                             FROM claims c JOIN services s ON s.id = c.service_id
                             WHERE c.batch_id = ? ORDER BY c.batch_invoice_id, c.id`, batchId);
+  // الاستقطاعات المؤكدة على كل مطالبة: المؤكد بالكامل، والباقي من الرد الجزئي
+  const dedRows = q.all(db, `SELECT claim_id,
+      COALESCE(SUM(CASE WHEN status = 'upheld' THEN amount_piasters
+                        WHEN status = 'partially_refunded' THEN amount_piasters - COALESCE(refund_piasters, 0)
+                        ELSE 0 END), 0) AS deducted
+    FROM claim_deductions WHERE batch_id = ? GROUP BY claim_id`, batchId);
+  const deductedByClaim = new Map(dedRows.map((row) => [Number(row.claim_id), Number(row.deducted || 0)]));
   const lines = claims.map((c) => {
     const gross = Number(c.invoice_amount_piasters || c.net_payable_piasters || 0);
     const rateBps = categoryRate(db, batch.provider_id, c.service_category);
     const discountBps = rateBps == null ? rates.contractDiscountBps : rateBps;
     const discount = c.status === 'rejected' ? gross : bpsOf(gross, discountBps);
     const patientShare = c.status === 'rejected' ? 0 : Number(c.patient_share_piasters || 0);
-    const deductions = 0; // استقطاعات إضافية (رفض جزئي وغيره) بتتسجل بإشعارات وبتتخصم بعد تحمّل المريض
+    // الاستقطاع بيتخصم بعد تحمّل المريض، وبيوصل للتسوية على طول
+    const deductions = Math.min(Number(deductedByClaim.get(Number(c.id)) || 0), Math.max(0, gross - discount - patientShare));
     const net = Math.max(0, gross - discount - patientShare - deductions);
     return { claim: c, gross, discountBps, discount, patientShare, deductions, net };
   });
