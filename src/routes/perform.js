@@ -12,7 +12,7 @@ import { PROVIDER_TYPES } from '../lib/pricing.js';
 import { PERFORM_CATEGORIES, categoriesForProviderType, fulfilmentState, canPerform } from '../lib/perform.js';
 import { completeToothProcedure } from '../lib/dental.js';
 import { computeClaim, parseAmountToPiasters, formatEGP } from '../lib/money.js';
-import { refundDifference } from '../lib/ledger.js';
+import { refundDifference, postLedger } from '../lib/ledger.js';
 
 const labelOfType = (type) => PROVIDER_TYPES[type] || type;
 
@@ -177,7 +177,8 @@ export default function performRoutes(db) {
         patientShareCapPiasters: row.patient_share_cap_piasters,
         adminFeeBps: row.admin_fee_bps,
       }).patientShare;
-      if (finalShare > oldShare) {
+      // المقارنة بالسعر مش بالنصيب: أي سعر نهائي فوق التقديري محتاج موافقة إدارة الموافقات الطبية
+      if (finalPiasters > Number(row.estimated_amount_piasters || 0)) {
         const approved = q.get(db, `SELECT * FROM price_adjustments
           WHERE approval_request_id = ? AND status = 'approved' ORDER BY id DESC LIMIT 1`, row.id);
         if (!approved || Number(approved.new_piasters) < finalPiasters) {
@@ -187,7 +188,8 @@ export default function performRoutes(db) {
             q.run(db, `INSERT INTO price_adjustments
               (approval_request_id, requested_by, old_piasters, new_piasters, reason, status, created_at)
               VALUES (?,?,?,?,?,'pending',?)`,
-            row.id, req.user.id, oldShare, finalPiasters, String(req.body.price_reason || '').trim().slice(0, 300) || null, nowIso());
+            row.id, req.user.id, Number(row.estimated_amount_piasters || 0), finalPiasters,
+            String(req.body.price_reason || '').trim().slice(0, 300) || null, nowIso());
             notifyRole(db, 'approvals', {
               title: 'Price increase needs approval',
               body: `${row.service_name} on request ${row.request_no}: the final price is above the estimate (${formatEGP(oldShare)} → ${formatEGP(finalShare)}).`,
@@ -197,6 +199,16 @@ export default function performRoutes(db) {
           setFlash(db, req, 'The final price is above the estimate. The service stays open until the medical approvals department agrees.', 'warn');
           return res.redirect(`/perform?visit=${row.visit_id || ''}`);
         }
+      } else if (finalShare > oldShare) {
+        // سعر معتمد أعلى: فرق النصيب بيتحجز على رصيد المشترك
+        postLedger(db, {
+          memberId: row.member_id, approvalRequestId: row.id, kind: 'adjust', amountPiasters: finalShare - oldShare,
+          note: 'approved price above the estimate',
+        });
+        q.run(db, `UPDATE approval_requests
+                   SET patient_share_estimate_piasters = ?, estimated_amount_piasters = ?, unit_price_piasters = ?, updated_at = ?
+                   WHERE id = ?`, finalShare, finalPiasters, finalPiasters, nowIso(), row.id);
+        audit(db, req.user.id, 'service.repriced', 'approval_request', row.id, { old: oldShare, next: finalShare });
       } else if (finalShare < oldShare) {
         refundDifference(db, {
           memberId: row.member_id, approvalRequestId: row.id, amountPiasters: oldShare - finalShare,

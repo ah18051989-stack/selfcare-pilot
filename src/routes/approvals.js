@@ -82,9 +82,18 @@ export default function approvalsRoutes(db) {
       q.run(db, `UPDATE price_adjustments SET status = ?, decided_by = ?, decided_at = ?, decision_note = ? WHERE id = ?`,
         approve ? 'approved' : 'rejected', req.user.id, nowIso(), String(req.body.note || '').slice(0, 300) || null, row.id);
       if (approve) {
+        // بعد الموافقة: السعر الجديد هو سعر التعاقد للخدمة، ونصيب المشترك بيتحسب عليه
+        const svc = q.get(db, 'SELECT * FROM services WHERE id = (SELECT service_id FROM approval_requests WHERE id = ?)', row.approval_request_id);
+        const share = computeClaim({
+          invoicePiasters: Number(row.new_piasters),
+          contractPricePiasters: Number(row.new_piasters),
+          patientShareBps: svc ? svc.patient_share_bps : 0,
+          patientShareCapPiasters: svc ? svc.patient_share_cap_piasters : null,
+          adminFeeBps: svc ? svc.admin_fee_bps : 0,
+        }).patientShare;
         q.run(db, `UPDATE approval_requests
                    SET estimated_amount_piasters = ?, unit_price_piasters = ?, patient_share_estimate_piasters = ?, updated_at = ?
-                   WHERE id = ?`, row.new_piasters, row.new_piasters, row.old_piasters, nowIso(), row.approval_request_id);
+                   WHERE id = ?`, row.new_piasters, row.new_piasters, share, nowIso(), row.approval_request_id);
         audit(db, req.user.id, 'price_change.approved', 'approval_request', row.approval_request_id,
           { old: row.old_piasters, next: row.new_piasters });
       } else {
