@@ -1389,5 +1389,5 @@ export default {
   'reason.issued_by': 'صادرة من {doctor}',
   'reason.under_pre_auth': 'تحت موافقة مسبقة {auth}',
   'reason.free_follow_up': 'استشارة متابعة مجانية خلال 7 أيام',
-  'ui.service_count_note': '{ count } خدمة، كل واحدة بكودها',
+  'ui.service_count_note': '{count} خدمة، كل واحدة بكودها',
 };
