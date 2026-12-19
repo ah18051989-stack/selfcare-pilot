@@ -1343,4 +1343,7 @@ export default {
   'ui.inherited_from_parent': 'Inherited from parent',
   'ui.edit_price': 'Edit price',
   'nav.network_and_pricing': 'Network & Pricing',
+  'ui.tooth_fdi': 'Tooth (FDI)',
+  'ui.no_tooth_needed': 'No tooth (not a dental procedure)',
+  'ui.a_dental_procedure_must_be_tied_to_one_tooth_fdi': 'A dental procedure must be tied to one tooth; a tooth that was extracted or has an active procedure cannot be treated again.',
 };

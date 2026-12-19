@@ -117,6 +117,18 @@
         <small class="hint"><%= t('ui.the_mic_button_dictates_when_the_browser') %></small>
       </label>
 
+      <label><span><%= t('ui.tooth_fdi') %></span>
+        <select name="tooth_fdi">
+          <option value=""><%= t('ui.no_tooth_needed') %></option>
+          <% for (let quadrant = 1; quadrant <= 4; quadrant += 1) { %>
+            <% for (let n = 1; n <= 8; n += 1) { %>
+              <option value="<%= quadrant * 10 + n %>"><%= quadrant * 10 + n %></option>
+            <% } %>
+          <% } %>
+        </select>
+        <small class="hint"><%= t('ui.a_dental_procedure_must_be_tied_to_one_tooth_fdi') %></small>
+      </label>
+
       <div>
         <span class="label"><%= t('ui.services_requested_on_this_encounter') %></span>
         <div class="check-grid">

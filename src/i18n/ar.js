@@ -1343,4 +1343,7 @@ export default {
   'ui.inherited_from_parent': 'موروث من الجهة الأم',
   'ui.edit_price': 'عدّل السعر',
   'nav.network_and_pricing': 'الشبكة والأسعار',
+  'ui.tooth_fdi': 'السن (FDI)',
+  'ui.no_tooth_needed': 'مفيش سن (مش إجراء أسنان)',
+  'ui.a_dental_procedure_must_be_tied_to_one_tooth_fdi': 'إجراء الأسنان لازم يتسجل على سن واحد، والسن اللي اتخلع أو عليه إجراء شغّال مايتعالجش تاني.',
 };

@@ -9,10 +9,11 @@ export const CATEGORY_PERFORMER = {
   Physiotherapy: ['hospital', 'clinic'],
   Immunology: ['hospital', 'clinic'],
   'Outpatient clinics': ['clinic', 'hospital', 'doctor'],
+  Dental: ['clinic', 'hospital', 'doctor'],
 };
 
 // الخدمات اللي بتتعمل في جلسة/زيارة مستقلة عن الكشف (مش الكشف نفسه، ومش الأدوية لأن الصيدلية ليها شاشة صرف)
-export const PERFORM_CATEGORIES = ['Labs', 'Imaging', 'Surgery', 'Physiotherapy', 'Immunology'];
+export const PERFORM_CATEGORIES = ['Labs', 'Imaging', 'Surgery', 'Physiotherapy', 'Immunology', 'Dental'];
 
 export const performerTypesFor = (category) => CATEGORY_PERFORMER[category] || [];
 

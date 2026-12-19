@@ -92,7 +92,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
     daysAgo(60, 9).slice(0, 10), daysAgo(-305, 9).slice(0, 10), 12, 1, 5000000,
     'Demo contract. The real contract comes from the client.', uid.admin, daysAgo(60, 9), daysAgo(60, 9));
     const policyId = policyIns.lastId;
-    const coveredCategories = ['Outpatient clinics', 'Labs', 'Imaging', 'Surgery', 'Drugs', 'Physiotherapy'];
+    const coveredCategories = ['Outpatient clinics', 'Labs', 'Imaging', 'Surgery', 'Drugs', 'Physiotherapy', 'Dental'];
     for (const category of coveredCategories) {
       q.run(db, `INSERT INTO policy_coverages (policy_id, scope, category, coverage, note)
                  VALUES (?, 'category', ?, 'covered', NULL)`, policyId, category);
@@ -115,6 +115,11 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['PHYSIO-06', 'Physiotherapy — 6 sessions', 'Physiotherapy', 120000, 2500, 20000, 500, 'Six-session physiotherapy programme', 'Programme', 1, 2],
       ['OBGYN-US', 'OB/GYN ultrasound', 'Outpatient clinics', 60000, 2000, 12000, 500, 'Pelvic ultrasound at the OB/GYN clinic', 'Scan', 0, 6],
       ['IMMUNO-01', 'Immunology therapy session', 'Immunology', 250000, 1500, 40000, 500, 'Specialist immunology therapy session', 'Session', 1, 6],
+      // أسنان: كل إجراء بيتسجل على سن بترقيم FDI
+      ['DENT-FILL', 'Dental filling', 'Dental', 90000, 2000, 20000, 500, 'Composite filling for one tooth', 'Tooth', 0, 4],
+      ['DENT-EXT', 'Tooth extraction', 'Dental', 120000, 2000, 25000, 500, 'Simple extraction of one tooth', 'Tooth', 0, 2],
+      ['DENT-RCT', 'Root canal treatment', 'Dental', 250000, 2000, 40000, 500, 'Root canal treatment for one tooth', 'Tooth', 1, 1],
+      ['DENT-CROWN', 'Dental crown', 'Dental', 300000, 2000, 50000, 500, 'Crown for one tooth', 'Tooth', 1, 1],
     ];
     const sid = {};
     const serviceByCode = {};
@@ -127,6 +132,8 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       sid[code] = r.lastId;
       serviceByCode[code] = { id: r.lastId, contract_price_piasters: price, patient_share_bps: shareBps, patient_share_cap_piasters: cap, admin_fee_bps: adminBps, name };
     }
+    // Dental services: every procedure is tied to a tooth (FDI)
+    q.run(db, "UPDATE services SET requires_tooth = 1 WHERE code IN ('DENT-FILL','DENT-EXT','DENT-RCT','DENT-CROWN')");
     // Women-only services (the demo has one so the rule is visible end to end)
     q.run(db, "UPDATE services SET gender_restriction = 'female' WHERE code = 'OBGYN-US'");
 
@@ -141,12 +148,25 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['hospital', 'PHYSIO-06', 125000],
       ['hospital', 'OBGYN-US', 62000],
       ['hospital', 'IMMUNO-01', 260000],
+      ['hospital', 'DENT-FILL', 96000],
+      ['hospital', 'DENT-EXT', 130000],
+      ['hospital', 'DENT-RCT', 270000],
+      ['hospital', 'DENT-CROWN', 320000],
       ['clinic', 'CONSULT-01', 40000],
       ['clinic', 'DRUG-30', 92000],
       ['clinic', 'PHYSIO-06', 130000],
       ['clinic', 'LAB-CBC', 15500],
       ['clinic', 'OBGYN-US', 58000],
       ['clinic', 'IMMUNO-01', 250000],
+      // Dental prices at the clinic and the orthopaedic doctor (dental procedures are performed there)
+      ['clinic', 'DENT-FILL', 92000],
+      ['clinic', 'DENT-EXT', 125000],
+      ['clinic', 'DENT-RCT', 260000],
+      ['clinic', 'DENT-CROWN', 310000],
+      ['drOrtho', 'DENT-FILL', 95000],
+      ['drOrtho', 'DENT-EXT', 128000],
+      ['drOrtho', 'DENT-RCT', 265000],
+      ['drOrtho', 'DENT-CROWN', 315000],
       ['lab', 'LAB-CBC', 14000],
       ['lab', 'DRUG-30', 88000],
       ['scan', 'RAD-MRI', 340000],

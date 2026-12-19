@@ -121,6 +121,8 @@ CREATE TABLE IF NOT EXISTS services (
   requires_preapproval      INTEGER NOT NULL DEFAULT 1,
   gender_restriction        TEXT NOT NULL DEFAULT 'any' CHECK (gender_restriction IN ('any','female')),
   annual_limit_count        INTEGER,
+  -- خدمة أسنان: كل إجراء لازم يكون مربوط بسن بترقيم FDI
+  requires_tooth            INTEGER NOT NULL DEFAULT 0,
   contract_price_piasters   INTEGER NOT NULL CHECK (contract_price_piasters > 0),
   patient_share_bps         INTEGER NOT NULL DEFAULT 0 CHECK (patient_share_bps BETWEEN 0 AND 10000),
   patient_share_cap_piasters INTEGER,
@@ -174,6 +176,24 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   created_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   updated_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
+
+CREATE TABLE IF NOT EXISTS tooth_procedures (
+  id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+  member_id            INTEGER NOT NULL REFERENCES users(id),
+  visit_id             INTEGER REFERENCES visits(id),
+  approval_request_id  INTEGER REFERENCES approval_requests(id),
+  tooth_fdi            INTEGER NOT NULL,
+  procedure_code       TEXT NOT NULL,
+  status               TEXT NOT NULL DEFAULT 'requested'
+    CHECK (status IN ('requested','approved','completed','cancelled')),
+  performed_by         INTEGER REFERENCES users(id),
+  performed_at         TEXT,
+  note                 TEXT,
+  created_by           INTEGER REFERENCES users(id),
+  created_at           TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_tooth_procedures_member ON tooth_procedures(member_id, tooth_fdi);
 
 CREATE TABLE IF NOT EXISTS claims (
   id                    INTEGER PRIMARY KEY AUTOINCREMENT,

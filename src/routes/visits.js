@@ -163,6 +163,7 @@ export default function visitRoutes(db) {
       return render('Member not found.');
     }
 
+    const toothFdi = req.body.tooth_fdi ? Number(req.body.tooth_fdi) : null;
     const raw = req.body.service_ids;
     const serviceIds = [...new Set((Array.isArray(raw) ? raw : [raw])
       .flatMap((v) => String(v == null ? '' : v).split(','))
@@ -184,7 +185,7 @@ export default function visitRoutes(db) {
         if (!service) continue;
         rows.push(addServiceToVisit(db, {
           visit: { ...visit, member_id: memberId, diagnosis, plan, visit_no: visit.visitNo, diagnosis_code: diagnosisCode, coverage: coverageInfo.coverage },
-          service, providerId: provider.id, userId: req.user.id,
+          service, providerId: provider.id, userId: req.user.id, toothFdi,
         }));
       }
       notifyRole(db, 'claims', {

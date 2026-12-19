@@ -1,4 +1,5 @@
 import { q } from '../db/index.js';
+import { HttpError } from './validate.js';
 import { nowIso } from './dates.js';
 import { effectivePrice } from './pricing.js';
 import { computeClaim, formatEGP } from './money.js';
@@ -9,6 +10,7 @@ import { isConsultationService } from './coverage.js';
 import { assertServiceAllowed } from './policies.js';
 import { getIcd10 } from '../db/icd10.js';
 import { performerTypesFor, isExamination } from './perform.js';
+import { isFdiTooth, toothConflict, recordToothProcedure, PROCEDURE_LABEL } from './dental.js';
 
 export const VISIT_STATUS = { open: 'Open', closed: 'Closed' };
 
@@ -60,8 +62,16 @@ export function performerProviderId(db, service, encounterProviderId) {
 }
 
 export function addServiceToVisit(db, {
-  visit, service, providerId, userId, note = null, source = 'visit',
+  visit, service, providerId, userId, note = null, source = 'visit', toothFdi = null,
 }) {
+  // خدمة أسنان: لازم سن بترقيم FDI، والسن اللي اتخلع أو عليه إجراء شغّال مايتعالجش تاني
+  let tooth = null;
+  if (Number(service.requires_tooth)) {
+    if (!isFdiTooth(toothFdi)) throw new HttpError(400, 'A dental procedure must be tied to a tooth (FDI number).');
+    const conflict = toothConflict(db, visit.member_id, toothFdi, service.code.split('-').pop());
+    if (conflict) throw new HttpError(409, conflictMessage(conflict));
+    tooth = Number(toothFdi);
+  }
   // مقدم الخدمة اللي هيستلم الطلب ويطالب بيه
   const chargeProviderId = performerProviderId(db, service, providerId);
   const price = effectivePrice(db, chargeProviderId, service.id, service.contract_price_piasters);
@@ -143,6 +153,14 @@ export function addServiceToVisit(db, {
     issued_by: userId, preAuth: preAuth ? preAuth.auth_no : null, coverage: coverageOfRequest, claimNo,
   });
 
+  if (tooth) {
+    recordToothProcedure(db, {
+      memberId: visit.member_id, visitId: visit.id, approvalRequestId: ins.lastId, toothFdi: tooth,
+      procedureCode: service.code.split('-').pop(), status: 'approved', createdBy: userId,
+      note: `${service.name} — ${tooth}`,
+    });
+  }
+
   return {
     requestId: ins.lastId, requestNo, serviceCode, claimNo, autoApprove,
     price: chargePrice, patientShare: freeFollowUp ? 0 : estimate.patientShare, coverage: coverageOfRequest,
@@ -183,3 +201,12 @@ export const formatVisitTotals = (services) => {
   const total = services.reduce((sum, s) => sum + Number(s.estimated_amount_piasters || 0), 0);
   return { total, totalLabel: formatEGP(total) };
 };
+
+// رسالة رفض واضحة لتعارض الأسنان
+export function conflictMessage(conflict) {
+  const tooth = conflict.row ? conflict.row.tooth_fdi : '';
+  const label = conflict.row ? (PROCEDURE_LABEL[conflict.row.procedure_code] || conflict.row.procedure_code) : '';
+  if (conflict.reason === 'extracted') return `Tooth ${tooth} was already extracted — no further treatment on it.`;
+  if (conflict.reason === 'active') return `Tooth ${tooth} already has an active procedure (${label}). Finish or cancel it first.`;
+  return `Tooth ${tooth} already had this procedure.`;
+}

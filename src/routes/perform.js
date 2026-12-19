@@ -10,6 +10,7 @@ import { nowIso } from '../lib/dates.js';
 import { audit, notify } from '../lib/notify.js';
 import { PROVIDER_TYPES } from '../lib/pricing.js';
 import { PERFORM_CATEGORIES, categoriesForProviderType, fulfilmentState, canPerform } from '../lib/perform.js';
+import { completeToothProcedure } from '../lib/dental.js';
 
 const labelOfType = (type) => PROVIDER_TYPES[type] || type;
 
@@ -164,7 +165,11 @@ export default function performRoutes(db) {
                SET received_at = COALESCE(received_at, ?), received_by = COALESCE(received_by, ?),
                    delivered_at = ?, delivered_by = ?, updated_at = ?
                WHERE id = ?`, stamp, req.user.id, stamp, req.user.id, stamp, row.id);
-    audit(db, req.user.id, 'service.delivered', 'approval_request', row.id, { provider_id: provider.id });
+    // خدمة أسنان: الإجراء بيتقفل على السن عند التسليم
+    const tooth = completeToothProcedure(db, { approvalRequestId: row.id, performedBy: req.user.id });
+    audit(db, req.user.id, 'service.delivered', 'approval_request', row.id, {
+      provider_id: provider.id, tooth_fdi: tooth ? tooth.tooth_fdi : null,
+    });
     notify(db, row.member_id, {
       title: `Your service was delivered: ${row.service_name}`,
       body: `${provider.name} completed and delivered the service from encounter ${row.visit_no || ''}. Confirm you received it.`,

@@ -95,7 +95,7 @@ test('البذور: 10 مستخدمين (منهم الحساب الرئيسي)،
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers').c, 7);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers WHERE type = ?', 'doctor').c, 2);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users WHERE role = ?', 'provider').c, 4);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services').c, 8);
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services').c, 12);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 16);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 10);
     assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM price_list_items').c >= 10);
