@@ -198,6 +198,19 @@ CREATE TABLE IF NOT EXISTS service_diagnoses (
 
 -- ===== رصيد المشترك =====
 -- كل حركة على رصيد المشترك: حجز تقديري عند الطلب، واسترداد الفرق عند الإغلاق بسعر أقل.
+-- ===== سجل تغييرات الأسعار =====
+-- الشبكة الطبية بتغيّر سعر الخدمة مباشرة. التغيير مش بأثر رجعي: الطلبات القائمة بتحتفظ بسعرها.
+CREATE TABLE IF NOT EXISTS price_change_log (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  service_id     INTEGER NOT NULL REFERENCES services(id),
+  provider_id    INTEGER REFERENCES providers(id),
+  old_piasters   INTEGER NOT NULL,
+  new_piasters   INTEGER NOT NULL,
+  note           TEXT,
+  changed_by     INTEGER REFERENCES users(id),
+  changed_at     TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS member_ledger (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
   member_id           INTEGER NOT NULL REFERENCES users(id),

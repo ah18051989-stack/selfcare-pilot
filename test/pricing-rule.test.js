@@ -98,77 +98,81 @@ test('pricing: a contract-priced service ignores a typed estimate and charges th
   } finally { await app.close(); }
 });
 
-test('pricing: closing below the estimate returns the difference to the member balance', async () => {
+test('pricing: closing at the request price keeps the balance, and the refund entry works when a difference exists', async () => {
   const app = await boot();
   try {
-    const { member, mri, scan, request } = await openImagingRequest(app);
-    // نشيل سقف النصيب في الاختبار عشان الفرق بين التقديري والنهائي يبان
-    q.run(app.db, 'UPDATE services SET patient_share_cap_piasters = NULL WHERE code = ?', 'RAD-MRI');
-    const oldShare = Number(request.patient_share_estimate_piasters);
-    assert.ok(oldShare > 0);
+    const { member, scan, request } = await openImagingRequest(app);
+    const heldShare = Number(request.patient_share_estimate_piasters);
+    assert.ok(heldShare > 0);
+    assert.equal(memberBalance(app.db, member.id), heldShare, 'the estimate is held on the balance');
 
     const scanUser = new Client(app.base);
     await scanUser.login('admin@demo.local');
     scanUser.actAs(scan.id);
     await scanUser.post(`/perform/${request.id}/receive`);
-
-    const lowerPrice = (Number(mri.contract_price_piasters) / 2) / 100;
-    const delivered = await scanUser.post(`/perform/${request.id}/deliver`, { final_price: lowerPrice.toFixed(2) });
+    const delivered = await scanUser.post(`/perform/${request.id}/deliver`);
     assert.ok([302, 303].includes(delivered.status));
 
     const after = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', request.id);
     assert.ok(after.delivered_at, 'the service is closed');
-    assert.ok(Number(after.patient_share_estimate_piasters) < oldShare, 'the share drops to the final price');
+    assert.equal(Number(after.patient_share_estimate_piasters), heldShare, 'the share does not change at closing');
+    assert.equal(memberBalance(app.db, member.id), heldShare, 'the balance stays at the held share');
+    assert.equal(q.get(app.db, "SELECT COUNT(*) AS c FROM member_ledger WHERE approval_request_id = ? AND kind = 'refund'", request.id).c, 0,
+      'no refund entry when nothing changed');
 
-    const refunds = q.all(app.db, "SELECT * FROM member_ledger WHERE approval_request_id = ? AND kind = 'refund'", request.id);
-    assert.equal(refunds.length, 1, 'a refund entry is written');
-    assert.ok(Number(refunds[0].amount_piasters) < 0, 'the refund reduces the balance');
-    assert.equal(Number(refunds[0].amount_piasters) + oldShare, Number(after.patient_share_estimate_piasters),
-      'the refund is exactly the difference');
-    assert.equal(memberBalance(app.db, member.id), Number(after.patient_share_estimate_piasters), 'the balance ends at the final share');
+    // دالة الاسترداد نفسها: بترجع الفرق على الرصيد بحركة سالبة
+    const { refundDifference } = await import('../src/lib/ledger.js');
+    refundDifference(app.db, { memberId: member.id, approvalRequestId: request.id, amountPiasters: 5000, note: 'test' });
+    assert.equal(memberBalance(app.db, member.id), heldShare - 5000, 'a refund reduces the held balance');
   } finally { await app.close(); }
 });
 
-test('pricing: closing above the estimate waits for the medical approvals department', async () => {
+test('pricing: the provider has no price ability, and a network price change only affects new requests', async () => {
   const app = await boot();
   try {
-    const { mri, scan, request } = await openImagingRequest(app);
-    // من غير سقف نصيب، رفع السعر بيرفع نصيب المشترك فعلاً
-    q.run(app.db, 'UPDATE services SET patient_share_cap_piasters = NULL WHERE code = ?', 'RAD-MRI');
-    const oldShare = Number(request.patient_share_estimate_piasters);
+    const { member, mri, scan, request } = await openImagingRequest(app);
+    const contractAtRaise = Number(request.estimated_amount_piasters);
 
+    // شاشة مقدم الخدمة مافيهاش أي خانة سعر
     const scanUser = new Client(app.base);
     await scanUser.login('admin@demo.local');
     scanUser.actAs(scan.id);
+    const queue = await scanUser.get('/perform');
+    assert.equal(queue.status, 200);
+    assert.ok(!queue.text.includes('name="final_price"'), 'the provider screen has no price field');
+
+    // الشبكة الطبية بتغيّر سعر التعاقد
+    const network = new Client(app.base);
+    await network.login('admin@demo.local');
+    // سعر خاص بمقدم الخدمة (المركز عنده سعر مختلف عن التعاقد العام)
+    const changed = await network.post('/admin/price-adjustments', {
+      service_id: String(mri.id), provider_id: String(scan.id), new_price: '5000.00', note: 'اتفاقية جديدة',
+    });
+    assert.equal(changed.status, 302);
+    const log = q.get(app.db, 'SELECT * FROM price_change_log WHERE service_id = ? ORDER BY id DESC LIMIT 1', mri.id);
+    assert.ok(log, 'the change is recorded');
+    assert.equal(Number(log.old_piasters), contractAtRaise, 'the log records the provider price before the change');
+    assert.equal(Number(log.new_piasters), 500000);
+    assert.equal(Number(log.provider_id), Number(scan.id));
+
+    // الطلب القائم بيحتفظ بسعره، ومقدم الخدمة بيقفل بيه (مفيش تعديل)
     await scanUser.post(`/perform/${request.id}/receive`);
-
-    const higher = (Number(mri.contract_price_piasters) * 2) / 100;
-    assert.ok(oldShare > 0, 'the estimate holds a member share');
-    const blocked = await scanUser.post(`/perform/${request.id}/deliver`, { final_price: higher.toFixed(2) });
-    assert.ok([302, 303].includes(blocked.status));
-
-    const stillOpen = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', request.id);
-    assert.ok(!stillOpen.delivered_at, 'the service stays open until the price is approved');
-    const pending = q.get(app.db, "SELECT * FROM price_adjustments WHERE approval_request_id = ? AND status = 'pending'", request.id);
-    assert.ok(pending, 'a price change request is raised');
-    assert.equal(Number(pending.new_piasters), Number(mri.contract_price_piasters) * 2);
-
-    // إدارة الموافقات الطبية بتوافق
-    const desk = new Client(app.base);
-    await desk.login('approvals@demo.local');
-    const list = await desk.get('/approvals/price-changes');
-    assert.equal(list.status, 200, 'the approvals desk sees the price changes page');
-    assert.ok(list.text.includes(request.request_no), 'the request is listed');
-    const decided = await desk.post(`/approvals/price-changes/${pending.id}/decide`, { action: 'approve' });
-    assert.equal(decided.status, 302);
-
-    const approved = q.get(app.db, 'SELECT * FROM price_adjustments WHERE id = ?', pending.id);
-    assert.equal(approved.status, 'approved');
-
-    // دلوقتي الإغلاق بيمشي
-    const delivered = await scanUser.post(`/perform/${request.id}/deliver`, { final_price: higher.toFixed(2) });
+    const delivered = await scanUser.post(`/perform/${request.id}/deliver`);
     assert.ok([302, 303].includes(delivered.status));
     const closed = q.get(app.db, 'SELECT * FROM approval_requests WHERE id = ?', request.id);
-    assert.ok(closed.delivered_at, 'the service closes after the approval');
+    assert.ok(closed.delivered_at, 'the service closes');
+    assert.equal(Number(closed.estimated_amount_piasters), contractAtRaise, 'the existing request keeps the price it was raised at');
+
+    // طلب جديد بياخد السعر الجديد
+    const memberClient = new Client(app.base);
+    await memberClient.login('member@demo.local');
+    const made = await memberClient.post('/member/requests', {
+      service_id: String(mri.id), provider_id: String(scan.id),
+      medical_recommendation: 'أشعة رنين جديدة', estimated_amount: '',
+    });
+    assert.equal(made.status, 303);
+    const fresh = q.get(app.db, `SELECT * FROM approval_requests WHERE member_id = ? AND service_id = ?
+                                 ORDER BY id DESC LIMIT 1`, member.id, mri.id);
+    assert.equal(Number(fresh.estimated_amount_piasters), 500000, 'a new request takes the new price');
   } finally { await app.close(); }
 });

@@ -105,10 +105,7 @@
             <% if (row.state === 'ready' || row.state === 'received') { %>
               <form method="post" action="/perform/<%= row.id %>/deliver">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
-                <%# السعر النهائي إجباري من التعاقد؛ ولو أعلى من التقديري بيروح لإدارة الموافقات الطبية %>
-                <label class="small"><span><%= t('perform.final_price') %></span>
-                  <input name="final_price" inputmode="decimal" placeholder="<%= t('perform.final_price_hint') %>">
-                </label>
+                <div class="muted small"><%= t('perform.closes_at_contract_price') %></div>
                 <button class="btn btn-primary" type="submit"><%= t('perform.deliver') %></button>
               </form>
             <% } %>

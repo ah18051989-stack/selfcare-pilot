@@ -1,0 +1,67 @@
+<%- include('../partials/header') %>
+<main class="page">
+  <div class="page-head">
+    <h1><%= t('price_adjust.title') %></h1>
+    <p class="muted"><%= t('price_adjust.intro') %></p>
+  </div>
+
+  <% if (error) { %><div class="flash bad"><%= error %></div><% } %>
+
+  <div class="card">
+    <h2><%= t('price_adjust.change') %></h2>
+    <form method="post" action="/admin/price-adjustments" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="wide"><span><%= t('approvals_list.service') %></span>
+        <select name="service_id" required>
+          <option value=""><%= t('price_adjust.choose_service') %></option>
+          <% services.forEach((s) => { %>
+            <option value="<%= s.id %>" <%= String(form.service_id || '') === String(s.id) ? 'selected' : '' %>><%= s.name %> (<%= s.code %>) — <%= formatEGP(s.contract_price_piasters) %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label><span><%= t('price_adjust.new_price') %></span>
+        <input name="new_price" inputmode="decimal" required value="<%= form.new_price || '' %>" placeholder="300.00">
+      </label>
+      <label class="wide"><span><%= t('price_adjust.reason') %></span>
+        <input name="note" maxlength="300" value="<%= form.note || '' %>" placeholder="<%= t('price_adjust.reason_hint') %>">
+      </label>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit"><%= t('price_adjust.submit') %></button>
+      </div>
+    </form>
+    <p class="muted small"><%= t('price_adjust.not_retroactive') %></p>
+  </div>
+
+  <div class="card">
+    <h2><%= t('price_adjust.list') %></h2>
+    <% if (!rows.length) { %>
+      <div class="empty"><%= t('price_adjust.none') %></div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th><%= t('approvals_list.date') %></th>
+          <th><%= t('approvals_list.service') %></th>
+          <th><%= t('role.provider') %></th>
+          <th><%= t('price_adjust.old_price') %></th>
+          <th><%= t('price_adjust.new_price') %></th>
+          <th><%= t('price_adjust.changed_by') %></th>
+        </tr></thead>
+        <tbody>
+          <% rows.forEach((r) => { %>
+          <tr>
+            <td class="num"><%= String(r.changed_at).slice(0, 16).replace('T', ' ') %></td>
+            <td><%= r.service_name %> <small class="muted num"><%= r.service_code %></small></td>
+            <td><%= r.provider_name || t('price_adjust.contract_price') %></td>
+            <td class="num"><%= formatEGP(r.old_piasters) %></td>
+            <td class="num"><strong><%= formatEGP(r.new_piasters) %></strong></td>
+            <td><%= r.changed_by_name || '—' %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</main>
+<%- include('../partials/footer') %>

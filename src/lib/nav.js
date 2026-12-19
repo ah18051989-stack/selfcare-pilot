@@ -35,7 +35,6 @@ export function buildNav(db, user, currentPath = '') {
     groups.push({
       title: 'Approvals', key: 'nav_group.approvals',
       items: [
-        { label: 'Price changes', key: 'nav.price_changes', href: '/approvals/price-changes', icon: 'cash' },
         { label: 'Approvals', key: 'nav.approvals', href: '/approvals', icon: 'clipboard', exact: true, badge: open || null },
         { label: 'Pre-Approvals', key: 'nav.pre_approvals', href: '/preauth', icon: 'shield', sub: true },
         { label: 'Encounters', key: 'nav.encounters', href: '/visits', icon: 'clipboard' },
@@ -131,6 +130,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'ICD-10 Codes', key: 'nav.icd_10_codes', href: '/admin/icd10', icon: 'list', sub: true },
         { label: 'Audit Log', key: 'nav.audit_log', href: '/admin/audit', icon: 'chart' },
         { label: 'Member balances', key: 'nav.ledger', href: '/admin/ledger', icon: 'cash' },
+        { label: 'Service price adjustments', key: 'nav.price_adjust', href: '/admin/price-adjustments', icon: 'tag' },
         { label: 'Assistant Transcripts', key: 'nav.assistant_transcripts', href: '/admin/assistant-log', icon: 'spark' },
       ],
     });

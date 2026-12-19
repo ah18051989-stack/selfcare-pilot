@@ -1,6 +1,6 @@
 import { msgFor } from '../i18n/index.js';
 import express from 'express';
-import { q } from '../db/index.js';
+import { q, tx } from '../db/index.js';
 import { requireAuth, setFlash, hashPassword, ROLES, ROLE_LABEL, ACT_AS_COOKIE } from '../lib/auth.js';
 import { requirePerm, MODULES, LEVELS, LEVEL_LABEL, PRESETS, permsOf } from '../lib/perms.js';
 import { audit } from '../lib/notify.js';
@@ -703,6 +703,73 @@ export default function adminRoutes(db) {
                               LEFT JOIN users u ON u.id = a.actor_id
                               ORDER BY a.id DESC LIMIT 200`);
     res.render('admin/audit', { title: 'Audit log (simplified)', events });
+  });
+
+  // ===== تغيير سعر خدمة: الشبكة الطبية بس =====
+  // الشبكة بتغيّر السعر مباشرة (مفيش موافقة)، والتغيير مش بأثر رجعي:
+  // الطلبات القائمة بتحتفظ بالسعر اللي اتفتحت بيه، والطلبات الجديدة بس بتاخد السعر الجديد.
+  const priceLogRows = () => q.all(db, `SELECT l.*, s.code AS service_code, s.name AS service_name,
+                                              p.name AS provider_name, u.full_name AS changed_by_name
+                                       FROM price_change_log l
+                                       JOIN services s ON s.id = l.service_id
+                                       LEFT JOIN providers p ON p.id = l.provider_id
+                                       LEFT JOIN users u ON u.id = l.changed_by
+                                       ORDER BY l.id DESC LIMIT 100`);
+
+  r.get('/price-adjustments', requirePerm('prices', 'view'), (req, res) => {
+    const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
+    res.render('admin/price-adjustments', {
+      title: 'Service prices', rows: priceLogRows(), services, form: {}, error: null,
+    });
+  });
+
+  r.post('/price-adjustments', requirePerm('prices', 'edit'), (req, res) => {
+    const render = (error) => res.status(400).render('admin/price-adjustments', {
+      title: 'Service prices',
+      rows: priceLogRows(),
+      services: q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name'),
+      form: req.body, error,
+    });
+    let service;
+    let newPiasters;
+    let providerId = null;
+    try {
+      const serviceId = id(req.body.service_id, { field: 'service' });
+      service = q.get(db, 'SELECT * FROM services WHERE id = ?', serviceId);
+      if (!service) throw new HttpError(404, 'Service not found.');
+      newPiasters = parseAmountToPiasters(req.body.new_price, { field: 'new price' });
+      if (!newPiasters) throw new HttpError(400, 'The new price is not valid.');
+      if (req.body.provider_id) providerId = id(req.body.provider_id, { field: 'provider' });
+    } catch (err) {
+      return render(err.message);
+    }
+
+    const oldPiasters = providerId
+      ? Number((q.get(db, 'SELECT * FROM price_list_items WHERE provider_id = ? AND service_id = ? AND active = 1', providerId, service.id) || {}).price_piasters
+        || service.contract_price_piasters || 0)
+      : Number(service.contract_price_piasters || 0);
+
+    tx(db, () => {
+      if (providerId) {
+        // سعر خاص بمقدم خدمة
+        const existing = q.get(db, 'SELECT * FROM price_list_items WHERE provider_id = ? AND service_id = ?', providerId, service.id);
+        if (existing) {
+          q.run(db, 'UPDATE price_list_items SET price_piasters = ?, active = 1 WHERE id = ?', newPiasters, existing.id);
+        } else {
+          q.run(db, `INSERT INTO price_list_items (provider_id, service_id, price_piasters, active, created_at)
+                     VALUES (?,?,?,1,?)`, providerId, service.id, newPiasters, nowIso());
+        }
+      } else {
+        q.run(db, 'UPDATE services SET contract_price_piasters = ? WHERE id = ?', newPiasters, service.id);
+      }
+      q.run(db, `INSERT INTO price_change_log (service_id, provider_id, old_piasters, new_piasters, note, changed_by, changed_at)
+                 VALUES (?,?,?,?,?,?,?)`,
+      service.id, providerId, oldPiasters, newPiasters,
+      String(req.body.note || '').trim().slice(0, 300) || null, req.user.id, nowIso());
+      audit(db, req.user.id, 'price.changed', 'service', service.id, { old: oldPiasters, next: newPiasters, provider_id: providerId });
+    });
+    setFlash(db, req, 'The price is updated. New requests use it; existing requests keep their price.');
+    res.redirect('/admin/price-adjustments');
   });
 
   // ===== رصيد المشتركين: كل حركة على الرصيد (تقديري / استرداد) =====

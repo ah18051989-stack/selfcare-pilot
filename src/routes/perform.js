@@ -12,7 +12,7 @@ import { PROVIDER_TYPES } from '../lib/pricing.js';
 import { PERFORM_CATEGORIES, categoriesForProviderType, fulfilmentState, canPerform } from '../lib/perform.js';
 import { completeToothProcedure } from '../lib/dental.js';
 import { computeClaim, parseAmountToPiasters, formatEGP } from '../lib/money.js';
-import { refundDifference, postLedger } from '../lib/ledger.js';
+import { refundDifference } from '../lib/ledger.js';
 
 const labelOfType = (type) => PROVIDER_TYPES[type] || type;
 
@@ -163,62 +163,27 @@ export default function performRoutes(db) {
       setFlash(db, req, 'This service was already delivered.', 'warn');
       return res.redirect(`/perform?visit=${row.visit_id || ''}`);
     }
-    // ===== إغلاق الخدمة بالسعر النهائي =====
-    // السعر إجباري من التعاقد. لو النهائي أعلى من التقديري، لازم موافقة إدارة الموافقات الطبية.
-    // ولو أقل، الفرق بيرجع لرصيد المشترك كحركة استرداد.
-    const finalRaw = String(req.body.final_price || '').trim();
+    // ===== إغلاق الخدمة =====
+    // مقدم الخدمة مابيحددش سعر خالص: الخدمة بتتقفل بالسعر اللي الطلب اتفتح بيه (سعر التعاقد وقت الطلب).
+    // تغيير السعر مسؤولية الشبكة الطبية، وبيأثر على الطلبات الجديدة بس.
     const oldShare = Number(row.patient_share_estimate_piasters || 0);
-    if (finalRaw) {
-      const finalPiasters = parseAmountToPiasters(finalRaw, { field: 'final price' });
-      const finalShare = computeClaim({
-        invoicePiasters: finalPiasters,
-        contractPricePiasters: Number(row.unit_price_piasters) || finalPiasters,
-        patientShareBps: row.patient_share_bps,
-        patientShareCapPiasters: row.patient_share_cap_piasters,
-        adminFeeBps: row.admin_fee_bps,
-      }).patientShare;
-      // المقارنة بالسعر مش بالنصيب: أي سعر نهائي فوق التقديري محتاج موافقة إدارة الموافقات الطبية
-      if (finalPiasters > Number(row.estimated_amount_piasters || 0)) {
-        const approved = q.get(db, `SELECT * FROM price_adjustments
-          WHERE approval_request_id = ? AND status = 'approved' ORDER BY id DESC LIMIT 1`, row.id);
-        if (!approved || Number(approved.new_piasters) < finalPiasters) {
-          const pending = q.get(db, `SELECT * FROM price_adjustments
-            WHERE approval_request_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1`, row.id);
-          if (!pending || Number(pending.new_piasters) !== finalPiasters) {
-            q.run(db, `INSERT INTO price_adjustments
-              (approval_request_id, requested_by, old_piasters, new_piasters, reason, status, created_at)
-              VALUES (?,?,?,?,?,'pending',?)`,
-            row.id, req.user.id, Number(row.estimated_amount_piasters || 0), finalPiasters,
-            String(req.body.price_reason || '').trim().slice(0, 300) || null, nowIso());
-            notifyRole(db, 'approvals', {
-              title: 'Price increase needs approval',
-              body: `${row.service_name} on request ${row.request_no}: the final price is above the estimate (${formatEGP(oldShare)} → ${formatEGP(finalShare)}).`,
-              link: '/approvals/price-changes',
-            });
-          }
-          setFlash(db, req, 'The final price is above the estimate. The service stays open until the medical approvals department agrees.', 'warn');
-          return res.redirect(`/perform?visit=${row.visit_id || ''}`);
-        }
-      } else if (finalShare > oldShare) {
-        // سعر معتمد أعلى: فرق النصيب بيتحجز على رصيد المشترك
-        postLedger(db, {
-          memberId: row.member_id, approvalRequestId: row.id, kind: 'adjust', amountPiasters: finalShare - oldShare,
-          note: 'approved price above the estimate',
-        });
-        q.run(db, `UPDATE approval_requests
-                   SET patient_share_estimate_piasters = ?, estimated_amount_piasters = ?, unit_price_piasters = ?, updated_at = ?
-                   WHERE id = ?`, finalShare, finalPiasters, finalPiasters, nowIso(), row.id);
-        audit(db, req.user.id, 'service.repriced', 'approval_request', row.id, { old: oldShare, next: finalShare });
-      } else if (finalShare < oldShare) {
-        refundDifference(db, {
-          memberId: row.member_id, approvalRequestId: row.id, amountPiasters: oldShare - finalShare,
-          note: 'final price below the estimate',
-        });
-        q.run(db, `UPDATE approval_requests
-                   SET patient_share_estimate_piasters = ?, estimated_amount_piasters = ?, unit_price_piasters = ?, updated_at = ?
-                   WHERE id = ?`, finalShare, finalPiasters, finalPiasters, nowIso(), row.id);
-        audit(db, req.user.id, 'service.repriced', 'approval_request', row.id, { old: oldShare, next: finalShare });
-      }
+    const closePrice = Number(row.estimated_amount_piasters || row.unit_price_piasters || 0);
+    const closeShare = computeClaim({
+      invoicePiasters: closePrice,
+      contractPricePiasters: closePrice,
+      patientShareBps: row.patient_share_bps,
+      patientShareCapPiasters: row.patient_share_cap_piasters,
+      adminFeeBps: row.admin_fee_bps,
+    }).patientShare;
+    if (closeShare < oldShare) {
+      // السعر اللي اتقفل بيه أقل من التقديري: الفرق بيرجع لرصيد المشترك
+      refundDifference(db, {
+        memberId: row.member_id, approvalRequestId: row.id, amountPiasters: oldShare - closeShare,
+        note: 'final price below the estimate',
+      });
+      q.run(db, `UPDATE approval_requests SET patient_share_estimate_piasters = ?, updated_at = ? WHERE id = ?`,
+        closeShare, nowIso(), row.id);
+      audit(db, req.user.id, 'service.repriced', 'approval_request', row.id, { old: oldShare, next: closeShare });
     }
     const stamp = nowIso();
     q.run(db, `UPDATE approval_requests
