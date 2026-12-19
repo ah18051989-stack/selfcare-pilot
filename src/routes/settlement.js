@@ -65,6 +65,8 @@ export default function settlementRoutes(db) {
     q.all(db, `SELECT cb.id FROM claim_batches cb LEFT JOIN settlement_dues sd ON sd.batch_id = cb.id
                WHERE sd.id IS NULL AND cb.status IN ('closed', 'settled') LIMIT 200`)
       .forEach((row) => openDue(db, row.id, req.user.id));
+    // مستحق بصفر على مطالبة اتسدّدت قبل الميزة: بيتقفل مدفوع بدل ما يفضل مفتوح
+    q.run(db, "UPDATE settlement_dues SET status = 'paid', paid_at = COALESCE(paid_at, created_at) WHERE status = 'due' AND amount_piasters <= 0");
     const where = scope ? `cb.provider_id IN (${scope.map(() => '?').join(',')})` : '1=1';
     const rows = q.all(db, `SELECT cb.*, p.name AS provider_name,
         COALESCE(p.settlement_days, 60) AS settlement_days,
