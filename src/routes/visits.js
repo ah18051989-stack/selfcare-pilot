@@ -173,28 +173,35 @@ export default function visitRoutes(db) {
     // Follow-up rule: free within 7 days of the previous matching encounter (same doctor, or same specialty in the same hospital)
     const coverageInfo = resolveCoverage(db, { memberId, provider, specialtyId, visitDate });
 
-    const created = tx(db, () => {
-      const visit = createVisit(db, {
-        memberId, providerId: provider.id, doctorId: req.user.id, visitDate,
-        complaint, diagnosis, diagnosisCode, diagnosisCodes, plan, userId: req.user.id,
-        specialtyId, coverage: coverageInfo.coverage, followUpOfVisitId: coverageInfo.followUpOfVisitId,
+    // تعارض الأسنان بيرجع للفورم برسالة مفهومة بدل صفحة خطأ
+    let created;
+    try {
+      created = tx(db, () => {
+        const visit = createVisit(db, {
+          memberId, providerId: provider.id, doctorId: req.user.id, visitDate,
+          complaint, diagnosis, diagnosisCode, diagnosisCodes, plan, userId: req.user.id,
+          specialtyId, coverage: coverageInfo.coverage, followUpOfVisitId: coverageInfo.followUpOfVisitId,
+        });
+        const rows = [];
+        for (const sid of serviceIds) {
+          const service = services.find((s) => Number(s.id) === Number(sid));
+          if (!service) continue;
+          rows.push(addServiceToVisit(db, {
+            visit: { ...visit, member_id: memberId, diagnosis, plan, visit_no: visit.visitNo, diagnosis_code: diagnosisCode, coverage: coverageInfo.coverage },
+            service, providerId: provider.id, userId: req.user.id, toothFdi,
+          }));
+        }
+        notifyRole(db, 'claims', {
+          title: 'New encounter',
+          body: `Encounter ${visit.visitNo} for member ${member.full_name} — ${rows.length} service(s).`,
+          link: `/visits/${visit.id}`,
+        });
+        return { ...visit, rows, coverage: coverageInfo.coverage };
       });
-      const rows = [];
-      for (const sid of serviceIds) {
-        const service = services.find((s) => Number(s.id) === Number(sid));
-        if (!service) continue;
-        rows.push(addServiceToVisit(db, {
-          visit: { ...visit, member_id: memberId, diagnosis, plan, visit_no: visit.visitNo, diagnosis_code: diagnosisCode, coverage: coverageInfo.coverage },
-          service, providerId: provider.id, userId: req.user.id, toothFdi,
-        }));
-      }
-      notifyRole(db, 'claims', {
-        title: 'New encounter',
-        body: `Encounter ${visit.visitNo} for member ${member.full_name} — ${rows.length} service(s).`,
-        link: `/visits/${visit.id}`,
-      });
-      return { ...visit, rows, coverage: coverageInfo.coverage };
-    });
+    } catch (err) {
+      if (err instanceof HttpError) return render(msgFor(req)(err.message, err.params));
+      throw err;
+    }
 
     const coverageNote = created.coverage === 'free_follow_up'
       ? ' Free follow-up consultation — the consultation is not chargeable.'

@@ -1346,4 +1346,8 @@ export default {
   'ui.tooth_fdi': 'السن (FDI)',
   'ui.no_tooth_needed': 'مفيش سن (مش إجراء أسنان)',
   'ui.a_dental_procedure_must_be_tied_to_one_tooth_fdi': 'إجراء الأسنان لازم يتسجل على سن واحد، والسن اللي اتخلع أو عليه إجراء شغّال مايتعالجش تاني.',
+  'msg.a_dental_procedure_must_be_tied_to_a_tooth_fdi_number': 'إجراء الأسنان لازم يتسجل على سن بترقيم FDI.',
+  'msg.tooth_already_has_an_active_procedure_finish_or_cancel_it_first': 'السن ده عليه إجراء شغّال. خلّصه أو ألغيه الأول.',
+  'msg.tooth_was_already_extracted_no_further_treatment_on_it': 'السن ده اتخلع خلاص — مينفعش يتعمله أي علاج تاني.',
+  'msg.tooth_already_had_this_procedure': 'السن ده اتعمله نفس الإجراء قبل كده.',
 };

@@ -206,7 +206,7 @@ export const formatVisitTotals = (services) => {
 export function conflictMessage(conflict) {
   const tooth = conflict.row ? conflict.row.tooth_fdi : '';
   const label = conflict.row ? (PROCEDURE_LABEL[conflict.row.procedure_code] || conflict.row.procedure_code) : '';
-  if (conflict.reason === 'extracted') return `Tooth ${tooth} was already extracted — no further treatment on it.`;
-  if (conflict.reason === 'active') return `Tooth ${tooth} already has an active procedure (${label}). Finish or cancel it first.`;
-  return `Tooth ${tooth} already had this procedure.`;
+  if (conflict.reason === 'extracted') return 'Tooth was already extracted — no further treatment on it.';
+  if (conflict.reason === 'active') return 'Tooth already has an active procedure. Finish or cancel it first.';
+  return 'Tooth already had this procedure.';
 }

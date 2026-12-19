@@ -1346,4 +1346,8 @@ export default {
   'ui.tooth_fdi': 'Tooth (FDI)',
   'ui.no_tooth_needed': 'No tooth (not a dental procedure)',
   'ui.a_dental_procedure_must_be_tied_to_one_tooth_fdi': 'A dental procedure must be tied to one tooth; a tooth that was extracted or has an active procedure cannot be treated again.',
+  'msg.a_dental_procedure_must_be_tied_to_a_tooth_fdi_number': 'A dental procedure must be tied to a tooth (FDI number).',
+  'msg.tooth_already_has_an_active_procedure_finish_or_cancel_it_first': 'This tooth already has an active procedure. Finish or cancel it first.',
+  'msg.tooth_was_already_extracted_no_further_treatment_on_it': 'This tooth was already extracted — no further treatment on it.',
+  'msg.tooth_already_had_this_procedure': 'This tooth already had this procedure.',
 };

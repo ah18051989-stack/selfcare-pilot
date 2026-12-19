@@ -79,7 +79,7 @@ test('a dental procedure needs a tooth, and the same tooth cannot be treated twi
 
     // نفس السن بإجراء تاني وهو شغّال → مرفوض
     const second = await openEncounter([String(ext.id)], 36);
-    assert.equal(second.status, 409, 'a second procedure on a tooth with an active one is refused');
+    assert.equal(second.status, 400, 'a second procedure on a tooth with an active one is refused');
 
     // سن تاني → مقبول
     const other = await openEncounter([String(ext.id)], 37);
@@ -101,7 +101,7 @@ test('a dental procedure needs a tooth, and the same tooth cannot be treated twi
 
     // بعد الخلع: أي إجراء على نفس السن مرفوض
     const afterExtraction = await openEncounter([String(fill.id)], 37);
-    assert.equal(afterExtraction.status, 409, 'an extracted tooth cannot be treated again');
+    assert.equal(afterExtraction.status, 400, 'an extracted tooth cannot be treated again');
     const conflict = toothConflict(app.db, member.id, 37, 'FILL');
     assert.equal(conflict.reason, 'extracted');
 
