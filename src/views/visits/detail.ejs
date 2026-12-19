@@ -125,7 +125,7 @@
       </label>
       <label><span><%= t('ui.note_on_the_service_optional') %></span>
         <input name="note" maxlength="300" data-dictate placeholder="e.g. MRI of the lumbar spine">
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="note" hidden><%= t('ui.dictate') %></button>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="note" data-idle="<%= t('ui.dictate') %>" data-listening="<%= t('ui.dictate_listening') %>" data-unsupported="<%= t('ui.dictate_unsupported') %>" hidden><%= t('ui.dictate') %></button>
       </label>
     </div>
     <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.add_service') %></button></div>
@@ -137,23 +137,39 @@
 <script>
   (function () {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    // الإملاء بيتبع لغة الواجهة: عربي مع الواجهة العربية، إنجليزي مع الإنجليزية
+    var LOCALE = '<%= locale %>';
+    var REC_LANG = LOCALE === 'ar' ? 'ar-EG' : 'en-US';
     document.querySelectorAll('.mic-btn').forEach(function (btn) {
-      if (!SR) return;
+      var idle = btn.getAttribute('data-idle') || btn.textContent;
+      var listening = btn.getAttribute('data-listening') || idle;
+      var unsupported = btn.getAttribute('data-unsupported') || '';
+      if (!SR) { btn.hidden = true; return; }
       btn.hidden = false;
       btn.addEventListener('click', function () {
         var input = btn.parentElement.querySelector('[data-dictate]');
         if (!input) return;
         var rec = new SR();
-        rec.lang = 'ar-EG';
+        rec.lang = REC_LANG;
         rec.interimResults = false;
         rec.maxAlternatives = 1;
-        btn.textContent = '🎙️ Listening…';
+        btn.textContent = '🎙️ ' + listening;
         rec.onresult = function (e) {
           var said = e.results[0][0].transcript;
           input.value = (input.value ? input.value + ' ' : '') + said;
         };
-        rec.onerror = function () { btn.textContent = '🎤 Dictate'; };
-        rec.onend = function () { btn.textContent = '🎤 Dictate'; };
+        // لغة الإملاء مش مدعومة: نقفل الزرار ونقول السبب بدل ما نسجل بلغة غلط
+        rec.onerror = function (e) {
+          btn.textContent = idle;
+          if (e && (e.error === 'language-not-supported' || e.error === 'service-not-allowed')) {
+            btn.hidden = true;
+            var note = document.createElement('small');
+            note.className = 'hint';
+            note.textContent = unsupported;
+            if (btn.parentElement) btn.parentElement.appendChild(note);
+          }
+        };
+        rec.onend = function () { btn.textContent = idle; };
         rec.start();
       });
     });

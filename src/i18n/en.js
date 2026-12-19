@@ -1410,4 +1410,6 @@ export default {
   'policy.deny': 'Block',
   'policy.allowed': 'Allowed',
   'policy.denied': 'Blocked',
+  'ui.dictate_listening': 'Listening…',
+  'ui.dictate_unsupported': 'Dictation in this language is not supported in this browser. Type instead, or use Chrome.',
 };

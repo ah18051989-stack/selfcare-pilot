@@ -69,7 +69,7 @@
 
       <label><span><%= t('ui.complaint') %></span>
         <input name="complaint" maxlength="500" data-dictate value="<%= form.complaint || '' %>" placeholder="<%= t('ui.e_g_recurring_headache_for_two_weeks') %>">
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="complaint" hidden><%= t('ui.dictate') %></button>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="complaint" data-idle="<%= t('ui.dictate') %>" data-listening="<%= t('ui.dictate_listening') %>" data-unsupported="<%= t('ui.dictate_unsupported') %>" hidden><%= t('ui.dictate') %></button>
       </label>
 
       <div data-diagnoses>
@@ -113,7 +113,7 @@
 
       <label><span><%= t('ui.treatment_plan_medical_orders') %></span>
         <textarea name="plan" maxlength="1200" data-dictate placeholder="<%= t('ui.treatment_and_orders_drugs_imaging_labs_follow_up') %>"><%= form.plan || '' %></textarea>
-        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="plan" hidden><%= t('ui.dictate') %></button>
+        <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="plan" data-idle="<%= t('ui.dictate') %>" data-listening="<%= t('ui.dictate_listening') %>" data-unsupported="<%= t('ui.dictate_unsupported') %>" hidden><%= t('ui.dictate') %></button>
         <small class="hint"><%= t('ui.the_mic_button_dictates_when_the_browser') %></small>
       </label>
 
@@ -201,23 +201,40 @@
 <script>
   (function () {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    // الإملاء بيتبع لغة الواجهة: عربي مع الواجهة العربية، إنجليزي مع الإنجليزية
+    var LOCALE = '<%= locale %>';
+    var REC_LANG = LOCALE === 'ar' ? 'ar-EG' : 'en-US';
     document.querySelectorAll('.mic-btn').forEach(function (btn) {
-      if (!SR) return;
+      var idle = btn.getAttribute('data-idle') || btn.textContent;
+      var listening = btn.getAttribute('data-listening') || idle;
+      var unsupported = btn.getAttribute('data-unsupported') || '';
+      // مفيش إملاء في المتصفح: الزرار يفضل مخفي، ومفيش تسجيل بلغة غلط
+      if (!SR) { btn.hidden = true; return; }
       btn.hidden = false;
       btn.addEventListener('click', function () {
         var field = btn.parentElement.querySelector('[data-dictate]');
         if (!field) return;
         var rec = new SR();
-        rec.lang = 'ar-EG';
+        rec.lang = REC_LANG;
         rec.interimResults = false;
         rec.maxAlternatives = 1;
-        btn.textContent = '🎙️ Listening…';
+        btn.textContent = '🎙️ ' + listening;
         rec.onresult = function (e) {
           var said = e.results[0][0].transcript;
           field.value = (field.value ? field.value + ' ' : '') + said;
         };
-        rec.onerror = function () { btn.textContent = '🎤 Dictate'; };
-        rec.onend = function () { btn.textContent = '🎤 Dictate'; };
+        // لغة الإملاء مش مدعومة: نقفل الزرار ونقول السبب بدل ما نسجل بلغة غلط
+        rec.onerror = function (e) {
+          btn.textContent = idle;
+          if (e && (e.error === 'language-not-supported' || e.error === 'service-not-allowed')) {
+            btn.hidden = true;
+            var note = document.createElement('small');
+            note.className = 'hint';
+            note.textContent = unsupported;
+            if (btn.parentElement) btn.parentElement.appendChild(note);
+          }
+        };
+        rec.onend = function () { btn.textContent = idle; };
         rec.start();
       });
     });

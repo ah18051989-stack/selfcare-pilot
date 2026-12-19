@@ -1410,4 +1410,6 @@ export default {
   'policy.deny': 'امنع',
   'policy.allowed': 'مسموح',
   'policy.denied': 'ممنوع',
+  'ui.dictate_listening': 'بيسجل…',
+  'ui.dictate_unsupported': 'الإملاء بالعربي مش مدعوم في المتصفح ده. اكتب عادي أو استخدم كروم.',
 };
