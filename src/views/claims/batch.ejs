@@ -84,7 +84,7 @@
         <tr>
           <td class="num"><%= c.invoice_no || '—' %></td>
           <td><%= c.member_name %></td>
-          <td><%= c.service_name %><br><small class="muted"><%= c.service_code || '' %> · <%= c.visit_no || '' %></small></td>
+          <td><%= serviceName(c) %><br><small class="muted"><%= c.service_code || '' %> · <%= c.visit_no || '' %></small></td>
           <td class="num"><%= formatEGP(c.invoice_amount_piasters || c.unit_price_piasters || c.billable_piasters || 0) %></td>
           <td class="num"><%= formatEGP(c.patient_share_piasters) %></td>
           <td class="num"><%= formatEGP(c.discount_piasters) %></td>

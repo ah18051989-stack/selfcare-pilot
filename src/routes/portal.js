@@ -340,7 +340,7 @@ export default function portalRoutes(db) {
     const where = tab === 'all' ? '1 = 1' : 'c.status = ?';
     const params = tab === 'all' ? [...scope] : [...scope, tab];
     const m = marks(scope);
-    const rows = q.all(db, `SELECT c.*, s.name AS service_name, m.full_name AS member_name, p.name AS provider_name,
+    const rows = q.all(db, `SELECT c.*, s.name AS service_name, s.name_ar AS service_name_ar, m.full_name AS member_name, p.name AS provider_name,
                                    ar.request_no
                             FROM claims c
                             JOIN services s ON s.id = c.service_id

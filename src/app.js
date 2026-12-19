@@ -105,6 +105,12 @@ export function createApp({ db, config }) {
     res.locals.msg = makeMsg(fallbackLocale);
     res.locals.user = null;
     res.locals.csrf = '';
+    // اسم الخدمة بلغة الواجهة: عربي لو متاح، وإلا الاسم الإنجليزي
+    res.locals.serviceName = (row) => {
+      if (!row) return '';
+      const arabic = res.locals.locale === 'ar' ? (row.service_name_ar || row.name_ar) : null;
+      return arabic || row.service_name || row.name || '';
+    };
     res.locals.unread = 0;
     res.locals.currentPath = req.originalUrl || '/';
     res.locals.ROLE_HOME = ROLE_HOME;

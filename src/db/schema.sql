@@ -117,6 +117,7 @@ CREATE TABLE IF NOT EXISTS services (
   id                        INTEGER PRIMARY KEY AUTOINCREMENT,
   code                      TEXT NOT NULL UNIQUE,
   name                      TEXT NOT NULL,
+  name_ar  TEXT,
   category                  TEXT NOT NULL,
   description               TEXT,
   unit                      TEXT,

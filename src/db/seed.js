@@ -16,6 +16,22 @@ const daysAgo = (n, hour = 10, minute = 0) => {
 };
 const year = new Date().getUTCFullYear();
 
+// أسماء الخدمات بالعربي — بتظهر في الواجهة العربية، والاسم الإنجليزي بيفضل للكود الفني
+const AR_SERVICE_NAMES = {
+  'CONSULT-01': 'كشف تخصصي',
+  'LAB-CBC': 'صورة دم كاملة (CBC)',
+  'RAD-MRI': 'رنين مغناطيسي على المخ',
+  'SURG-APP': 'استئصال الزائدة الدودية',
+  'DRUG-30': 'روشتة شهرية للأمراض المزمنة',
+  'PHYSIO-06': 'علاج طبيعي — 6 جلسات',
+  'OBGYN-US': 'سونار نساء وتوليد',
+  'IMMUNO-01': 'جلسة علاج مناعي',
+  'DENT-FILL': 'حشو أسنان',
+  'DENT-EXT': 'خلع سن',
+  'DENT-RCT': 'علاج عصب سن',
+  'DENT-CROWN': 'تاج سن',
+};
+
 export async function seed(db, { password = 'Pilot@12345', providerPassword = 'Provider@2026' } = {}) {
   if (!isEmpty(db)) return { seeded: false };
 
@@ -129,6 +145,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
          contract_price_piasters, patient_share_bps, patient_share_cap_piasters, admin_fee_bps)
         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       code, name, category, description, unit, requiresPreapproval, annualLimit, price, shareBps, cap, adminBps);
+      if (AR_SERVICE_NAMES[code]) q.run(db, 'UPDATE services SET name_ar = ? WHERE id = ?', AR_SERVICE_NAMES[code], r.lastId);
       sid[code] = r.lastId;
       serviceByCode[code] = { id: r.lastId, contract_price_piasters: price, patient_share_bps: shareBps, patient_share_cap_piasters: cap, admin_fee_bps: adminBps, name };
     }

@@ -100,7 +100,7 @@ export default function claimsRoutes(db) {
     const batch = loadBatch(db, bid);
     if (!batch) throw new HttpError(404, 'Consolidated claim not found.');
     const claims = q.all(db, `
-      SELECT c.*, s.name AS service_name, s.code AS service_code, m.full_name AS member_name,
+      SELECT c.*, s.name AS service_name, s.name_ar AS service_name_ar, s.code AS service_code, m.full_name AS member_name,
              ar.request_no, ar.service_code, v.visit_no
       FROM claims c
       JOIN services s ON s.id = c.service_id
