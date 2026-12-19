@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS users (
   -- نوع المشترك: الموظف الأساسي، أو تابع (زوج/زوجة أو ابن) بيتحسب على الرقم الوظيفي للموظف، أو متقاعد
   subscriber_type TEXT NOT NULL DEFAULT 'employee'
     CHECK (subscriber_type IN ('employee','spouse','child','parent','retiree')),
+  -- صلاحية يمنحها صاحب الوثيقة للمشترك: يشوف حدود التغطية ولا لأ
+  show_coverage_limits INTEGER NOT NULL DEFAULT 0,
   principal_employee_no TEXT,
   provider_id   INTEGER REFERENCES providers(id),
   policy_id     INTEGER REFERENCES policies(id),

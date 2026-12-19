@@ -15,11 +15,6 @@
       <% if (request.visit_id) { %><dt><%= t('approvals_detail.encounter_no') %></dt><dd class="num"><a href="/visits/<%= request.visit_id %>"><%= request.visit_no || 'Open encounter' %></a></dd><% } %>
       <dt><%= t('approvals_list.service') %></dt><dd><%= request.service_name %> — <span class="num"><%= request.service_code %></span></dd>
       <dt><%= t('role.provider') %></dt><dd><%= request.provider_name %></dd>
-      <dt><%= t('approvals_list.estimated_amount') %></dt><dd class="num"><%= formatEGP(request.estimated_amount_piasters) %></dd>
-      <dt><%= t('member_request-detail.contract_price') %></dt><dd class="num"><%= formatEGP(request.contract_price_piasters) %></dd>
-      <dt><%= t('member_request-detail.share_rate') %></dt><dd><%= formatPct(request.patient_share_bps) %></dd>
-      <dt><%= t('member_request-detail.share_cap') %></dt><dd><%= request.patient_share_cap_piasters === null ? 'No cap' : formatEGP(request.patient_share_cap_piasters) %></dd>
-      <dt><%= t('member_dashboard.your_estimated_share') %></dt><dd class="num"><%= formatEGP(request.patient_share_estimate_piasters) %></dd>
     </dl>
   </div>
 
@@ -50,10 +45,6 @@
   <dl class="kv">
     <dt><%= t('member_request-detail.claim_no') %></dt><dd class="num"><%= request.claim_no %></dd>
     <dt><%= t('member_request-detail.claim_status') %></dt><dd><span class="badge <%= tone(request.claim_status) %>"><%= request.claim_status %></span></dd>
-    <dt><%= t('claims_list.invoice_amount') %></dt><dd class="num"><%= request.invoice_amount_piasters ? formatEGP(request.invoice_amount_piasters) : 'Not received yet' %></dd>
-    <dt><%= t('member_claims.your_share') %></dt><dd class="num"><%= formatEGP(request.patient_share_piasters) %></dd>
-    <dt><%= t('member_request-detail.net_payable_to_provider') %></dt><dd class="num"><%= formatEGP(request.net_payable_piasters) %></dd>
-    <dt><%= t('claims_list.paid') %></dt><dd class="num"><%= formatEGP(request.paid_piasters) %></dd>
   </dl>
 </div>
 <% } %>

@@ -66,13 +66,21 @@
 <div class="card">
   <h2><%= t('role.member') %></h2>
   <table>
-    <thead><tr><th><%= t('role.member') %></th><th><%= t('ui.subscriber_type') %></th><th><%= t('admin.employee_no') %></th><th><%= t('admin.gender') %></th><th><%= t('admin.status') %></th></tr></thead>
+    <thead><tr><th><%= t('role.member') %></th><th><%= t('ui.subscriber_type') %></th><th><%= t('admin.employee_no') %></th><th><%= t('admin.gender') %></th><th><%= t('admin.status') %></th><th title="<%= t('policy.limits_permission_hint') %>"><%= t('policy.limits_permission') %></th></tr></thead>
     <tbody>
       <% members.forEach((m) => { %>
         <tr><td><%= m.full_name %></td>
           <td><%= t(SUBSCRIBER_LABEL_KEY[m.subscriber_type] || SUBSCRIBER_LABEL_KEY.employee) %></td>
           <td class="num"><%= m.employee_no || '—' %><% if (m.principal_employee_no) { %><div class="muted small"><%= t('ui.principal_employee_no') %>: <%= m.principal_employee_no %></div><% } %></td>
-          <td><%= m.gender || '—' %></td><td><%= m.active ? t('admin.active') : t('admin.inactive') %></td></tr>
+          <td><%= m.gender || '—' %></td><td><%= m.active ? t('admin.active') : t('admin.inactive') %></td>
+          <td>
+            <form method="post" action="/policy/members/<%= m.id %>/limits" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input type="hidden" name="allow" value="<%= Number(m.show_coverage_limits) ? '0' : '1' %>">
+              <span class="badge <%= Number(m.show_coverage_limits) ? 'ok' : 'bad' %>"><%= t(Number(m.show_coverage_limits) ? 'policy.allowed' : 'policy.denied') %></span>
+              <button class="btn btn-outline btn-sm" type="submit"><%= t(Number(m.show_coverage_limits) ? 'policy.deny' : 'policy.allow') %></button>
+            </form>
+          </td></tr>
       <% }) %>
     </tbody>
   </table>

@@ -75,7 +75,7 @@ const SCREENS = [
     '/admin/policies', '/reports/diagnoses', '/admin/audit', '/dispense', '/drugs']],
   ['claims@demo.local', PASSWORD, ['/claims', '/settlement', '/payments', '/visits', '/documents']],
   ['approvals@demo.local', PASSWORD, ['/approvals', '/preauth', '/visits', '/documents']],
-  ['member@demo.local', PASSWORD, ['/member/claims', '/preauth', '/visits', '/documents', '/assistant']],
+  ['member@demo.local', PASSWORD, ['/preauth', '/visits', '/documents', '/assistant']],
   ['hospital@demo.local', PROVIDER_PASSWORD, ['/portal', '/settlement', '/visits', '/portal/claims', '/portal/prices']],
 ];
 

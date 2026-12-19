@@ -21,12 +21,13 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'All My Requests', key: 'nav.all_my_requests', href: '/member/requests', icon: 'clipboard', sub: true },
         { label: 'New Approval Request', key: 'nav.new_approval_request', href: '/member/requests/new', icon: 'plus' },
         { label: 'My Encounters', key: 'nav.my_encounters', href: '/visits', icon: 'clipboard' },
-        { label: 'My Claims', key: 'nav.my_claims', href: '/member/claims', icon: 'wallet' },
         { label: 'My Dispenses', key: 'nav.my_dispenses', href: '/member/dispenses', icon: 'pill' },
         { label: 'Service Confirmation', key: 'nav.service_confirmation', href: '/member/services', icon: 'check' },
         { label: 'Drug Catalog', key: 'nav.drug_catalog', href: '/drugs', icon: 'list' },
         { label: 'Documents', key: 'nav.documents', href: '/documents', icon: 'doc' },
         { label: 'Service Catalog', key: 'nav.service_catalog', href: '/catalog', icon: 'list' },
+        // حدود التغطية بتظهر بس لو صاحب الوثيقة منح المشترك الصلاحية
+        ...(Number(user.show_coverage_limits) ? [{ label: 'Coverage Limits', key: 'nav.coverage_limits', href: '/member/limits', icon: 'shield' }] : []),
       ],
     });
   } else if (user.role === 'approvals') {

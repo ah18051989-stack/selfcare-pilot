@@ -1,0 +1,38 @@
+<%- include('../partials/header') %>
+<main class="page">
+  <div class="page-head">
+    <h1><%= t('member_limits.title') %></h1>
+    <p class="muted"><%= t('member_limits.intro') %></p>
+  </div>
+
+  <% if (!rows.length) { %>
+    <div class="empty"><%= t('member_limits.none') %></div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th><%= t('approvals_list.service') %></th>
+          <th><%= t('portal_prices.category') %></th>
+          <th><%= t('member_limits.coverage') %></th>
+          <th><%= t('member_limits.annual_limit') %></th>
+          <th><%= t('member_limits.used') %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach((r) => { %>
+        <tr>
+          <td><%= r.name %> <small class="muted num"><%= r.code %></small></td>
+          <td><%= r.category %></td>
+          <td><span class="badge <%= r.covered ? 'ok' : 'bad' %>"><%= t(r.covered ? 'member_limits.covered' : 'member_limits.excluded') %></span>
+            <% if (r.note) { %><br><small class="muted"><%= r.note %></small><% } %></td>
+          <td class="num"><%= r.annual_limit === null ? t('member_limits.no_limit') : r.annual_limit %></td>
+          <td class="num"><%= r.used %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</main>
+<%- include('../partials/footer') %>

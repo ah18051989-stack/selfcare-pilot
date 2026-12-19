@@ -21,6 +21,37 @@ const STATUS_LABEL = {
   documents_requested: 'Documents requested',
 };
 
+
+// حدود التغطية للمشترك: تغطية الخدمة من الوثيقة، الحد السنوي، والمستخدم منه
+function limitsForMember(db, user, policy) {
+  const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
+  const coverages = policy ? q.all(db, 'SELECT * FROM policy_coverages WHERE policy_id = ?', policy.id) : [];
+  const byService = new Map();
+  const byCategory = new Map();
+  for (const c of coverages) {
+    if (c.scope === 'service' && c.service_id) byService.set(Number(c.service_id), c);
+    else if (c.scope === 'category' && c.category) byCategory.set(String(c.category), c);
+  }
+  const year = new Date().getUTCFullYear();
+  const usage = q.all(db, `SELECT service_id, COUNT(*) AS used FROM approval_requests
+    WHERE member_id = ? AND status <> 'rejected' AND created_at >= ?
+    GROUP BY service_id`, user.id, year + '-01-01');
+  const used = new Map(usage.map((u) => [Number(u.service_id), Number(u.used)]));
+  return services.map((s) => {
+    const rule = byService.get(Number(s.id)) || byCategory.get(String(s.category)) || null;
+    return {
+      code: s.code,
+      name: s.name,
+      category: s.category,
+      covered: rule ? rule.coverage === 'covered' : true,
+      note: rule ? rule.note : null,
+      annual_limit: s.annual_limit_count === null || s.annual_limit_count === undefined ? null : Number(s.annual_limit_count),
+      used: used.get(Number(s.id)) || 0,
+      patient_share_bps: Number(s.patient_share_bps || 0),
+    };
+  });
+}
+
 export default function memberRoutes(db) {
   const r = express.Router();
   r.use(requireRole('member'));
@@ -312,15 +343,21 @@ export default function memberRoutes(db) {
     });
   });
 
+  // ===== تفاصيل الدفع مش على منصة المشترك =====
+  // المشترك بيشوف الموافقات اللي طلعت عليه بس؛ المبالغ ونصيبه في منصة صاحب الوثيقة.
   r.get('/claims', (req, res) => {
-    const claims = q.all(db, `
-      SELECT c.*, s.name AS service_name, p.name AS provider_name
-      FROM claims c
-      JOIN services s ON s.id = c.service_id
-      JOIN providers p ON p.id = c.provider_id
-      WHERE c.member_id = ?
-      ORDER BY c.created_at DESC, c.id DESC`, req.user.id);
-    res.render('member/claims', { title: 'My claims', claims });
+    setFlash(db, req, msgFor(req)('member_portal.payment_details_not_here'), 'error');
+    res.redirect('/member');
+  });
+
+  // ===== حدود التغطية: بتظهر للمشترك بس لو صاحب الوثيقة منحه الصلاحية =====
+  r.get('/limits', (req, res) => {
+    if (!Number(req.user.show_coverage_limits)) {
+      throw new HttpError(403, msgFor(req)('member_portal.limits_not_allowed'));
+    }
+    const policy = req.user.policy_id ? q.get(db, 'SELECT * FROM policies WHERE id = ?', req.user.policy_id) : null;
+    const rows = limitsForMember(db, req.user, policy);
+    res.render('member/limits', { title: 'Coverage limits', policy, rows, formatEGP });
   });
 
   return r;

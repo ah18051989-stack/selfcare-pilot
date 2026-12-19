@@ -152,12 +152,12 @@ test('مسار كامل: طلب → موافقة → مطالبة بتحمّل �
     assert.equal(Number(afterClaim.paid_piasters), due, 'the claim is settled in full');
     assert.equal(afterClaim.status, 'paid');
 
-    // 8) نفس الرقم على شاشات المشترك ومقدم الخدمة والإدارة
+    // 8) نفس الرقم على شاشات مقدم الخدمة والإدارة (المشترك مابيشوفش تفاصيل الدفع)
     const memberView = await memberClient.raw('/member/claims');
     const providerView = await new Client(app.base).login('hospital@demo.local', PROVIDER_PASSWORD).then((c) => c.raw('/portal/claims'));
     const adminView = await new Client(app.base).login('admin@demo.local').then((c) => c.raw(`/settlement/${batchId}`));
     const money = (piasters) => (piasters / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    assert.ok(memberView.text.includes(afterClaim.claim_no), 'the member sees the claim');
+    assert.equal(memberView.status, 302, 'the member claims page is closed on the member portal');
     assert.ok(providerView.text.includes(afterClaim.claim_no), 'the provider sees the claim');
     assert.equal(adminView.status, 200);
     assert.ok(adminView.text.includes(money(calcBatch.payable)) || adminView.text.includes(money(calcBatch.net)),

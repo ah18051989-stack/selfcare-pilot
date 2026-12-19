@@ -16,11 +16,6 @@
   <div class="stat"><div class="label"><%= t('status.rejected') %></div><div class="value"><%= stats.rejected || 0 %></div></div>
 </div>
 
-<div class="grid cols-2">
-  <div class="stat"><div class="label"><%= t('member_dashboard.my_total_share_on_claims') %></div><div class="value sm num"><%= formatEGP(totals.my_share || 0) %></div></div>
-  <div class="stat"><div class="label"><%= t('member_dashboard.paid_to_providers') %></div><div class="value sm num"><%= formatEGP(totals.paid || 0) %></div></div>
-</div>
-
 <% if (preAuths && preAuths.length) { %>
 <div class="card">
   <div class="section-title">
@@ -59,8 +54,7 @@
     <table>
       <thead>
         <tr>
-          <th><%= t('approvals_list.request_no') %></th><th><%= t('approvals_list.service') %></th><th><%= t('role.provider') %></th><th><%= t('approvals_list.estimated_amount') %></th>
-          <th><%= t('member_dashboard.your_estimated_share') %></th><th><%= t('approvals_list.status') %></th><th><%= t('approvals_list.date') %></th><th></th>
+          <th><%= t('approvals_list.request_no') %></th><th><%= t('approvals_list.service') %></th><th><%= t('role.provider') %></th><th><%= t('approvals_list.status') %></th><th><%= t('approvals_list.date') %></th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -69,8 +63,6 @@
           <td class="num"><%= r.request_no %></td>
           <td><%= r.service_name %></td>
           <td><%= r.provider_name %></td>
-          <td class="num"><%= formatEGP(r.estimated_amount_piasters) %></td>
-          <td class="num"><%= formatEGP(r.patient_share_estimate_piasters) %></td>
           <td><span class="badge <%= tone(r.status) %>"><%= statusLabel(r.status) %></span></td>
           <td class="num"><%= formatDate(r.created_at) %></td>
           <td><a class="btn btn-outline btn-sm" href="/member/requests/<%= r.id %>"><%= t('member_dashboard.details') %></a></td>
