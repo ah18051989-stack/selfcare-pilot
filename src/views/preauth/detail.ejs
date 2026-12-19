@@ -83,7 +83,7 @@
     <form method="post" action="/preauth/<%= auth.id %>/cancel" class="stack">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <label><span><%= t('ui.cancellation_reason') %></span>
-        <textarea name="cancel_reason" maxlength="400" required placeholder="e.g. The member's treatment plan changed"></textarea>
+        <textarea name="cancel_reason" maxlength="400" required placeholder="<%= t('ui.ph_example_plan_changed') %>"></textarea>
       </label>
       <div class="form-actions"><button class="btn btn-danger" type="submit"><%= t('ui.cancel_approval') %></button></div>
       <p class="hint"><%= t('ui.cancelling_stops_it_immediately_and_noti') %></p>

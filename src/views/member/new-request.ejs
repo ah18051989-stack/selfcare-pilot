@@ -58,7 +58,7 @@
     <label>
       <span><%= t('approvals_detail.medical_recommendation') %></span>
       <textarea name="medical_recommendation" maxlength="1000" required
-        placeholder="Complaint, initial diagnosis and doctor request..."><%= form.medical_recommendation || '' %></textarea>
+        placeholder="<%= t('ui.ph_complaint_diagnosis_request') %>"><%= form.medical_recommendation || '' %></textarea>
       <small class="hint"><%= t('member_new-request.up_to_1000_characters_the_request_goes_t') %></small>
     </label>
     <div class="form-actions">

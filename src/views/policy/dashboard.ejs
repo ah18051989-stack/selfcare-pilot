@@ -8,26 +8,26 @@
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Members</div><div class="value"><%= members.length %></div></div>
-  <div class="stat"><div class="label">Claims</div><div class="value"><%= spend.claims %></div></div>
-  <div class="stat"><div class="label">Net payable</div><div class="value sm num"><%= formatEGP(spend.net_payable) %></div></div>
-  <div class="stat"><div class="label">Patient share</div><div class="value sm num"><%= formatEGP(spend.patient_share) %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.members') %></div><div class="value"><%= members.length %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.claims') %></div><div class="value"><%= spend.claims %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.net_payable') %></div><div class="value sm num"><%= formatEGP(spend.net_payable) %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.patient_share') %></div><div class="value sm num"><%= formatEGP(spend.patient_share) %></div></div>
 </div>
 
 <div class="card">
-  <h2>Exception pool</h2>
+  <h2><%= t('ui.exception_pool') %></h2>
   <p class="muted">Approved exceptions are paid out of the pool and are tied to a single request.</p>
   <p><strong class="num"><%= formatEGP(policy.pool_used_piasters) %></strong> used of <strong class="num"><%= formatEGP(policy.pool_piasters) %></strong>
     — remaining <strong class="num"><%= formatEGP(Number(policy.pool_piasters) - Number(policy.pool_used_piasters)) %></strong></p>
-  <p><a class="btn btn-primary btn-sm" href="/policy/exceptions">Exceptions waiting (<%= pending.length %>)</a></p>
+  <p><a class="btn btn-primary btn-sm" href="/policy/exceptions"><%= t('ui.exceptions_waiting') %><%= pending.length %>)</a></p>
 </div>
 
 <div class="card">
-  <h2>Consumption by category</h2>
+  <h2><%= t('ui.consumption_by_category') %></h2>
   <table>
-    <thead><tr><th>Category</th><th class="num">Claims</th><th class="num">Patient share</th><th class="num">Net payable</th></tr></thead>
+    <thead><tr><th><%= t('ui.category') %></th><th class="num"><%= t('ui.claims') %></th><th class="num"><%= t('ui.patient_share') %></th><th class="num"><%= t('ui.net_payable') %></th></tr></thead>
     <tbody>
-      <% if (!byCategory.length) { %><tr><td colspan="4"><div class="empty">No claims yet.</div></td></tr><% } %>
+      <% if (!byCategory.length) { %><tr><td colspan="4"><div class="empty"><%= t('ui.no_claims_yet') %></div></td></tr><% } %>
       <% byCategory.forEach((row) => { %>
         <tr><td><%= row.category || '—' %></td><td class="num"><%= row.claims %></td>
           <td class="num"><%= formatEGP(row.patient_share) %></td><td class="num"><%= formatEGP(row.net_payable) %></td></tr>
@@ -37,11 +37,11 @@
 </div>
 
 <div class="card">
-  <h2>Contract</h2>
+  <h2><%= t('ui.contract') %></h2>
   <table>
-    <thead><tr><th>Scope</th><th>Rule</th><th>Coverage</th><th>Note</th></tr></thead>
+    <thead><tr><th><%= t('ui.scope') %></th><th><%= t('ui.rule') %></th><th><%= t('ui.coverage') %></th><th><%= t('ui.note') %></th></tr></thead>
     <tbody>
-      <% if (!coverage.length) { %><tr><td colspan="4"><div class="empty">The contract has no rules yet.</div></td></tr><% } %>
+      <% if (!coverage.length) { %><tr><td colspan="4"><div class="empty"><%= t('ui.contract_no_rules') %></div></td></tr><% } %>
       <% coverage.forEach((row) => { %>
         <tr>
           <td><%= row.scope === 'service' ? 'Service' : 'Category' %></td>

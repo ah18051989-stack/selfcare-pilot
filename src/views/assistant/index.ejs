@@ -48,7 +48,7 @@
             <% }) %>
           </select>
         </label>
-        <label><span><%= t('ui.message') %></span><textarea name="body" rows="3" maxlength="600" required placeholder="e.g. Send the lab results to the doctor"></textarea></label>
+        <label><span><%= t('ui.message') %></span><textarea name="body" rows="3" maxlength="600" required placeholder="<%= t('ui.ph_example_send_results') %>"></textarea></label>
         <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit"><%= t('ui.send') %></button></div>
       </form>
     </details>
@@ -74,7 +74,7 @@
       <form method="post" action="/assistant/message" class="chat-form">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="hidden" name="thread_id" value="<%= active.id %>">
-        <input name="body" maxlength="600" required placeholder="Write to your assistant… e.g. account summary, MRI rules, create a consultation request at Al-Shifa Clinics for 450">
+        <input name="body" maxlength="600" required placeholder="<%= t('ui.ph_assistant_input') %>">
         <button class="btn btn-primary" type="submit"><%= t('ui.send') %></button>
       </form>
     </div>
@@ -95,7 +95,7 @@
             <small class="muted">Your encounters: <% myVisits.slice(0,5).forEach((v,i) => { %><%= i ? ' · ' : '' %><%= v.visit_no %><% }) %></small>
           </label>
           <label><span><%= t('ui.your_question_to_the_doctor_s_assistant') %></span>
-            <input name="question" maxlength="600" required placeholder="I want the lab results for this encounter">
+            <input name="question" maxlength="600" required placeholder="<%= t('ui.ph_assistant_example') %>">
           </label>
         </div>
         <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit"><%= t('ui.ask_the_doctor_s_assistant') %></button></div>
@@ -126,7 +126,7 @@
             <% if (e.response_text) { %>
             <div class="msg msg-assistant"><div class="msg-bubble" style="white-space:pre-line"><%= e.response_text %></div></div>
             <% } else { %>
-            <div class="msg"><div class="msg-bubble muted">No reply yet. <% if (Number(e.to_user_id) === Number(user.id) || (user.role === 'provider' && Number(e.provider_id) === Number(user.provider_id))) { %>Press "Let your assistant reply" below.<% } %></div></div>
+            <div class="msg"><div class="msg-bubble muted">No reply yet. <% if (Number(e.to_user_id) === Number(user.id) || (user.role === 'provider' && Number(e.provider_id) === Number(user.provider_id))) { %><%= t('ui.assistant_reply_hint') %><% } %></div></div>
             <% } %>
           </div>
 
@@ -148,7 +148,7 @@
             <% if (user.role === 'provider') { %>
             <form method="post" action="/assistant/exchanges/<%= e.id %>/prescribe" class="conv-prescribe">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <input name="drug_note" maxlength="500" required placeholder="Prescription: drug, dose, duration">
+              <input name="drug_note" maxlength="500" required placeholder="<%= t('ui.ph_prescription') %>">
               <select name="service_id">
                 <% drugServices.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %> (<%= d.code %>)</option><% }) %>
               </select>
@@ -183,7 +183,7 @@
               </select>
             </label>
             <label><span><%= t('member_new-request.estimated_amount_egp') %></span><input name="amount" dir="ltr" inputmode="decimal" required placeholder="450"></label>
-            <label><span><%= t('approvals_detail.medical_recommendation') %></span><input name="recommendation" maxlength="1000" required placeholder="Complaint and doctor request"></label>
+            <label><span><%= t('approvals_detail.medical_recommendation') %></span><input name="recommendation" maxlength="1000" required placeholder="<%= t('ui.ph_complaint_and_request') %>"></label>
           </div>
           <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.create_request') %></button></div>
         </form>
@@ -208,7 +208,7 @@
             <label><span><%= t('approvals_list.date') %></span><input name="date" type="date" dir="ltr" required></label>
             <label><span><%= t('admin.time') %></span><input name="time" type="time" dir="ltr" required></label>
           </div>
-          <label><span><%= t('approvals_detail.notes') %></span><input name="note" maxlength="300" placeholder="e.g. Morning if available"></label>
+          <label><span><%= t('approvals_detail.notes') %></span><input name="note" maxlength="300" placeholder="<%= t('ui.ph_example_morning') %>"></label>
           <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.book_appointment') %></button></div>
         </form>
       </div>
@@ -238,7 +238,7 @@
             </select>
           </label>
         </div>
-        <label><span><%= t('ui.message') %></span><textarea name="body" rows="2" maxlength="600" required placeholder="e.g. Send the lab results to the doctor and ask him to reply"></textarea></label>
+        <label><span><%= t('ui.message') %></span><textarea name="body" rows="2" maxlength="600" required placeholder="<%= t('ui.ph_example_send_results_reply') %>"></textarea></label>
         <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.send') %></button></div>
       </form>
     </div>
@@ -254,7 +254,7 @@
             </select>
           </label>
         </div>
-        <label><span><%= t('ui.message') %></span><textarea name="body" rows="2" maxlength="600" required placeholder="e.g. Claim INV-2026-0731 needs a price review"></textarea></label>
+        <label><span><%= t('ui.message') %></span><textarea name="body" rows="2" maxlength="600" required placeholder="<%= t('ui.ph_example_claim_review') %>"></textarea></label>
         <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.send') %></button></div>
       </form>
     </div>

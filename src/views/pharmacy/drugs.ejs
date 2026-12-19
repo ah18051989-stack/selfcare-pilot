@@ -5,7 +5,7 @@
     <p class="muted">Every drug has a fixed code (DRG-0001), a public price, a contract price, and a member share with its cap.</p>
   </div>
   <form method="get" action="/drugs" class="search-form">
-    <input name="q" value="<%= term %>" placeholder="Search by code, trade name or active ingredient">
+    <input name="q" value="<%= term %>" placeholder="<%= t('ui.ph_search_drugs') %>">
     <button class="btn btn-primary" type="submit"><%= t('pharmacy_drugs.search') %></button>
   </form>
 </div>

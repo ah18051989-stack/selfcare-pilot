@@ -72,7 +72,7 @@
       <label><span><%= t('admin.term_months') %></span><input name="term_months" type="number" min="1" max="60" value="12"></label>
       <label><span><%= t('admin.exception_pool_egp') %></span><input name="pool" inputmode="decimal" placeholder="50000.00"></label>
       <label class="check"><input type="checkbox" name="auto_renew" value="1" checked> <span><%= t('admin.renews_automatically_for_another_term') %></span></label>
-      <label class="wide"><span><%= t('approvals_detail.notes') %></span><input name="notes" maxlength="400" placeholder="Internal note"></label>
+      <label class="wide"><span><%= t('approvals_detail.notes') %></span><input name="notes" maxlength="400" placeholder="<%= t('ui.ph_internal_note') %>"></label>
       <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('admin.create_policy') %></button></div>
     </form>
   </details>

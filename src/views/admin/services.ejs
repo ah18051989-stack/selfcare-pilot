@@ -86,8 +86,8 @@
               <form method="post" action="/admin/services/<%= s.id %>/catalog" class="stack" style="margin-top:.7rem">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <div class="form-grid">
-                  <label><span><%= t('admin.description') %></span><input name="description" maxlength="300" value="<%= s.description || '' %>" placeholder="Short description of the service"></label>
-                  <label><span><%= t('admin.unit') %></span><input name="unit" maxlength="40" value="<%= s.unit || '' %>" placeholder="Session / test / procedure"></label>
+                  <label><span><%= t('admin.description') %></span><input name="description" maxlength="300" value="<%= s.description || '' %>" placeholder="<%= t('ui.ph_service_description') %>"></label>
+                  <label><span><%= t('admin.unit') %></span><input name="unit" maxlength="40" value="<%= s.unit || '' %>" placeholder="<%= t('ui.ph_session_test_procedure') %>"></label>
                   <label><span><%= t('admin.needs_a_pre_approval') %></span>
                     <select name="requires_preapproval">
                       <option value="1" <%= s.requires_preapproval ? 'selected' : '' %>><%= t('admin.required') %></option>
@@ -116,9 +116,9 @@
     <div class="form-grid">
       <label><span><%= t('admin.code') %></span><input name="code" dir="ltr" maxlength="20" required></label>
       <label><span><%= t('admin.service_name') %></span><input name="name" maxlength="120" required></label>
-      <label><span><%= t('portal_prices.category') %></span><input name="category" maxlength="60" required placeholder="Imaging / Labs / Surgery"></label>
+      <label><span><%= t('portal_prices.category') %></span><input name="category" maxlength="60" required placeholder="<%= t('ui.ph_category_examples') %>"></label>
       <label><span><%= t('admin.description_optional') %></span><input name="description" maxlength="300"></label>
-      <label><span><%= t('admin.unit_optional') %></span><input name="unit" maxlength="40" placeholder="Session / test"></label>
+      <label><span><%= t('admin.unit_optional') %></span><input name="unit" maxlength="40" placeholder="<%= t('ui.ph_session_test') %>"></label>
       <label><span><%= t('admin.contract_price_egp') %></span><input name="contract_price" dir="ltr" inputmode="decimal" required></label>
       <label><span><%= t('claims_detail.patient_share') %> %</span><input name="patient_share_pct" dir="ltr" inputmode="decimal" value="0" required></label>
       <label><span><%= t('admin.share_cap_egp_optional') %></span><input name="patient_share_cap" dir="ltr" inputmode="decimal"></label>

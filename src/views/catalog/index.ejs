@@ -1,34 +1,34 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Service catalog</h1>
+    <h1><%= t('ui.service_catalog_title') %></h1>
     <p class="muted">Every approved service in the benefit schedule: category, contract price, patient share, and whether a pre-approval is required.</p>
   </div>
   <form method="get" action="/catalog" class="search-form">
-    <input type="search" name="q" value="<%= search %>" placeholder="Search by service name or code…" aria-label="Search">
+    <input type="search" name="q" value="<%= search %>" placeholder="<%= t('ui.ph_search_service') %>" aria-label="Search">
     <% if (category) { %><input type="hidden" name="category" value="<%= category %>"><% } %>
-    <button class="btn btn-primary btn-sm" type="submit">Search</button>
+    <button class="btn btn-primary btn-sm" type="submit"><%= t('ui.search') %></button>
   </form>
 </div>
 
 <div class="grid cols-4">
-  <div class="stat"><div class="label">Services</div><div class="value"><%= totals.services || 0 %></div></div>
-  <div class="stat"><div class="label">Categories</div><div class="value"><%= totals.categories || 0 %></div></div>
-  <div class="stat"><div class="label">Provider-specific prices</div><div class="value"><%= totals.prices || 0 %></div></div>
-  <div class="stat"><div class="label">Services needing pre-approval</div><div class="value"><%= rows.filter((r) => r.service.requires_preapproval).length %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.services') %></div><div class="value"><%= totals.services || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.categories') %></div><div class="value"><%= totals.categories || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.provider_prices') %></div><div class="value"><%= totals.prices || 0 %></div></div>
+  <div class="stat"><div class="label"><%= t('ui.services_need_preapproval') %></div><div class="value"><%= rows.filter((r) => r.service.requires_preapproval).length %></div></div>
 </div>
 
 <% if (dictionary) { %>
 <div class="card advice-card" style="margin-bottom:1rem">
   <div class="section-title">
-    <h2>Network assistant — service dictionary</h2>
+    <h2><%= t('ui.assistant_dictionary') %></h2>
     <span class="badge <%= dictionary.advice.tone %>"><%= dictionary.advice.label %></span>
   </div>
   <p class="advice-headline"><%= dictionary.advice.headline %></p>
   <% if (dictionary.issues.length) { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Code</th><th>Service</th><th>Finding</th><th>Source</th></tr></thead>
+      <thead><tr><th><%= t('ui.code') %></th><th><%= t('ui.service') %></th><th><%= t('ui.finding') %></th><th><%= t('ui.source') %></th></tr></thead>
       <tbody>
         <% dictionary.issues.slice(0, 8).forEach((i) => { %>
         <tr>
@@ -48,7 +48,7 @@
 <% } %>
 
 <div class="tabs">
-  <a href="/catalog<%= search ? '?q=' + encodeURIComponent(search) : '' %>" class="<%= category ? '' : 'active' %>">All categories</a>
+  <a href="/catalog<%= search ? '?q=' + encodeURIComponent(search) : '' %>" class="<%= category ? '' : 'active' %>"><%= t('ui.all_categories') %></a>
   <% categories.forEach((c) => { %>
     <a href="/catalog?category=<%= encodeURIComponent(c.category) %><%= search ? '&q=' + encodeURIComponent(search) : '' %>"
        class="<%= category === c.category ? 'active' : '' %>"><%= c.category %> (<%= c.c %>)</a>
@@ -57,16 +57,16 @@
 
 <div class="card">
   <% if (!rows.length) { %>
-    <div class="empty">No services match the search.</div>
+    <div class="empty"><%= t('ui.no_services_match') %></div>
   <% } else { %>
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th>Code</th><th>Service</th><th>Category</th><th>Unit</th>
-          <th>Contract price</th>
-          <% if (isProvider) { %><th>Your price</th><% } %>
-          <th>Patient share</th><th>Share cap</th><th>Pre-approval</th><th>Annual limit</th>
+          <th><%= t('ui.code') %></th><th><%= t('ui.service') %></th><th><%= t('ui.category') %></th><th><%= t('ui.unit') %></th>
+          <th><%= t('ui.contract_price') %></th>
+          <% if (isProvider) { %><th><%= t('ui.your_price') %></th><% } %>
+          <th><%= t('ui.patient_share') %></th><th><%= t('ui.share_cap') %></th><th><%= t('ui.pre_approval') %></th><th><%= t('ui.annual_limit') %></th>
         </tr>
       </thead>
       <tbody>

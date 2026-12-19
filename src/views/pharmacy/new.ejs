@@ -12,7 +12,7 @@
 <div class="card">
   <h2><%= t('pharmacy_new.1_member') %></h2>
   <form method="get" action="/dispense/new" class="search-form">
-    <input name="member" value="<%= code %>" placeholder="codeMember — e.g.: EMP-1001" required>
+    <input name="member" value="<%= code %>" placeholder="<%= t('ui.ph_member_code') %>" required>
     <button class="btn btn-primary" type="submit"><%= t('pharmacy_drugs.search') %></button>
   </form>
   <% if (member) { %>
@@ -54,7 +54,7 @@
   <h2><%= t('pharmacy_new.3_drugs') %></h2>
   <form method="get" action="/dispense/new" class="search-form">
     <input type="hidden" name="member" value="<%= member.employee_no || member.id %>">
-    <input name="q" value="<%= term %>" placeholder="Search by drug code, trade name or active ingredient">
+    <input name="q" value="<%= term %>" placeholder="<%= t('ui.ph_search_drugs2') %>">
     <button class="btn btn-outline" type="submit"><%= t('pharmacy_drugs.search') %></button>
   </form>
 
@@ -99,7 +99,7 @@
     </div>
 
     <div class="form-grid">
-      <label><span><%= t('pharmacy_new.note_on_dispenses_optional') %></span><input name="note" maxlength="300" placeholder="e.g.: Monthly dispense with usage instructions"></label>
+      <label><span><%= t('pharmacy_new.note_on_dispenses_optional') %></span><input name="note" maxlength="300" placeholder="<%= t('ui.ph_example_dispense') %>"></label>
       <label class="check" style="align-items:center">
         <input type="checkbox" name="confirm_recent" value="1">
         <span><%= t('pharmacy_new.confirm_dispenses_even_if_the_same_drug_') %></span>
@@ -180,7 +180,7 @@
         totalBox.textContent = '';
         return;
       }
-      var html = '<table><thead><tr><th>Drug</th><th>Dose × duration</th><th>Total units</th><th>Packs</th><th>Contract price</th><th>Member share</th></tr></thead><tbody>';
+      var html = '<table><thead><tr><th><%= t('ui.drug') %></th><th><%= t('ui.dose_duration') %></th><th><%= t('ui.total_units') %></th><th><%= t('ui.packs') %></th><th><%= t('ui.contract_price') %></th><th><%= t('ui.member_share') %></th></tr></thead><tbody>';
       var totalContract = 0; var totalShare = 0;
       list.forEach(function (r) {
         totalContract += r.contract; totalShare += r.share;

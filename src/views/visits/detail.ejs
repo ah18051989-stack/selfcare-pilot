@@ -124,7 +124,7 @@
         </select>
       </label>
       <label><span><%= t('ui.note_on_the_service_optional') %></span>
-        <input name="note" maxlength="300" data-dictate placeholder="e.g. MRI of the lumbar spine">
+        <input name="note" maxlength="300" data-dictate placeholder="<%= t('ui.ph_example_mri') %>">
         <button class="btn btn-outline btn-sm mic-btn" type="button" data-mic-for="note" data-idle="<%= t('ui.dictate') %>" data-listening="<%= t('ui.dictate_listening') %>" data-unsupported="<%= t('ui.dictate_unsupported') %>" hidden><%= t('ui.dictate') %></button>
       </label>
     </div>

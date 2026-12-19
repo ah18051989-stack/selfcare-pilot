@@ -29,7 +29,7 @@
         <tr><td><%= t('claims_list.invoice_amount') %></td><td class="num"><%= formatEGP(claim.invoice_amount_piasters) %></td></tr>
         <tr><td><%= t('portal_claim-detail.calculated_on_the_list_price') %></td><td class="num"><%= formatEGP(claim.billable_piasters) %></td></tr>
         <tr><td><%= t('claims_detail.contract_discount') %></td><td class="num">- <%= formatEGP(claim.discount_piasters) %></td></tr>
-        <tr><td>Admin fee (<%= formatPct(claim.admin_fee_bps) %>)</td><td class="num">- <%= formatEGP(claim.admin_fee_piasters) %></td></tr>
+        <tr><td><%= t('ui.admin_fee') %><%= formatPct(claim.admin_fee_bps) %>)</td><td class="num">- <%= formatEGP(claim.admin_fee_piasters) %></td></tr>
         <tr><td><%= t('claims_detail.patient_share') %></td><td class="num">- <%= formatEGP(claim.patient_share_piasters) %></td></tr>
         <tr class="total"><td><%= t('claims.net_before_fees') %></td><td class="num"><%= formatEGP(claim.net_payable_piasters) %></td></tr>
         <tr><td><%= t('claims_list.paid') %></td><td class="num"><%= formatEGP(claim.paid_piasters) %></td></tr>

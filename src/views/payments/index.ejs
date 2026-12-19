@@ -108,7 +108,7 @@
         </select>
       </label>
       <label><span><%= t('ui.reference_transfer_reference_cheque_no') %></span><input name="reference" dir="ltr" maxlength="100" placeholder="TRF-12345"></label>
-      <label><span><%= t('approvals_detail.notes') %></span><input name="note" maxlength="300" placeholder="December batch"></label>
+      <label><span><%= t('approvals_detail.notes') %></span><input name="note" maxlength="300" placeholder="<%= t('ui.ph_batch_name') %>"></label>
     </div>
     <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.record_payment_on_selected_claims') %></button></div>
     <p class="hint"><%= t('ui.each_claim_is_settled_in_full_the_remain') %></p>

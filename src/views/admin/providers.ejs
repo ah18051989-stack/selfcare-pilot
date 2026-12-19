@@ -130,7 +130,7 @@
             <% }) %>
           </select>
         </label>
-        <label><span><%= t('admin.account_name') %></span><input name="full_name" maxlength="120" required placeholder="e.g. Nile Hospital administration"></label>
+        <label><span><%= t('admin.account_name') %></span><input name="full_name" maxlength="120" required placeholder="<%= t('ui.ph_example_admin_name') %>"></label>
         <label><span><%= t('login.email') %></span><input name="email" type="email" dir="ltr" required></label>
         <label><span><%= t('admin.password_at_least_8_characters') %></span><input name="password" type="password" minlength="8" required></label>
       </div>

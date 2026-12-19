@@ -1,16 +1,16 @@
 <%- include('partials/header') %>
 <div class="page-head">
   <div>
-    <h1>Notifications</h1>
-    <p class="muted">Every status change on your requests or claims appears here.</p>
+    <h1><%= t('ui.notifications') %></h1>
+    <p class="muted"><%= t('ui.notifications_intro') %></p>
   </div>
   <form method="post" action="/notifications/read-all" class="inline-form">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <button class="btn btn-outline btn-sm" type="submit">Mark all as read</button>
+    <button class="btn btn-outline btn-sm" type="submit"><%= t('ui.mark_all_read') %></button>
   </form>
 </div>
 <% if (!items.length) { %>
-  <div class="card empty">No notifications yet.</div>
+  <div class="card empty"><%= t('ui.no_notifications') %></div>
 <% } else { %>
   <div class="card list">
     <% items.forEach((n) => { %>

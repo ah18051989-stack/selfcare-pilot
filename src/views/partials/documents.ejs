@@ -1,6 +1,6 @@
 <div class="card">
   <div class="section-title">
-    <h2>Documents</h2>
+    <h2><%= t('ui.documents') %></h2>
     <span class="muted small"><%= docs.length %> document(s)</span>
   </div>
   <% if (!docs.length) { %>
@@ -8,7 +8,7 @@
   <% } else { %>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Document</th><th>Type</th><th>Status</th><th>Uploaded by</th><th>Date</th><th>Notes</th><th></th></tr></thead>
+      <thead><tr><th><%= t('ui.document') %></th><th><%= t('ui.type') %></th><th><%= t('ui.status') %></th><th><%= t('ui.uploaded_by') %></th><th><%= t('ui.date') %></th><th><%= t('ui.notes') %></th><th></th></tr></thead>
       <tbody>
         <% docs.forEach((d) => { %>
         <tr>
@@ -25,13 +25,13 @@
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <input type="hidden" name="status" value="accepted">
                 <input type="hidden" name="back" value="<%= back %>">
-                <button class="btn btn-primary btn-sm" type="submit">Accept</button>
+                <button class="btn btn-primary btn-sm" type="submit"><%= t('ui.accept') %></button>
               </form>
               <form method="post" action="/documents/<%= d.id %>/status" class="inline-form">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <input type="hidden" name="status" value="rejected">
                 <input type="hidden" name="back" value="<%= back %>">
-                <button class="btn btn-ghost btn-sm btn-plain" type="submit">Reject</button>
+                <button class="btn btn-ghost btn-sm btn-plain" type="submit"><%= t('ui.reject') %></button>
               </form>
             </div>
             <% } %>
@@ -53,14 +53,14 @@
       <input type="hidden" name="back" value="<%= back %>">
       <% if (canRequest) { %><input type="hidden" name="as_request" value="1"><% } %>
       <div class="form-grid">
-        <label><span>Document type</span>
+        <label><span><%= t('ui.document_type') %></span>
           <select name="doc_type" required>
             <% Object.entries(DOC_TYPES).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %>
           </select>
         </label>
-        <label><span>Document name</span><input name="title" maxlength="140" required placeholder="e.g. CT scan report"></label>
-        <label><span>Document number/link (optional)</span><input name="reference" maxlength="140" dir="ltr" placeholder="DOC-2026-1001"></label>
-        <label><span>Notes</span><input name="note" maxlength="500" placeholder="<%= canRequest ? 'Exactly what is needed' : 'Optional note' %>"></label>
+        <label><span><%= t('ui.document_name') %></span><input name="title" maxlength="140" required placeholder="<%= t('ui.ph_example_ct_report') %>"></label>
+        <label><span><%= t('ui.document_number_optional') %></span><input name="reference" maxlength="140" dir="ltr" placeholder="DOC-2026-1001"></label>
+        <label><span><%= t('ui.notes') %></span><input name="note" maxlength="500" placeholder="<%= canRequest ? 'Exactly what is needed' : 'Optional note' %>"></label>
       </div>
       <div class="form-actions"><button class="btn btn-primary" type="submit"><%= canRequest ? 'Record request' : 'Add document' %></button></div>
     </form>

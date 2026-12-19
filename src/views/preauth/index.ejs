@@ -95,7 +95,7 @@
     </label>
 
     <label><span><%= t('ui.reason_diagnosis') %></span>
-      <textarea name="reason" maxlength="500" required placeholder="e.g. Chronic hypertension — monthly prescription for 6 months"></textarea>
+      <textarea name="reason" maxlength="500" required placeholder="<%= t('ui.ph_example_chronic') %>"></textarea>
         <%- include('../partials/icd10-field', {
           value: (typeof form !== 'undefined' && form) ? form.diagnosis_code : '',
           comment: {
@@ -108,7 +108,7 @@
           },
         }) %>
     </label>
-    <label><span><%= t('portal_new-request.notes_optional') %></span><input name="notes" maxlength="500" placeholder="e.g. Approved by the department head"></label>
+    <label><span><%= t('portal_new-request.notes_optional') %></span><input name="notes" maxlength="500" placeholder="<%= t('ui.ph_example_dept_head') %>"></label>
 
     <div class="form-actions"><button class="btn btn-primary" type="submit"><%= t('ui.issue_approval') %></button></div>
     <p class="hint">

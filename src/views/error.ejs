@@ -8,6 +8,6 @@
     <script>setTimeout(function () { location.reload(); }, <%= Number(retrySeconds) * 1000 %>);</script>
   <% } %>
   <% const _u = (typeof user !== 'undefined' && user) ? user : null; %>
-  <p><a class="btn btn-primary" href="<%= _u ? ((typeof ROLE_HOME !== 'undefined' && ROLE_HOME[_u.role]) || '/') : '/login' %>">Back</a></p>
+  <p><a class="btn btn-primary" href="<%= _u ? ((typeof ROLE_HOME !== 'undefined' && ROLE_HOME[_u.role]) || '/') : '/login' %>"><%= t('ui.back') %></a></p>
 </div>
 <%- include('partials/footer') %>

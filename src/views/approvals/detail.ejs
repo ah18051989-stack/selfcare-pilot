@@ -88,9 +88,9 @@
         <tr><td><%= t('approvals_list.estimated_amount') %></td><td class="num"><%= formatEGP(request.estimated_amount_piasters) %></td></tr>
         <tr><td><%= t('approvals_detail.amount_calculated_on_the_provider_price_') %></td><td class="num"><%= formatEGP(estimate.billable) %></td></tr>
         <tr><td><%= t('approvals_detail.contract_discount_above_the_price') %></td><td class="num"><%= formatEGP(estimate.discount) %></td></tr>
-        <tr><td>Admin fee (<%= formatPct(request.admin_fee_bps) %>)</td><td class="num"><%= formatEGP(estimate.adminFee) %></td></tr>
+        <tr><td><%= t('ui.admin_fee') %><%= formatPct(request.admin_fee_bps) %>)</td><td class="num"><%= formatEGP(estimate.adminFee) %></td></tr>
         <tr>
-          <td>Patient share (<%= formatPct(request.patient_share_bps) %><% if (request.patient_share_cap_piasters !== null) { %> — capped at <%= formatEGP(request.patient_share_cap_piasters) %><% } %>)</td>
+          <td><%= t('ui.patient_share_open') %><%= formatPct(request.patient_share_bps) %><% if (request.patient_share_cap_piasters !== null) { %> — capped at <%= formatEGP(request.patient_share_cap_piasters) %><% } %>)</td>
           <td class="num"><%= formatEGP(estimate.patientShare) %><%= estimate.capped ? ' (at the cap)' : '' %></td>
         </tr>
         <tr class="total"><td><%= t('approvals_detail.estimated_net_payable') %></td><td class="num"><%= formatEGP(estimate.netPayable) %></td></tr>
@@ -117,7 +117,7 @@
     </div>
     <label>
       <span><%= t('approvals_detail.reason_notes') %></span>
-      <textarea name="reason" maxlength="1000" placeholder="Required when rejecting or requesting documents, optional with an approval."></textarea>
+      <textarea name="reason" maxlength="1000" placeholder="<%= t('ui.ph_reason_rule') %>"></textarea>
     </label>
     <div class="form-actions">
       <button class="btn btn-primary" type="submit"><%= t('approvals_detail.execute_decision') %></button>
