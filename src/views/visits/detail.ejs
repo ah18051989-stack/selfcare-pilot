@@ -68,7 +68,7 @@
 <div class="card">
   <div class="section-title">
     <h2><%= t('ui.encounter_services') %></h2>
-    <span class="muted small"><%= services.length %> service(s) — each with its own code</span>
+    <span class="muted small"><%= t('ui.service_count_note', { count: services.length }) %></span>
   </div>
   <% if (!services.length) { %>
     <div class="empty"><%= t('ui.no_services_on_this_encounter_yet') %></div>

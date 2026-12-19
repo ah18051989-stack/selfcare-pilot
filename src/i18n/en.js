@@ -1389,4 +1389,5 @@ export default {
   'reason.issued_by': 'issued by {doctor}',
   'reason.under_pre_auth': 'under pre-approval {auth}',
   'reason.free_follow_up': 'free follow-up consultation (within 7 days)',
+  'ui.service_count_note': '{count} service(s) — each with its own code',
 };
