@@ -1547,7 +1547,7 @@ export default {
   'price_changes.title': 'Price changes',
   'price_changes.intro': 'Providers closing a service above its estimate — the decision is here before the service closes.',
   'price_changes.none': 'No price change requests.',
-  'price_changes.old_share': 'Estimated member share',
+  'price_changes.old_share': 'Estimated price',
   'price_changes.new_price': 'Requested final price',
   'price_changes.status_pending': 'Under review',
   'price_changes.status_approved': 'Approved',

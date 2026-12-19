@@ -1547,7 +1547,7 @@ export default {
   'price_changes.title': 'طلبات تعديل السعر',
   'price_changes.intro': 'خدمات مقدم الخدمة بيقفلها بسعر أعلى من التقديري — القرار هنا قبل ما الخدمة تتقفل.',
   'price_changes.none': 'مفيش طلبات تعديل سعر.',
-  'price_changes.old_share': 'نصيب المشترك التقديري',
+  'price_changes.old_share': 'السعر التقديري',
   'price_changes.new_price': 'السعر النهائي المطلوب',
   'price_changes.status_pending': 'تحت المراجعة',
   'price_changes.status_approved': 'موافق عليه',
