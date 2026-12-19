@@ -123,6 +123,11 @@ CREATE TABLE IF NOT EXISTS services (
   annual_limit_count        INTEGER,
   -- خدمة أسنان: كل إجراء لازم يكون مربوط بسن بترقيم FDI
   requires_tooth            INTEGER NOT NULL DEFAULT 0,
+  -- قاعدة الموافقة: تلقائي، رفض تلقائي، أو مراجعة
+  approval_mode             TEXT NOT NULL DEFAULT 'auto_approve'
+    CHECK (approval_mode IN ('auto_approve','auto_reject','review')),
+  -- قاعدة التكرار: مفيش، أو سلّم حسب المدة من آخر استخدام
+  repeat_rule               TEXT NOT NULL DEFAULT 'off' CHECK (repeat_rule IN ('off','escalate')),
   contract_price_piasters   INTEGER NOT NULL CHECK (contract_price_piasters > 0),
   patient_share_bps         INTEGER NOT NULL DEFAULT 0 CHECK (patient_share_bps BETWEEN 0 AND 10000),
   patient_share_cap_piasters INTEGER,
@@ -175,6 +180,16 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   member_confirmed_by         INTEGER REFERENCES users(id),
   created_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   updated_at                  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS service_diagnoses (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  service_id INTEGER NOT NULL REFERENCES services(id),
+  code       TEXT NOT NULL,
+  mode       TEXT NOT NULL DEFAULT 'allow' CHECK (mode IN ('allow','review')),
+  note       TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  UNIQUE (service_id, code)
 );
 
 CREATE TABLE IF NOT EXISTS tooth_procedures (

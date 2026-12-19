@@ -141,7 +141,7 @@ test('encounter rules: every service on an encounter is approved automatically w
 
     const row = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
     assert.equal(row.status, 'approved', 'the encounter approves the service itself');
-    assert.ok(row.decision_reason.includes('Auto-approved: encounter'), row.decision_reason);
+    assert.ok(row.decision_reason.includes('encounter VIS-'), row.decision_reason);
     assert.ok(row.decision_reason.includes('issued by'), 'the reason names who issued it');
     const claim = q.get(app.db, 'SELECT * FROM claims WHERE approval_request_id = ?', row.id);
     assert.ok(claim, 'a claim was created automatically');

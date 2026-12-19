@@ -129,6 +129,43 @@
         <small class="hint"><%= t('ui.a_dental_procedure_must_be_tied_to_one_tooth_fdi') %></small>
       </label>
 
+      <div class="svc-search" data-svc-search>
+        <span class="label"><%= t('ui.find_a_service') %></span>
+        <div class="form-grid">
+          <label><span><%= t('ui.labs') %></span>
+            <input type="search" data-svc-q data-group="labs" data-url="/visits/services" data-specialty="<%= typeof fixedSpecialtyId !== 'undefined' && fixedSpecialtyId ? fixedSpecialtyId : '' %>" placeholder="<%= t('ui.search_labs') %>" autocomplete="off">
+            <div class="svc-results" data-svc-results="labs"></div>
+          </label>
+          <label><span><%= t('ui.imaging') %></span>
+            <input type="search" data-svc-q data-group="imaging" data-url="/visits/services" data-specialty="<%= typeof fixedSpecialtyId !== 'undefined' && fixedSpecialtyId ? fixedSpecialtyId : '' %>" placeholder="<%= t('ui.search_imaging') %>" autocomplete="off">
+            <div class="svc-results" data-svc-results="imaging"></div>
+          </label>
+          <label><span><%= t('ui.other_services') %></span>
+            <input type="search" data-svc-q data-group="other" data-url="/visits/services" data-specialty="<%= typeof fixedSpecialtyId !== 'undefined' && fixedSpecialtyId ? fixedSpecialtyId : '' %>" placeholder="<%= t('ui.search_other_services') %>" autocomplete="off">
+            <div class="svc-results" data-svc-results="other"></div>
+          </label>
+          <% if (typeof dentalAllowed !== 'undefined' && dentalAllowed) { %>
+          <label><span><%= t('ui.dental') %></span>
+            <input type="search" data-svc-q data-group="dental" data-url="/visits/services" data-specialty="<%= fixedSpecialtyId || '' %>" placeholder="<%= t('ui.search_dental_services') %>" autocomplete="off">
+            <div class="svc-results" data-svc-results="dental"></div>
+          </label>
+          <% } %>
+          <label><span><%= t('ui.drugs') %></span>
+            <input type="search" data-drug-q data-url="/visits/services" data-specialty="<%= typeof fixedSpecialtyId !== 'undefined' && fixedSpecialtyId ? fixedSpecialtyId : '' %>" placeholder="<%= t('ui.search_by_brand_or_active_ingredient') %>" autocomplete="off">
+            <div class="svc-results" data-drug-results></div>
+            <div class="drug-line" data-drug-line hidden>
+              <input type="number" min="1" max="365" data-drug-days placeholder="<%= t('ui.duration_days') %>">
+              <input type="text" maxlength="60" data-drug-dose placeholder="<%= t('ui.dose') %>">
+              <button type="button" class="btn btn-outline btn-sm" data-drug-add><%= t('ui.add_drug') %></button>
+            </div>
+          </label>
+        </div>
+        <div class="svc-chosen" data-svc-chosen></div>
+        <small class="hint"><%= t('ui.dental_services_appear_only_for_the_dentistry_specialty') %></small>
+      </div>
+        <small class="hint"><%= t('ui.dental_services_appear_only_for_the_dentistry_specialty') %></small>
+      </div>
+
       <div>
         <span class="label"><%= t('ui.services_requested_on_this_encounter') %></span>
         <div class="check-grid">
@@ -284,4 +321,119 @@
   .member-pick-company { color: #5b6472; font-size: 0.85em; }
   .member-pick-chosen { padding: 8px 12px; border-radius: 10px; background: #eaf2ff; font-weight: 600; }
 </style>
+<script>
+  (function () {
+    var chosen = document.querySelector('[data-svc-chosen]');
+    var drugLine = document.querySelector('[data-drug-line]');
+    var drugResults = document.querySelector('[data-drug-results]');
+    var pendingDrug = null;
+
+    function chip(text, serviceId, drug) {
+      var el = document.createElement('span');
+      el.className = 'badge';
+      el.textContent = text;
+      if (serviceId) {
+        var hidden = document.createElement('input');
+        hidden.type = 'checkbox';
+        hidden.name = 'service_ids';
+        hidden.value = serviceId;
+        hidden.checked = true;
+        hidden.hidden = true;
+        el.appendChild(hidden);
+      }
+      if (drug) {
+        var dl = document.createElement('input');
+        dl.type = 'hidden';
+        dl.name = 'drug_lines';
+        dl.value = drug;
+        el.appendChild(dl);
+      }
+      chosen.appendChild(el);
+    }
+
+    function addService(svc) {
+      var existing = document.querySelector('input[name="service_ids"][value="' + svc.id + '"]');
+      if (existing) { existing.checked = true; return; }
+      chip(svc.name + ' (' + svc.code + ')', svc.id, null);
+    }
+
+    document.querySelectorAll('[data-svc-q]').forEach(function (input) {
+      var group = input.getAttribute('data-group');
+      var out = document.querySelector('[data-svc-results="' + group + '"]');
+      var timer = null;
+      input.addEventListener('input', function () {
+        clearTimeout(timer);
+        var term = input.value.trim();
+        if (term.length < 2) { out.innerHTML = ''; return; }
+        timer = setTimeout(function () {
+          var url = input.getAttribute('data-url') + '?q=' + encodeURIComponent(term)
+            + '&specialty=' + encodeURIComponent(input.getAttribute('data-specialty') || '');
+          fetch(url, { headers: { accept: 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : { groups: {} }; })
+            .then(function (data) {
+              out.innerHTML = '';
+              ((data.groups || {})[group] || []).forEach(function (svc) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'svc-item';
+                b.textContent = svc.name + ' (' + svc.code + ')';
+                b.addEventListener('click', function () { addService(svc); b.remove(); });
+                out.appendChild(b);
+              });
+            })
+            .catch(function () { out.innerHTML = ''; });
+        }, 220);
+      });
+    });
+
+    // الأدوية: بحث بالاسم التجاري أو المادة الفعالة، وبعدها المدة والجرعة
+    var drugInput = document.querySelector('[data-drug-q]');
+    if (drugInput) {
+      var drugTimer = null;
+      drugInput.addEventListener('input', function () {
+        clearTimeout(drugTimer);
+        var term = drugInput.value.trim();
+        if (term.length < 2) { drugResults.innerHTML = ''; drugLine.hidden = true; return; }
+        drugTimer = setTimeout(function () {
+          var url = drugInput.getAttribute('data-url') + '?q=' + encodeURIComponent(term);
+          fetch(url, { headers: { accept: 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : { groups: {} }; })
+            .then(function (data) {
+              drugResults.innerHTML = '';
+              ((data.groups || {}).drugs || []).forEach(function (d) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'svc-item';
+                b.textContent = d.trade_name + ' — ' + d.active_ingredient + (d.strength ? ' · ' + d.strength : '');
+                b.addEventListener('click', function () {
+                  pendingDrug = d;
+                  drugResults.innerHTML = '';
+                  drugInput.value = d.trade_name;
+                  drugLine.hidden = false;
+                });
+                drugResults.appendChild(b);
+              });
+            })
+            .catch(function () { drugResults.innerHTML = ''; });
+        }, 220);
+      });
+
+      var addBtn = document.querySelector('[data-drug-add]');
+      if (addBtn) addBtn.addEventListener('click', function () {
+        if (!pendingDrug) return;
+        var days = document.querySelector('[data-drug-days]').value || '';
+        var dose = document.querySelector('[data-drug-dose]').value || '';
+        var text = pendingDrug.trade_name + ' (' + pendingDrug.active_ingredient + ')'
+          + (dose ? ' — ' + dose : '') + (days ? ' — ' + days + ' day(s)' : '');
+        var svc = document.querySelector('input[name="service_ids"][data-drug-service]');
+        chip(text, svc ? svc.value : null, text);
+        drugLine.hidden = true;
+        drugInput.value = '';
+        document.querySelector('[data-drug-days]').value = '';
+        document.querySelector('[data-drug-dose]').value = '';
+        pendingDrug = null;
+      });
+    }
+  })();
+</script>
 <%- include('../partials/footer') %>

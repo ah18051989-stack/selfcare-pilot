@@ -12,6 +12,7 @@ import { text, id, oneOf, email as emailV, password as passwordV, HttpError, saf
 import { listExchanges, engineName } from '../lib/assistant.js';
 import { providerNetworkBrief } from '../lib/network-advice.js';
 import { performerTypesFor } from '../lib/perform.js';
+import { APPROVAL_MODES, APPROVAL_LABEL_KEY, diagnosesForService } from '../lib/approval-rules.js';
 
 const PROVIDER_ORDER = `CASE type WHEN 'hospital' THEN 0 WHEN 'clinic' THEN 1 WHEN 'scan' THEN 2
   WHEN 'lab' THEN 3 WHEN 'pharmacy' THEN 4 ELSE 5 END`;
@@ -580,10 +581,49 @@ export default function adminRoutes(db) {
   });
 
   // ===== Services =====
+  // ===== قواعد الموافقة على الخدمة =====
+  r.post('/services/:id/approval', requirePerm('catalog', 'edit'), (req, res) => {
+    const sid = id(req.params.id, { field: 'service' });
+    const service = q.get(db, 'SELECT * FROM services WHERE id = ?', sid);
+    if (!service) throw new HttpError(404, 'Service not found.');
+    const mode = oneOf(req.body.approval_mode, APPROVAL_MODES, { field: 'approval mode' });
+    const repeat = req.body.repeat_rule === 'escalate' ? 'escalate' : 'off';
+    q.run(db, 'UPDATE services SET approval_mode = ?, repeat_rule = ?, updated_at = ? WHERE id = ?',
+      mode, repeat, nowIso(), sid);
+    audit(db, req.user.id, 'service.approval_rule', 'service', sid, { mode, repeat });
+    setFlash(db, req, msgFor(req)('Approval rule for {service} updated.', { service: service.name }));
+    res.redirect(303, '/admin/services');
+  });
+
+  r.post('/services/:id/diagnoses', requirePerm('catalog', 'edit'), (req, res) => {
+    const sid = id(req.params.id, { field: 'service' });
+    const service = q.get(db, 'SELECT * FROM services WHERE id = ?', sid);
+    if (!service) throw new HttpError(404, 'Service not found.');
+    const code = String(req.body.code || '').trim().toUpperCase().slice(0, 12);
+    if (!/^[A-Z][0-9]{2}(\.[0-9A-Z]{1,4})?$/.test(code)) throw new HttpError(400, 'Write a valid ICD-10 code.');
+    const mode = req.body.mode === 'review' ? 'review' : 'allow';
+    q.run(db, `INSERT INTO service_diagnoses (service_id, code, mode, created_at) VALUES (?,?,?,?)
+               ON CONFLICT (service_id, code) DO UPDATE SET mode = excluded.mode`, sid, code, mode, nowIso());
+    audit(db, req.user.id, 'service.diagnosis_linked', 'service', sid, { code, mode });
+    setFlash(db, req, msgFor(req)('Diagnosis {code} linked to {service}.', { code, service: service.name }));
+    res.redirect(303, '/admin/services');
+  });
+
+  r.post('/services/:id/diagnoses/:code/delete', requirePerm('catalog', 'edit'), (req, res) => {
+    const sid = id(req.params.id, { field: 'service' });
+    const code = String(req.params.code || '').trim().toUpperCase();
+    q.run(db, 'DELETE FROM service_diagnoses WHERE service_id = ? AND code = ?', sid, code);
+    setFlash(db, req, msgFor(req)('Diagnosis {code} unlinked.', { code }));
+    res.redirect(303, '/admin/services');
+  });
+
   r.get('/services', requirePerm('catalog', 'view'), (req, res) => {
     const services = q.all(db, `SELECT s.*, (SELECT COUNT(*) FROM price_list_items pl WHERE pl.service_id = s.id AND pl.active = 1) AS providers_count
                                 FROM services s ORDER BY s.active DESC, s.category, s.name`);
-    res.render('admin/services', { title: 'Services and contract prices', services });
+    // ربط التشخيصات لكل خدمة عشان يظهر في الجدول
+    const bindings = {};
+    for (const s of services) bindings[s.id] = diagnosesForService(db, s.id);
+    res.render('admin/services', { title: 'Services and contract prices', services, bindings, APPROVAL_MODES, APPROVAL_LABEL_KEY });
   });
 
   r.post('/services', requirePerm('catalog', 'create'), (req, res) => {

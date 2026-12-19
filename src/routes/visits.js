@@ -99,6 +99,41 @@ export default function visitRoutes(db) {
     res.json({ term, count: rows.length, members: rows, scope: provider ? 'provider' : 'admin' });
   });
 
+  // ===== بحث الخدمات والأدوية في فورم الكشف =====
+  // خدمات الأسنان بتظهر لتخصص الأسنان بس، وباقي الخدمات مقسومة: تحاليل، أشعة، خدمات أخرى.
+  r.get('/visits/services', requirePerm('visits', 'view'), (req, res) => {
+    const provider = actingProvider(req);
+    const specialtyId = Number(req.query.specialty || (provider && provider.specialty_id) || 0);
+    const specialty = specialtyId ? q.get(db, 'SELECT * FROM specialties WHERE id = ?', specialtyId) : null;
+    const dental = isDentistrySpecialty(specialty);
+    const term = String(req.query.q || '').trim().slice(0, 60);
+    if (term.length < 2) return res.json({ term, groups: emptyGroups(dental) });
+
+    const like = '%' + term.toLowerCase() + '%';
+    const rows = q.all(db, `SELECT id, code, name, category FROM services
+      WHERE active = 1 AND (LOWER(name) LIKE ? OR LOWER(code) LIKE ?)
+      ORDER BY category, name LIMIT 40`, like, like);
+    const groups = emptyGroups(dental);
+    for (const row of rows) {
+      if (row.category === 'Dental') {
+        if (dental) groups.dental.push(row);
+        continue;
+      }
+      if (row.category === 'Labs') groups.labs.push(row);
+      else if (row.category === 'Imaging') groups.imaging.push(row);
+      else groups.other.push(row);
+    }
+
+    // الأدوية: بحث بالمادة الفعالة أو الاسم التجاري
+    if (q.get(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'drugs'") ||
+        q.get(db, "SELECT to_regclass('public.drugs') AS t")) {
+      groups.drugs = q.all(db, `SELECT id, code, trade_name, active_ingredient, form, strength
+        FROM drugs WHERE active = 1 AND (LOWER(trade_name) LIKE ? OR LOWER(active_ingredient) LIKE ?)
+        ORDER BY trade_name LIMIT 20`, like, like);
+    }
+    res.json({ term, dental, groups });
+  });
+
   // ===== New encounter =====
   r.get('/visits/new', requirePerm('visits', 'view'), (req, res) => {
     if (!canOpenEncounter(req.user)) throw new HttpError(403, 'Opening encounters is available to provider accounts.');
@@ -107,9 +142,16 @@ export default function visitRoutes(db) {
       ? q.all(db, "SELECT * FROM providers WHERE active = 1 ORDER BY type, name") : [];
     // مفيش قائمة أعضاء محمّلة: البحث بيتم على السيرفر (GET /visits/members) عشان يشتغل مع عشرات الآلاف
     const members = [];
-    const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
     const specialties = q.all(db, 'SELECT * FROM specialties WHERE active = 1 ORDER BY name');
+    // خدمات الأسنان تظهر لتخصص الأسنان بس
+    const chosenSpecialty = provider && provider.type === 'doctor'
+      ? q.get(db, 'SELECT * FROM specialties WHERE id = ?', provider.specialty_id)
+      : (req.query.specialty ? q.get(db, 'SELECT * FROM specialties WHERE id = ?', Number(req.query.specialty)) : null);
+    const dentalAllowed = isDentistrySpecialty(chosenSpecialty);
+    const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name')
+      .filter((x) => dentalAllowed || x.category !== 'Dental');
     res.render('visits/new', {
+      dentalAllowed,
       title: 'New encounter',
       provider, providers, members, services, form: {}, error: null, today: todayIso(), presetMember: null,
       specialties, fixedSpecialtyId: provider && provider.type === 'doctor' ? provider.specialty_id : null, COVERAGE,
@@ -164,6 +206,11 @@ export default function visitRoutes(db) {
     }
 
     const toothFdi = req.body.tooth_fdi ? Number(req.body.tooth_fdi) : null;
+    // الأدوية المختارة من البحث: دواء + مدة + جرعة
+    const drugLines = (Array.isArray(req.body.drug_lines) ? req.body.drug_lines : [req.body.drug_lines])
+      .flatMap((x) => String(x == null ? '' : x).split('\n'))
+      .map((x) => x.trim().slice(0, 200))
+      .filter(Boolean);
     const raw = req.body.service_ids;
     const serviceIds = [...new Set((Array.isArray(raw) ? raw : [raw])
       .flatMap((v) => String(v == null ? '' : v).split(','))
@@ -190,6 +237,16 @@ export default function visitRoutes(db) {
             visit: { ...visit, member_id: memberId, diagnosis, plan, visit_no: visit.visitNo, diagnosis_code: diagnosisCode, coverage: coverageInfo.coverage },
             service, providerId: provider.id, userId: req.user.id, toothFdi,
           }));
+        }
+        // كل دواء مختار من البحث بيبقى سطر صرف مستقل بالمدة والجرعة
+        const drugService = q.get(db, "SELECT * FROM services WHERE category = 'Drugs' AND active = 1 ORDER BY id LIMIT 1");
+        if (drugService) {
+          for (const line of drugLines) {
+            rows.push(addServiceToVisit(db, {
+              visit: { ...visit, member_id: memberId, diagnosis, plan, visit_no: visit.visitNo, diagnosis_code: diagnosisCode, coverage: coverageInfo.coverage },
+              service: drugService, providerId: provider.id, userId: req.user.id, note: 'Drug: ' + line,
+            }));
+          }
         }
         notifyRole(db, 'claims', {
           title: 'New encounter',
@@ -458,3 +515,14 @@ function memberInScope(db, provider, memberId) {
 
 
 
+
+// مجموعات البحث في فورم الكشف
+function emptyGroups(dental) {
+  return { labs: [], imaging: [], other: [], dental: dental ? [] : [], drugs: [] };
+}
+
+// تخصص الأسنان: الخدمات السنية بتظهر ليه بس
+export function isDentistrySpecialty(specialty) {
+  const name = String((specialty && specialty.name) || '').toLowerCase();
+  return name.includes('dent') || name.includes('أسنان') || name.includes('اسنان');
+}

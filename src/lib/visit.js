@@ -11,6 +11,7 @@ import { assertServiceAllowed } from './policies.js';
 import { getIcd10 } from '../db/icd10.js';
 import { performerTypesFor, isExamination } from './perform.js';
 import { isFdiTooth, toothConflict, recordToothProcedure, PROCEDURE_LABEL } from './dental.js';
+import { decideServiceApproval } from './approval-rules.js';
 
 export const VISIT_STATUS = { open: 'Open', closed: 'Closed' };
 
@@ -89,8 +90,15 @@ export function addServiceToVisit(db, {
   const preAuth = findApplicable(db, {
     memberId: visit.member_id, serviceId: service.id, providerId: chargeProviderId, amountPiasters: price.price,
   });
-  // Every service added on an encounter is approved automatically: the encounter itself is the approval.
-  const autoApprove = true;
+  // قرار الخدمة من قواعد الموافقة: تلقائي / رفض تلقائي / مراجعة، مع ربط التشخيصات وقاعدة التكرار
+  const rule = decideServiceApproval(db, {
+    service,
+    memberId: visit.member_id,
+    diagnosisCodes: [visit.diagnosis_code].filter(Boolean),
+    now: new Date().toISOString(),
+  });
+  const autoApprove = rule.decision === 'auto_approve';
+  const autoReject = rule.decision === 'auto_reject';
   const freeFollowUp = visit.coverage === 'free_follow_up' && isConsultationService(service);
   const chargePrice = freeFollowUp ? 0 : price.price;
   const now = nowIso();
@@ -104,7 +112,8 @@ export function addServiceToVisit(db, {
   const approver = q.get(db, 'SELECT full_name FROM users WHERE id = ?', userId);
   const coverageOfRequest = freeFollowUp ? 'free_follow_up' : (visit.coverage === 'free_follow_up' ? 'free_follow_up' : 'chargeable');
   const decisionReason = [
-    `Auto-approved: encounter ${visit.visit_no}`,
+    rule.reason,
+    `encounter ${visit.visit_no}`,
     `issued by ${approver ? approver.full_name : 'the provider account'}`,
     preAuth ? `under pre-approval ${preAuth.auth_no}` : null,
     freeFollowUp ? 'free follow-up consultation (within 7 days)' : null,
@@ -119,7 +128,8 @@ export function addServiceToVisit(db, {
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   'TMP-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8),
   visit.member_id, service.id, chargeProviderId, recommendation, chargePrice, chargePrice, freeFollowUp ? 0 : estimate.patientShare,
-  'approved', userId, now, decisionReason,
+  autoReject ? 'rejected' : autoApprove ? 'approved' : 'pending', autoApprove || autoReject ? userId : null,
+  autoApprove || autoReject ? now : null, decisionReason,
   userId, source, visit.id, serviceCode, preAuth ? preAuth.id : null, coverageOfRequest, visit.diagnosis_code || null, now, now);
 
   const requestNo = `REQ-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
@@ -138,10 +148,10 @@ export function addServiceToVisit(db, {
   const member = q.get(db, 'SELECT * FROM users WHERE id = ?', visit.member_id);
   notify(db, visit.member_id, {
     title: `New service on your encounter ${visit.visit_no}`,
-    body: `${service.name} — service code ${serviceCode}.${autoApprove ? ' It was approved.' : ' Awaiting an Approvals decision.'}`,
+    body: `${service.name} — service code ${serviceCode}.${autoApprove ? ' It was approved.' : autoReject ? ' It was refused.' : ' Awaiting an Approvals decision.'}`,
     link: `/visits/${visit.id}`,
   });
-  if (!autoApprove) {
+  if (!autoApprove && !autoReject) {
     notifyRole(db, 'approvals', {
       title: 'New service within an encounter',
       body: `${service.name} for member ${member ? member.full_name : ''} — encounter ${visit.visit_no} / service ${serviceCode}.`,
@@ -162,7 +172,8 @@ export function addServiceToVisit(db, {
   }
 
   return {
-    requestId: ins.lastId, requestNo, serviceCode, claimNo, autoApprove,
+    requestId: ins.lastId, requestNo, serviceCode, claimNo, autoApprove, autoReject,
+    decision: rule.decision, decisionReason: rule.reason,
     price: chargePrice, patientShare: freeFollowUp ? 0 : estimate.patientShare, coverage: coverageOfRequest,
   };
 }

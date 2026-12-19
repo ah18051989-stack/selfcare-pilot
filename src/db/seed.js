@@ -38,7 +38,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
     const specialties = [
       'Orthopedics', 'Internal Medicine', 'Pediatrics', 'Cardiology', 'Dermatology', 'ENT',
       'Ophthalmology', 'OB/GYN', 'General Surgery', 'Neurology', 'Psychiatry', 'Urology',
-      'Physiotherapy', 'Radiology', 'Lab Medicine', 'General Practice',
+      'Physiotherapy', 'Radiology', 'Lab Medicine', 'General Practice', 'Dentistry',
     ];
     const specId = {};
     for (const name of specialties) {

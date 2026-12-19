@@ -24,7 +24,7 @@
         <tr>
           <th><%= t('admin.code') %></th><th><%= t('approvals_list.service') %></th><th><%= t('portal_prices.category') %></th><th><%= t('admin.unit') %></th><th><%= t('member_request-detail.contract_price') %></th>
           <th><%= t('claims_detail.patient_share') %></th><th><%= t('member_request-detail.share_cap') %></th><th><%= t('admin.admin_fee') %></th>
-          <th><%= t('admin.pre_approval') %></th><th><%= t('admin.annual_limit') %></th><th><%= t('admin.providers_with_own_price') %></th><th><%= t('approvals_list.status') %></th><th></th>
+          <th><%= t('ui.approval_rule') %></th><th><%= t('admin.pre_approval') %></th><th><%= t('admin.annual_limit') %></th><th><%= t('admin.providers_with_own_price') %></th><th><%= t('approvals_list.status') %></th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -38,6 +38,36 @@
           <td><%= formatPct(s.patient_share_bps) %></td>
           <td class="num"><%= s.patient_share_cap_piasters === null ? '—' : formatEGP(s.patient_share_cap_piasters) %></td>
           <td><%= formatPct(s.admin_fee_bps) %></td>
+          <td>
+            <form method="post" action="/admin/services/<%= s.id %>/approval" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <select name="approval_mode" onchange="this.form.submit()">
+                <% APPROVAL_MODES.forEach((m) => { %>
+                  <option value="<%= m %>" <%= (s.approval_mode || 'auto_approve') === m ? 'selected' : '' %>><%= t(APPROVAL_LABEL_KEY[m]) %></option>
+                <% }) %>
+              </select>
+              <select name="repeat_rule" onchange="this.form.submit()">
+                <option value="off" <%= (s.repeat_rule || 'off') === 'off' ? 'selected' : '' %>><%= t('ui.repeat_rule_off') %></option>
+                <option value="escalate" <%= s.repeat_rule === 'escalate' ? 'selected' : '' %>><%= t('ui.repeat_rule_escalate') %></option>
+              </select>
+            </form>
+            <% (bindings[s.id] || []).forEach((b) => { %>
+              <form method="post" action="/admin/services/<%= s.id %>/diagnoses/<%= b.code %>/delete" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <span class="badge"><%= b.code %><%= b.mode === 'review' ? ' · ' + t('ui.review') : '' %></span>
+                <button class="btn btn-ghost btn-sm btn-plain" type="submit">×</button>
+              </form>
+            <% }) %>
+            <form method="post" action="/admin/services/<%= s.id %>/diagnoses" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input name="code" placeholder="K02.9" size="7" dir="ltr" required>
+              <select name="mode">
+                <option value="allow"><%= t('ui.allowed') %></option>
+                <option value="review"><%= t('ui.review') %></option>
+              </select>
+              <button class="btn btn-outline btn-sm" type="submit"><%= t('ui.link_diagnosis') %></button>
+            </form>
+          </td>
           <td><span class="badge <%= s.requires_preapproval ? 'warn' : 'ok' %>"><%= s.requires_preapproval ? 'Required' : 'Not required' %></span></td>
           <td class="num"><%= s.annual_limit_count ? s.annual_limit_count + ' time(s)' : '—' %></td>
           <td class="num"><%= s.providers_count %></td>
