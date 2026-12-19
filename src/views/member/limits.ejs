@@ -5,6 +5,41 @@
     <p class="muted"><%= t('member_limits.intro') %></p>
   </div>
 
+  <% if (program) { %>
+  <div class="card">
+    <div class="section-title">
+      <h2 style="margin:0"><%= program.program.name_ar || program.program.name %></h2>
+      <span class="badge info"><%= t('member_limits.maximum') %>: <%= formatEGP(program.max) %></span>
+    </div>
+    <div class="grid cols-3" style="margin-top:10px">
+      <div class="stat"><div class="label"><%= t('member_limits.maximum') %></div><div class="value sm num"><%= formatEGP(program.max) %></div></div>
+      <div class="stat"><div class="label"><%= t('member_limits.consumed') %></div><div class="value sm num"><%= formatEGP(program.consumed) %></div></div>
+      <div class="stat"><div class="label"><%= t('member_limits.remaining') %></div><div class="value sm num"><strong><%= formatEGP(program.remaining) %></strong></div></div>
+    </div>
+    <div class="table-wrap" style="margin-top:12px">
+      <table>
+        <thead><tr>
+          <th><%= t('programs.category') %></th><th><%= t('programs.sub_limit') %></th><th><%= t('member_limits.consumed') %></th>
+          <th><%= t('member_limits.remaining') %></th><th><%= t('programs.copay') %></th><th></th>
+        </tr></thead>
+        <tbody>
+          <% program.categories.forEach((row) => { %>
+          <tr>
+            <td><%= t('program_cat.' + row.key) %></td>
+            <td class="num"><%= row.sub_limit ? formatEGP(row.sub_limit) : '—' %></td>
+            <td class="num"><%= formatEGP(row.consumed) %></td>
+            <td class="num"><%= row.remaining_sub === null ? formatEGP(row.remaining_max) : formatEGP(row.remaining_sub) %></td>
+            <td class="num"><%= (row.copay_bps / 100).toFixed(0) %>%</td>
+            <td><% if (row.blocked) { %><span class="badge bad"><%= t('member_limits.exhausted') %></span><% } %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small" style="margin:10px 0 0"><%= t('member_limits.inside_max_hint') %></p>
+  </div>
+  <% } %>
+
   <% if (!rows.length) { %>
     <div class="empty"><%= t('member_limits.none') %></div>
   <% } else { %>

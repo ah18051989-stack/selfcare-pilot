@@ -15,6 +15,7 @@ import { msgFor } from '../i18n/index.js';
 import { nextServiceCode } from '../lib/codes.js';
 import { chargeEstimate } from '../lib/ledger.js';
 import { coverageByService } from '../lib/coverage-usage.js';
+import { memberProgramLimits } from '../lib/program-limits.js';
 
 const STATUS_LABEL = {
   pending: 'Under review',
@@ -389,7 +390,9 @@ export default function memberRoutes(db) {
     }
     const policy = req.user.policy_id ? q.get(db, 'SELECT * FROM policies WHERE id = ?', req.user.policy_id) : null;
     const rows = limitsForMember(db, req.user, policy);
-    res.render('member/limits', { title: 'Coverage limits', policy, rows, formatEGP });
+    // حدود البرنامج العلاجي للمشترك: الحد الأقصى والحدود الفرعية والتحمّلات
+    const program = memberProgramLimits(db, req.user, policy);
+    res.render('member/limits', { title: 'Coverage limits', policy, rows, program, formatEGP });
   });
 
   return r;
