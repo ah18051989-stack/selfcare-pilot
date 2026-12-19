@@ -11,7 +11,7 @@ import { text, id, oneOf, HttpError } from '../lib/validate.js';
 import { docsFor } from './documents.js';
 import { claimPricingBrief } from '../lib/claims-advice.js';
 import { DEDUCTION_CATEGORIES, DEDUCTION_KEYS, DEDUCTION_STATUS, deductionsFor, deductionTotals, refreshBatchDeductions } from '../lib/deductions.js';
-import { openDue, refreshBatchTotals } from '../lib/settlement.js';
+import { openDue, refreshBatchTotals, unconfirmedClaims } from '../lib/settlement.js';
 
 const STATUS_LABEL = {
   received: 'Received (awaiting pricing)',
@@ -113,8 +113,9 @@ export default function claimsRoutes(db) {
     const deductions = deductionsFor(db, bid);
     const due = q.get(db, 'SELECT * FROM settlement_dues WHERE batch_id = ?', bid);
     const providerNotices = q.all(db, `SELECT * FROM deduction_notices WHERE batch_id = ? ORDER BY id DESC`, bid);
+    const waitingConfirm = unconfirmedClaims(db, bid);
     res.render('claims/batch', {
-      title: batch.batch_no, batch, claims, deductions, due, providerNotices, deductionTotals: deductionTotals(deductions),
+      title: batch.batch_no, batch, claims, deductions, due, providerNotices, waitingConfirm, deductionTotals: deductionTotals(deductions),
       deductionCategories: DEDUCTION_CATEGORIES, deductionStatus: DEDUCTION_STATUS,
       stage: batchStage(batch), totals: batchTotals(claims),
       stageActors: {
@@ -213,6 +214,13 @@ export default function claimsRoutes(db) {
     const expected = { medical: 'procedural', financial: 'medical', closed: 'financial' };
     if (current !== expected[stage]) {
       throw new HttpError(409, `This consolidated claim is at ${current}, not ${expected[stage]}.`);
+    }
+    // مفيش قفل قرار ولا تحويل للسداد وفي الخدمة مطالبة لسه مستنية تأكيد المشترك
+    if (stage === 'closed') {
+      const waiting = unconfirmedClaims(db, bid);
+      if (waiting.length) {
+        throw new HttpError(409, `لا يمكن قفل المطالبة المجمعة: ${waiting.length} خدمة لسه مستنية تأكيد المشترك (${waiting.map((w) => w.claim_no).join(' · ')}).`);
+      }
     }
     const at = nowIso();
     tx(db, () => {

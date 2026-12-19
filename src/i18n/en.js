@@ -1733,4 +1733,9 @@ export default {
   'reconciliation.tax': 'Taxes',
   'reconciliation.payable': 'Net payable after fees',
   'reconciliation.created_by': 'Created by',
+  'member_confirm.blocked_title': 'Waiting on the member confirmation',
+  'member_confirm.blocked_hint': 'This consolidated claim cannot be closed or paid while any service inside it awaits the member confirmation.',
+  'member_confirm.provider_hint': 'Services inside this consolidated claim still await the member confirmation, so it cannot be closed or paid yet.',
+  'member_confirm.delivered_not_confirmed': 'Delivered — member has not confirmed',
+  'member_confirm.not_delivered': 'Not delivered yet',
 };

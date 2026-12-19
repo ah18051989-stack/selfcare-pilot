@@ -15,6 +15,7 @@ import { isExamination } from '../lib/perform.js';
 import { nextBatchNo, invoiceNoFor, nextCode } from '../lib/codes.js';
 import { docsFor } from './documents.js';
 import { DEDUCTION_CATEGORIES, DEDUCTION_STATUS, deductionsFor, deductionTotals, refreshBatchDeductions } from '../lib/deductions.js';
+import { claimConfirmed, unconfirmedClaims } from '../lib/settlement.js';
 import {
   VISIT_STATUS, REQUEST_STATUS, createVisit, addServiceToVisit, visitServices, loadVisit,
 } from '../lib/visit.js';
@@ -374,6 +375,7 @@ export default function visitRoutes(db) {
       LEFT JOIN visits v ON v.id = ar.visit_id
       WHERE c.provider_id IN (${m}) AND c.batch_id IS NULL
         AND c.status IN ('received','calculated')
+        AND ar.delivered_at IS NOT NULL AND ar.member_confirmed_at IS NOT NULL
       ORDER BY v.visit_date DESC, c.id ASC`, ...scope);
     const batches = q.all(db, `
       SELECT cb.*, u.full_name AS created_by_name,
@@ -419,8 +421,9 @@ export default function visitRoutes(db) {
       WHERE c.batch_id = ? ORDER BY c.batch_position, c.id`, batch.id);
     const deductions = deductionsFor(db, batch.id);
     const notices = q.all(db, `SELECT * FROM deduction_notices WHERE batch_id = ? ORDER BY id DESC`, batch.id);
+    const waitingConfirm = unconfirmedClaims(db, batch.id);
     res.render('visits/batch', {
-      title: batch.batch_no, batch, claims, deductions, notices, deductionTotals: deductionTotals(deductions),
+      title: batch.batch_no, batch, claims, deductions, notices, waitingConfirm, deductionTotals: deductionTotals(deductions),
       deductionCategories: DEDUCTION_CATEGORIES, deductionStatus: DEDUCTION_STATUS,
       docs: docsFor(db, 'claim', claims[0] ? claims[0].id : 0),
     });
@@ -519,6 +522,11 @@ export default function visitRoutes(db) {
                               AND batch_id IS NULL AND status IN ('received','calculated')
                               ORDER BY id ASC`, ...claimIds, ...scope);
     if (!claims.length) throw new HttpError(400, 'The selected services are not available for a batch (they may already have been submitted).');
+    // الخدمة لازم تكون متسلّمة والمشترك أكد استلامها قبل ما تدخل الدفعة
+    const waiting = claims.filter((c) => !claimConfirmed(db, c.id));
+    if (waiting.length) {
+      throw new HttpError(409, `مش ممكن تحط في الدفعة خدمات لسه مستنية تأكيد المشترك: ${waiting.map((c) => c.claim_no).join(' · ')}.`);
+    }
     const note = String(req.body.note || '').trim().slice(0, 300) || null;
 
     const created = tx(db, () => {

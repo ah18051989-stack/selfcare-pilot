@@ -1732,4 +1732,9 @@ export default {
   'reconciliation.tax': 'الضرائب',
   'reconciliation.payable': 'الصافي بعد الرسوم',
   'reconciliation.created_by': 'اتعملت بواسطة',
+  'member_confirm.blocked_title': 'مستنية تأكيد المشترك',
+  'member_confirm.blocked_hint': 'المطالبة المجمعة دي مش بتتقفل ومش بتتدفع وفيها خدمة مستنية تأكيد استلام المشترك.',
+  'member_confirm.provider_hint': 'في خدمات جوه المطالبة المجمعة دي لسه مستنية تأكيد المشترك، فمش بتتقفل ومش بتتدفع قبل كده.',
+  'member_confirm.delivered_not_confirmed': 'متسلّمة — المشترك لسه ما أكدش',
+  'member_confirm.not_delivered': 'لسه ما اتسلّمتش',
 };

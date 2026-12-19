@@ -5,6 +5,13 @@ import { seed } from '../src/db/seed.js';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
+// تأكيد المشترك للخدمة قبل ما المطالبة تدخل دفعة أو تتقفل أو تتدفع (القفل على السيرفر)
+const confirmService = (db, approvalRequestId) => q.run(db, `UPDATE approval_requests
+  SET delivered_at = COALESCE(delivered_at, '2026-01-01T00:00:00Z'),
+      member_confirmed_at = COALESCE(member_confirmed_at, '2026-01-01T00:00:00Z')
+  WHERE id = ?`, approvalRequestId);
+
+
 const PASSWORD = 'Pilot@12345';
 const PROVIDER_PASSWORD = 'Provider@2026';
 
@@ -57,6 +64,7 @@ test('الاستقطاع: إشعار لمقدم الخدمة، رفض بسبب،
     const pending = q.all(app.db, `SELECT * FROM claims WHERE provider_id = ? AND batch_id IS NULL
       AND status IN ('received','calculated') ORDER BY id`, hospital.id);
     assert.ok(pending.length >= 1);
+    pending.forEach((c) => confirmService(app.db, c.approval_request_id));
 
     const hosp = new Client(app.base);
     await hosp.login('hospital@demo.local', PROVIDER_PASSWORD);

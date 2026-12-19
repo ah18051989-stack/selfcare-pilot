@@ -8,7 +8,7 @@ import { nowIso } from '../lib/dates.js';
 import { id, oneOf, HttpError } from '../lib/validate.js';
 
 import { providerBatchBrief } from '../lib/claims-advice.js';
-import { refreshBatchTotals } from '../lib/settlement.js';
+import { refreshBatchTotals, unconfirmedClaims } from '../lib/settlement.js';
 
 export const METHODS = { bank_transfer: 'Bank transfer', cheque: 'Cheque', cash: 'Cash' };
 
@@ -91,6 +91,10 @@ export default function paymentRoutes(db) {
     const method = oneOf(req.body.method, Object.keys(METHODS), { field: 'payment method' });
     const reference = String(req.body.reference || '').trim().slice(0, 100) || null;
     const note = String(req.body.note || '').trim().slice(0, 300) || null;
+    const waiting = unconfirmedClaims(db, due.batch_id);
+    if (waiting.length) {
+      throw new HttpError(409, `لا يمكن سداد المطالبة المجمعة: ${waiting.length} خدمة لسه مستنية تأكيد المشترك.`);
+    }
     const claims = q.all(db, `SELECT * FROM claims WHERE batch_id = ? AND net_payable_piasters > paid_piasters
                               ORDER BY batch_position, id`, due.batch_id);
     if (!claims.length) throw new HttpError(409, 'Nothing is left to pay on this consolidated claim.');
@@ -148,6 +152,9 @@ export default function paymentRoutes(db) {
         if (Number(c.provider_id) !== Number(providerId)) throw new HttpError(400, msgFor(req)('Claim {no} does not belong to the selected provider.', { no: c.claim_no }));
         if (!['calculated', 'partially_paid'].includes(c.status)) throw new HttpError(409, msgFor(req)('Claim {no} is not ready for payment.', { no: c.claim_no }));
         if (Number(c.net_payable_piasters) <= Number(c.paid_piasters)) throw new HttpError(409, msgFor(req)('Claim {no} is fully paid.', { no: c.claim_no }));
+        if (c.batch_id && unconfirmedClaims(db, c.batch_id).length) {
+          throw new HttpError(409, `لا يمكن سداد مطالبة في دفعة فيها خدمة لسه مستنية تأكيد المشترك (${c.claim_no}).`);
+        }
       }
 
       const total = claims.reduce((sum, c) => sum + (Number(c.net_payable_piasters) - Number(c.paid_piasters)), 0);

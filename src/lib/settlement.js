@@ -94,6 +94,26 @@ export function maybeCloseBatch(db, batchId, userId) {
   return { closed: true, batch: q.get(db, 'SELECT * FROM claim_batches WHERE id = ?', batchId) };
 }
 
+// ===== قفل تأكيد المشترك =====
+// الخدمة لازم تكون متسلّمة ومشترك أكد استلامها قبل ما المطالبة تدخل دفعة أو تتقفل أو تتدفع.
+// القفل على السيرفر، وبيتطبق على كل مسار بيحرّك فلوس مش على زرار الإغلاق بس.
+export function unconfirmedClaims(db, batchId) {
+  return q.all(db, `SELECT c.id, c.claim_no, c.net_payable_piasters, ar.service_code,
+                           ar.delivered_at, ar.member_confirmed_at, m.full_name AS member_name
+                    FROM claims c
+                    JOIN approval_requests ar ON ar.id = c.approval_request_id
+                    LEFT JOIN users m ON m.id = c.member_id
+                    WHERE c.batch_id = ? AND (ar.delivered_at IS NULL OR ar.member_confirmed_at IS NULL)
+                    ORDER BY c.id`, batchId);
+}
+
+// مطالبة واحدة جاهزة للدفعة؟ نفس الشرط على مستوى المطالبة
+export function claimConfirmed(db, claimId) {
+  const row = q.get(db, `SELECT ar.delivered_at, ar.member_confirmed_at FROM claims c
+                         JOIN approval_requests ar ON ar.id = c.approval_request_id WHERE c.id = ?`, claimId);
+  return Boolean(row && row.delivered_at && row.member_confirmed_at);
+}
+
 // ===== المستحق الآلي للسداد =====
 // أول ما قرار الكليمز يتقفل، المطالبة المجمعة بتتحول للسداد لوحدها: مستحق بتاريخ استحقاق
 // محسوب من تاريخ إرسال المطالبة + مدة الدورة اللي في العقد. مفيش خطوة يدوية في النص.

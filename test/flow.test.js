@@ -5,6 +5,13 @@ import { seed } from '../src/db/seed.js';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
+// تأكيد المشترك للخدمة قبل ما المطالبة تدخل دفعة أو تتقفل أو تتدفع (القفل على السيرفر)
+const confirmService = (db, approvalRequestId) => q.run(db, `UPDATE approval_requests
+  SET delivered_at = COALESCE(delivered_at, '2026-01-01T00:00:00Z'),
+      member_confirmed_at = COALESCE(member_confirmed_at, '2026-01-01T00:00:00Z')
+  WHERE id = ?`, approvalRequestId);
+
+
 const PASSWORD = 'Pilot@12345';
 const PROVIDER_PASSWORD = 'Provider@2026';
 
@@ -576,6 +583,7 @@ test('الدفع: دفعة مجمعة بتسدد مطالبات مقدم خدم�
     const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
     const openClaims = q.all(app.db, "SELECT * FROM claims WHERE provider_id = ? AND status IN ('calculated','partially_paid') AND net_payable_piasters > paid_piasters", clinic.id);
     assert.ok(openClaims.length >= 1);
+    openClaims.forEach((c) => confirmService(app.db, c.approval_request_id));
 
     const claims = new Client(app.base);
     await claims.login('claims@demo.local');
@@ -1120,6 +1128,7 @@ test('باتش المطالبات: أرقام إنفويس مرتبة وبتظه
     const pending = q.all(app.db, `SELECT * FROM claims WHERE provider_id = ? AND batch_id IS NULL
       AND status IN ('received','calculated') ORDER BY id`, hospital.id);
     assert.ok(pending.length >= 2, 'محتاجين مطالبتين على الأقل للاختبار');
+    pending.forEach((c) => confirmService(app.db, c.approval_request_id));
 
     // مطالبة مسددة أو مرفوضة مايصحّش تتقدّم في باتش
     const closed = q.get(app.db, `SELECT * FROM claims WHERE provider_id = ? AND batch_id IS NULL

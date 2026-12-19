@@ -39,6 +39,13 @@
   <p class="muted small" style="margin:8px 0 0"><%= t('deductions.provider_read_only') %></p>
 </div>
 
+<% if (waitingConfirm && waitingConfirm.length) { %>
+<div class="card" style="margin-top:14px;border-color:#e0b252">
+  <h3 style="margin:0 0 6px"><%= t('member_confirm.blocked_title') %></h3>
+  <p class="muted" style="margin:0"><%= t('member_confirm.provider_hint') %></p>
+</div>
+<% } %>
+
 <div class="card" style="margin-top:14px">
   <h3 style="margin:0 0 10px"><%= t('deductions.title') %></h3>
   <% if (!deductions.length) { %>

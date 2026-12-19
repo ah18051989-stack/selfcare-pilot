@@ -7,6 +7,30 @@
   <a class="btn btn-outline" href="/claims"><%= t('claims_batch.back') %></a>
 </div>
 
+<% if (waitingConfirm && waitingConfirm.length) { %>
+<div class="card" style="margin-top:14px;border-color:#e0b252">
+  <div class="section-title">
+    <h3 style="margin:0"><%= t('member_confirm.blocked_title') %></h3>
+    <span class="badge warn"><%= waitingConfirm.length %></span>
+  </div>
+  <p class="muted" style="margin:6px 0 10px"><%= t('member_confirm.blocked_hint') %></p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th><%= t('approvals_detail.claim') %></th><th><%= t('role.member') %></th><th><%= t('approvals_list.status') %></th></tr></thead>
+      <tbody>
+        <% waitingConfirm.forEach((w) => { %>
+        <tr>
+          <td class="num"><%= w.claim_no %></td>
+          <td><%= w.member_name || '—' %></td>
+          <td class="small"><%= w.delivered_at ? t('member_confirm.delivered_not_confirmed') : t('member_confirm.not_delivered') %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+
 <% if (due) { %>
 <div class="card" style="margin-top:14px">
   <div class="section-title">
