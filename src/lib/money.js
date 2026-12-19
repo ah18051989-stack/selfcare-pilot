@@ -36,15 +36,17 @@ const roundBps = (amount, bps) => Math.round((amount * bps) / BPS);
 // admin fee = billable × fee rate
 // patient share = billable × share rate, capped at the document share cap
 // net payable = billable − admin fee − patient share
-export function computeClaim({ invoicePiasters, contractPricePiasters, patientShareBps, patientShareCapPiasters, adminFeeBps, loadingBps = 0 }) {
+export function computeClaim({ invoicePiasters, contractPricePiasters, patientShareBps, patientShareCapPiasters, adminFeeBps, loadingBps = 0, adminFeeBase = 'net' }) {
   const billable = Math.min(invoicePiasters, contractPricePiasters);
   const discount = invoicePiasters - billable;
-  const adminFee = roundBps(billable, adminFeeBps);
   // تحمّل إضافي (مثلاً 10% على الأدوية لمشترك معين) بيتضاف لنسبة تحمّل المريض قبل تطبيق السقف
   const shareUncapped = roundBps(billable, Number(patientShareBps || 0) + Number(loadingBps || 0));
   const patientShare = patientShareCapPiasters === null || patientShareCapPiasters === undefined
     ? shareUncapped
     : Math.min(shareUncapped, patientShareCapPiasters);
+  // قاعدة المصاريف الإدارية: على الصافي بعد تحمّل المشترك (الافتراضي)، أو على المبلغ المحتسب
+  const feeBase = adminFeeBase === 'billable' ? billable : Math.max(0, billable - patientShare);
+  const adminFee = roundBps(feeBase, adminFeeBps);
   const netPayable = Math.max(0, billable - adminFee - patientShare);
   return { billable, discount, adminFee, patientShare, netPayable, shareUncapped, capped: patientShare < shareUncapped };
 }

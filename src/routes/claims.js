@@ -286,12 +286,17 @@ export default function claimsRoutes(db) {
     // تحمّل الأدوية المسجل على المشترك (10% مثلاً) بيتضاف لنسبة تحمّله على خدمات الأدوية
     const memberRow = q.get(db, 'SELECT drug_loading_bps FROM users WHERE id = ?', claim.member_id);
     const loadingBps = claim.category === 'Drugs' ? Number(memberRow && memberRow.drug_loading_bps || 0) : 0;
+    // نسبة المصاريف وقاعدتها من عقد مقدم الخدمة نفسه — مصدر واحد للمطالبة والتسوية والإشعارات
+    const contractRow = q.get(db, 'SELECT admin_fee_bps, admin_fee_base FROM providers WHERE id = ?', claim.provider_id) || {};
+    const adminFeeBps = Number(contractRow.admin_fee_bps || claim.admin_fee_bps || 0);
+    const adminFeeBase = contractRow.admin_fee_base || 'net';
     const calc = computeClaim({
       invoicePiasters: invoiceAmount,
       contractPricePiasters: claim.contract_price_piasters,
       patientShareBps: claim.patient_share_bps,
       patientShareCapPiasters: claim.patient_share_cap_piasters,
-      adminFeeBps: claim.admin_fee_bps,
+      adminFeeBps,
+      adminFeeBase,
       loadingBps,
     });
 

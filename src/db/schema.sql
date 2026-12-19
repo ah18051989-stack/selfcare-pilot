@@ -137,6 +137,8 @@ CREATE TABLE IF NOT EXISTS providers (
   settlement_days INTEGER NOT NULL DEFAULT 60,
   -- فئة مقدم الخدمة: كود من جدول فئات الشبكة (بريميوم > جولد > سيلفر)
   tier            TEXT NOT NULL DEFAULT 'silver',
+  -- قاعدة حساب المصاريف الإدارية: على الصافي بعد تحمّل المشترك، أو على المبلغ المحتسب
+  admin_fee_base  TEXT NOT NULL DEFAULT 'net' CHECK (admin_fee_base IN ('net','billable')),
   name      TEXT NOT NULL,
   type      TEXT NOT NULL CHECK (type IN ('hospital','clinic','lab','pharmacy','scan','doctor')),
   city      TEXT,

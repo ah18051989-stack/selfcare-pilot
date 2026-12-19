@@ -347,13 +347,14 @@ test('دورة كاملة: طلب من المشترك -> موافقة -> مطا�
     const calc = await claims.post(`/claims/${claim.id}/calculate`, { invoice_no: 'INV-TEST-1', invoice_amount: '500' });
     assert.equal(calc.status, 303);
     const c2 = q.get(app.db, 'SELECT * FROM claims WHERE id = ?', claim.id);
-    // فاتورة 500 على سعر تعاقد 400: محتسب 400، خصم 100، إداري 20، تحمل 80 (20% من 400)، صافي 300
+    // فاتورة 500 على سعر تعاقد 400: محتسب 400، خصم 100، تحمل 80 (20% من 400)،
+    // والمصاريف الإدارية 5% على الصافي بعد التحمّل (320) = 16، صافي 304
     assert.equal(c2.status, 'calculated');
     assert.equal(c2.billable_piasters, 40000);
     assert.equal(c2.discount_piasters, 10000);
-    assert.equal(c2.admin_fee_piasters, 2000);
+    assert.equal(c2.admin_fee_piasters, 1600);
     assert.equal(c2.patient_share_piasters, 8000);
-    assert.equal(c2.net_payable_piasters, 30000);
+    assert.equal(c2.net_payable_piasters, 30400);
 
     // سداد جزئي أكبر من المتبقي مرفوض
     const tooMuch = await claims.post(`/claims/${claim.id}/pay`, { mode: 'partial', amount: '900', method: 'bank_transfer' });
@@ -369,7 +370,7 @@ test('دورة كاملة: طلب من المشترك -> موافقة -> مطا�
     assert.equal(rest.status, 303);
     const c4 = q.get(app.db, 'SELECT * FROM claims WHERE id = ?', claim.id);
     assert.equal(c4.status, 'paid');
-    assert.equal(c4.paid_piasters, 30000);
+    assert.equal(c4.paid_piasters, 30400);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM payments WHERE claim_id = ?', claim.id).c, 2);
   } finally { await app.close(); }
 });

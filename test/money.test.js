@@ -12,11 +12,12 @@ test('computeClaim: خصم تعاقد + مصاريف إدارية + تحمل ب�
   });
   assert.equal(r.billable, 100000);
   assert.equal(r.discount, 20000);
-  assert.equal(r.adminFee, 5000);
+  // المصاريف الإدارية على الصافي بعد التحمّل: 5% × (1000 − 150) = 42.50
+  assert.equal(r.adminFee, 4250);
   assert.equal(r.shareUncapped, 20000);
   assert.equal(r.patientShare, 15000);
   assert.equal(r.capped, true);
-  assert.equal(r.netPayable, 80000); // 1000 - 50 - 150
+  assert.equal(r.netPayable, 80750); // 1000 - 42.50 - 150
 });
 
 test('computeClaim: فاتورة أقل من سعر التعاقد مفيش خصم', () => {
@@ -30,8 +31,9 @@ test('computeClaim: فاتورة أقل من سعر التعاقد مفيش خص
   assert.equal(r.billable, 80000);
   assert.equal(r.discount, 0);
   assert.equal(r.patientShare, 8000);
-  assert.equal(r.adminFee, 4000);
-  assert.equal(r.netPayable, 68000);
+  // 5% × (800 − 80) = 36.00
+  assert.equal(r.adminFee, 3600);
+  assert.equal(r.netPayable, 68400);
 });
 
 test('computeClaim: صافي الوثيقة ما ينزلش تحت الصفر', () => {
@@ -42,7 +44,9 @@ test('computeClaim: صافي الوثيقة ما ينزلش تحت الصفر', 
     patientShareCapPiasters: null,
     adminFeeBps: 2000,
   });
-  assert.equal(r.netPayable, 0);
+  // تحمّل 90.00 على 100.00، والمصاريف 20% على الصافي بعد التحمّل (10.00) = 2.00، والصافي 8.00
+  assert.equal(r.adminFee, 200);
+  assert.equal(r.netPayable, 800);
 });
 
 test('تحويل المبالغ: أرقام عربية ولاتينية', () => {
@@ -65,4 +69,11 @@ test('تحويل النسب', () => {
 
 test('تنسيق المبلغ', () => {
   assert.equal(formatEGP(80000), '800.00\u00A0EGP');
+});
+
+test('computeClaim: قاعدة المصاريف الإدارية قابلة للتغيير من العقد', () => {
+  const net = computeClaim({ invoicePiasters: 100000, contractPricePiasters: 100000, patientShareBps: 2000, patientShareCapPiasters: null, adminFeeBps: 500 });
+  const billable = computeClaim({ invoicePiasters: 100000, contractPricePiasters: 100000, patientShareBps: 2000, patientShareCapPiasters: null, adminFeeBps: 500, adminFeeBase: 'billable' });
+  assert.equal(net.adminFee, 4000); // 5% × (1000 − 200)
+  assert.equal(billable.adminFee, 5000); // 5% × 1000
 });

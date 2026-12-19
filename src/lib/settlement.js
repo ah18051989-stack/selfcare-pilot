@@ -286,8 +286,9 @@ export function rereviewOpen(db, claimId) {
 // المصاريف الإدارية والضرائب: نسبة على إجمالي الباتش (نسبة مقدم الخدمة).
 // خصم التعاقد: نسبة لكل فئة خدمة عند مقدم الخدمة. الضرائب والرسوم لا تمس رصيد المشترك.
 export function providerRates(db, providerId) {
-  const row = q.get(db, 'SELECT admin_fee_bps, tax_bps, contract_discount_bps FROM providers WHERE id = ?', providerId) || {};
+  const row = q.get(db, 'SELECT admin_fee_bps, tax_bps, contract_discount_bps, admin_fee_base FROM providers WHERE id = ?', providerId) || {};
   return {
+    adminFeeBase: row.admin_fee_base || 'net',
     adminFeeBps: Number(row.admin_fee_bps || 0),
     taxBps: Number(row.tax_bps || 0),
     contractDiscountBps: Number(row.contract_discount_bps || 0),
@@ -369,7 +370,9 @@ export function computeBatch(db, batchId) {
   const patientShare = lines.reduce((s, l) => s + l.patientShare, 0);
   const deductions = lines.reduce((s, l) => s + l.deductions, 0);
   const net = lines.reduce((s, l) => s + l.net, 0);
-  const adminFee = bpsOf(net, rates.adminFeeBps);
+  // قاعدة العقد: على الصافي بعد تحمّل المشترك (net) أو على المبلغ المحتسب (billable)
+  const feeBase = rates.adminFeeBase === 'billable' ? gross : net;
+  const adminFee = bpsOf(feeBase, rates.adminFeeBps);
   const tax = bpsOf(net, rates.taxBps);
   const payable = Math.max(0, net - adminFee - tax);
   return { batch, rates, lines, gross, discount, patientShare, deductions, net, adminFee, tax, payable };
