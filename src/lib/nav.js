@@ -130,6 +130,7 @@ export function buildNav(db, user, currentPath = '') {
         { label: 'Diagnosis Report', key: 'nav.diagnosis_report', href: '/reports/diagnoses', icon: 'chart' },
         { label: 'ICD-10 Codes', key: 'nav.icd_10_codes', href: '/admin/icd10', icon: 'list', sub: true },
         { label: 'Audit Log', key: 'nav.audit_log', href: '/admin/audit', icon: 'chart' },
+        { label: 'Member balances', key: 'nav.ledger', href: '/admin/ledger', icon: 'cash' },
         { label: 'Assistant Transcripts', key: 'nav.assistant_transcripts', href: '/admin/assistant-log', icon: 'spark' },
       ],
     });

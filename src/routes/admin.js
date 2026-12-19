@@ -705,6 +705,24 @@ export default function adminRoutes(db) {
     res.render('admin/audit', { title: 'Audit log (simplified)', events });
   });
 
+  // ===== رصيد المشتركين: كل حركة على الرصيد (تقديري / استرداد) =====
+  r.get('/ledger', requirePerm('reports', 'view'), (req, res) => {
+    const entries = q.all(db, `SELECT l.*, u.full_name AS member_name, u.employee_no,
+                                      ar.request_no, ar.service_code, s.name AS service_name
+                               FROM member_ledger l
+                               JOIN users u ON u.id = l.member_id
+                               LEFT JOIN approval_requests ar ON ar.id = l.approval_request_id
+                               LEFT JOIN services s ON s.id = ar.service_id
+                               ORDER BY l.id DESC LIMIT 200`);
+    const balances = q.all(db, `SELECT u.id, u.full_name, u.employee_no,
+                                       COALESCE(SUM(l.amount_piasters), 0) AS held,
+                                       COUNT(l.id) AS entries
+                                FROM users u JOIN member_ledger l ON l.member_id = u.id
+                                GROUP BY u.id, u.full_name, u.employee_no
+                                ORDER BY held DESC LIMIT 50`);
+    res.render('admin/ledger', { title: 'Member balances', entries, balances });
+  });
+
   // ===== Assistant conversation log (assistant to assistant) =====
   r.get('/assistant-log', requirePerm('reports', 'view'), (req, res) => {
     const status = String(req.query.status || '').trim();

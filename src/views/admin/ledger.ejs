@@ -1,0 +1,63 @@
+<%- include('../partials/header') %>
+<main class="page">
+  <div class="page-head">
+    <h1><%= t('ledger.title') %></h1>
+    <p class="muted"><%= t('ledger.intro') %></p>
+  </div>
+
+  <div class="card">
+    <h2><%= t('ledger.balances') %></h2>
+    <% if (!balances.length) { %>
+      <div class="empty"><%= t('ledger.none') %></div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th><%= t('role.member') %></th><th><%= t('admin.employee_no') %></th><th><%= t('ledger.entries') %></th><th><%= t('ledger.balance') %></th></tr></thead>
+        <tbody>
+          <% balances.forEach((b) => { %>
+          <tr>
+            <td><%= b.full_name %></td>
+            <td class="num"><%= b.employee_no || '—' %></td>
+            <td class="num"><%= b.entries %></td>
+            <td class="num"><strong><%= formatEGP(b.held) %></strong></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+
+  <div class="card">
+    <h2><%= t('ledger.entries') %></h2>
+    <% if (!entries.length) { %>
+      <div class="empty"><%= t('ledger.none') %></div>
+    <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th><%= t('approvals_list.date') %></th>
+          <th><%= t('role.member') %></th>
+          <th><%= t('approvals_list.request_no') %></th>
+          <th><%= t('approvals_list.service') %></th>
+          <th><%= t('ledger.kind') %></th>
+          <th><%= t('ui.amount') %></th>
+        </tr></thead>
+        <tbody>
+          <% entries.forEach((e) => { %>
+          <tr>
+            <td class="num"><%= String(e.created_at).slice(0, 16).replace('T', ' ') %></td>
+            <td><%= e.member_name %> <small class="muted num"><%= e.employee_no || '' %></small></td>
+            <td class="num"><%= e.request_no || '—' %></td>
+            <td><%= e.service_name || '—' %></td>
+            <td><span class="badge <%= e.kind === 'refund' ? 'ok' : 'warn' %>"><%= t('ledger.kind_' + e.kind) %></span></td>
+            <td class="num"><%= formatEGP(e.amount_piasters) %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</main>
+<%- include('../partials/footer') %>
