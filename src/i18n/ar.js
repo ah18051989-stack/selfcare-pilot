@@ -1539,7 +1539,7 @@ export default {
   'ui.your_encounters': 'زياراتك:',
   'ui.your_price': 'سعرك',
   'policy.pool_intro': 'الاستثناءات الموافق عليها بتتدفع من وعاء الوثيقة وبتتربط بطلب واحد.',
-  'policy.pool_used_of': 'المستخدم من الوعاء {used} من {total}',
-  'policy.pool_remaining': 'الباقي في الوعاء {left}',
+  'policy.pool_used_of': 'المستخدم {used} من {total} من وعاء الاستثناءات',
+  'policy.pool_remaining': 'الباقي في وعاء الاستثناءات {left}',
   'policy.pool_exceptions_intro': 'الاستثناءات الموافق عليها بتتدفع من وعاء الوثيقة وبتنطبق على طلب واحد بس.',
 };
