@@ -1686,4 +1686,9 @@ export default {
   'settle.reminder_5': 'تذكير: فاضل 5 أيام أو أقل على الاستحقاق',
   'settle.cycle_days': 'مدة دورة السداد (يوم)',
   'perform.waiting_member_confirm': 'مستني تأكيد المشترك إنه استلم الخدمة — بعدها تقدر تقفلها.',
+  'perform.start_service': 'بدء الخدمة',
+  'perform.start_hint': 'ابدأ الخدمة، وبعدها المشترك يأكد الاستلام وتقفلها.',
+  'portal_new-request.external_prescription': 'روشتة خارجية',
+  'portal_new-request.external_prescription_hint': 'لو المشترك اتعالج بره الشبكة وجاب الخدمات دي — الطلب بيدخل دورة الموافقات الطبية عادي.',
+  'portal_new-request.external_note': 'تفاصيل الروشتة الخارجية (مصدر الخدمات)',
 };

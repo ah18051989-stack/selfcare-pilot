@@ -151,6 +151,12 @@
                   <button class="btn btn-primary" type="submit"><%= t('perform.receive') %></button>
                   <div class="muted small" style="margin-top:6px"><%= t('perform.reserved_hint') %></div>
                 </form>
+              <% } else if (row.state === 'received' && !row.started_at) { %>
+                <form method="post" action="/perform/<%= row.id %>/start">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button class="btn btn-primary" type="submit"><%= t('perform.start_service') %></button>
+                  <div class="muted small" style="margin-top:6px"><%= t('perform.start_hint') %></div>
+                </form>
               <% } else if (row.state === 'received' && row.member_confirmed_at) { %>
                 <form method="post" action="/perform/<%= row.id %>/deliver">
                   <input type="hidden" name="_csrf" value="<%= csrf %>">

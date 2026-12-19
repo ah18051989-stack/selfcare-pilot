@@ -275,7 +275,12 @@ test('بوابة مقدم الخدمة: المستشفى بتشوف أطباءه
     // المستشفى بتشوف مطالباتها ومطالبات أطبائها
     const claimsPage = await hospitalClient.get('/portal/claims?tab=all');
     assert.equal(claimsPage.status, 200);
-    assert.ok(claimsPage.text.includes('CLM-'));
+    // بوابة مقدم الخدمة بتعرض مطالباته اللي في باتش مجمع بس
+    const batched = q.get(app.db, `SELECT c.claim_no FROM claims c JOIN claim_batches cb ON cb.id = c.batch_id
+                                   WHERE c.provider_id = ? AND cb.period_year IS NULL LIMIT 1`, hospital.id);
+    const loose = q.get(app.db, `SELECT c.claim_no FROM claims c WHERE c.provider_id = ? AND c.batch_id IS NULL LIMIT 1`, hospital.id);
+    if (batched) assert.ok(claimsPage.text.includes(batched.claim_no), 'المطالبة المجمعة ظاهرة');
+    if (loose) assert.ok(!claimsPage.text.includes(loose.claim_no), 'المطالبة اللي مش في باتش مش ظاهرة');
   } finally { await app.close(); }
 });
 

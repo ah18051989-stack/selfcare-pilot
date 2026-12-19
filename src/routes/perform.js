@@ -166,6 +166,29 @@ export default function performRoutes(db) {
     res.redirect(`/perform?member=${row.member_id}`);
   });
 
+  // ===== بدء الخدمة: بعد الحجز، وقبل ما المشترك يأكد الاستلام =====
+  r.post('/perform/:id/start', requirePerm('visits', 'edit'), (req, res) => {
+    const { provider } = requirePerformer(req);
+    const row = loadRequest(req.params.id, provider);
+    if (row.delivered_at) {
+      setFlash(db, req, 'This service was already delivered.', 'warn');
+      return res.redirect(`/perform?member=${row.member_id}`);
+    }
+    if (row.received_by && Number(row.received_by) !== Number(req.user.id)) {
+      setFlash(db, req, `${row.service_name} is already reserved by another provider.`, 'warn');
+      return res.redirect(`/perform?member=${row.member_id}`);
+    }
+    if (!row.received_at) {
+      throw new HttpError(409, 'Reserve the service first, then start it.');
+    }
+    if (!row.started_at) {
+      q.run(db, 'UPDATE approval_requests SET started_at = ?, updated_at = ? WHERE id = ?', nowIso(), nowIso(), row.id);
+      audit(db, req.user.id, 'service.started', 'approval_request', row.id, { provider_id: provider.id });
+    }
+    setFlash(db, req, `${row.service_name} started. The member confirms receipt next.`);
+    res.redirect(302, `/perform?member=${row.member_id}`);
+  });
+
   // ===== سلّمت الخدمة للمشترك =====
   r.post('/perform/:id/deliver', requirePerm('visits', 'edit'), (req, res) => {
     const { provider } = requirePerformer(req);

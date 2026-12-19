@@ -1687,4 +1687,9 @@ export default {
   'settle.reminder_5': 'Reminder: 5 days or fewer to the due date',
   'settle.cycle_days': 'Settlement cycle (days)',
   'perform.waiting_member_confirm': 'Waiting for the member to confirm they received the service; you can close it after that.',
+  'perform.start_service': 'Start the service',
+  'perform.start_hint': 'Start the service; the member confirms receipt, then you close it.',
+  'portal_new-request.external_prescription': 'External prescription',
+  'portal_new-request.external_prescription_hint': 'When the member was treated outside the network and brings those services — the request goes through the medical approval cycle as usual.',
+  'portal_new-request.external_note': 'External prescription details (where the services came from)',
 };

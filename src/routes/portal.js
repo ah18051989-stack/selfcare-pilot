@@ -104,7 +104,7 @@ export default function portalRoutes(db) {
                               JOIN services s ON s.id = c.service_id
                               JOIN users m ON m.id = c.member_id
                               JOIN providers p ON p.id = c.provider_id
-                              WHERE c.provider_id IN (${m})
+                              WHERE c.provider_id IN (${m}) AND c.batch_id IS NOT NULL
                               ORDER BY c.created_at DESC, c.id DESC LIMIT 6`, ...scope);
     const prices = priceListFor(db, provider.id);
     const auths = q.all(db, `SELECT pa.*, u.full_name AS member_name, u.employee_no,
@@ -147,6 +147,7 @@ export default function portalRoutes(db) {
     });
   });
 
+  // طلب موافقة بروشتة خارجية: المشترك اتعالج بره الشبكة وجاب الخدمات دي
   r.post('/requests', requirePerm('requests', 'create'), (req, res) => {
     const { provider } = context(req);
     const members = membersForProvider(db, provider);
@@ -169,6 +170,10 @@ export default function portalRoutes(db) {
       diagnosisCode = resolveDiagnosisCode(db, req.body.diagnosis_code, { required: true });
       amount = parseAmountToPiasters(req.body.amount);
       if (!amount) throw new HttpError(400, 'The estimated cost is not valid (for example 1200 or 1200.50).');
+      if (req.body.external) {
+        const note = text(req.body.external_note, { field: 'external prescription note', max: 500, min: 5 });
+        req.body.medical_recommendation = `${req.body.medical_recommendation || ''}\n[روشتة خارجية] ${note}`.trim();
+      }
     } catch (err) {
       return render(err.message);
     }
@@ -283,6 +288,8 @@ export default function portalRoutes(db) {
     const tab = ['open', 'decided', 'all'].includes(String(req.query.tab)) ? String(req.query.tab) : 'open';
     const where = tab === 'open' ? "ar.status IN ('pending','documents_requested')"
       : tab === 'decided' ? "ar.status IN ('approved','rejected')" : '1 = 1';
+    // نطاق مقدم الخدمة: اللي تحت التنفيذ، والمنفذ اللي لسه متقفلش في مطالبة مجمعة
+    const scopeWhere = "(ar.delivered_at IS NULL OR c.batch_id IS NULL)";
     const m = marks(scope);
     const rows = q.all(db, `SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, s.code AS service_code,
                                    m.full_name AS member_name, m.employee_no, p.name AS provider_name,
@@ -292,7 +299,7 @@ export default function portalRoutes(db) {
                             JOIN users m ON m.id = ar.member_id
                             JOIN providers p ON p.id = ar.provider_id
                             LEFT JOIN claims c ON c.approval_request_id = ar.id
-                            WHERE ar.provider_id IN (${m}) AND ${where}
+                            WHERE ar.provider_id IN (${m}) AND ${where} AND ${scopeWhere}
                             ORDER BY CASE WHEN ar.status IN ('pending','documents_requested') THEN 0 ELSE 1 END,
                                      ar.created_at DESC, ar.id DESC
                             LIMIT 200`, ...scope);
@@ -340,6 +347,7 @@ export default function portalRoutes(db) {
     const where = tab === 'all' ? '1 = 1' : 'c.status = ?';
     const params = tab === 'all' ? [...scope] : [...scope, tab];
     const m = marks(scope);
+    // مقدم الخدمة بيشوف مطالباته اللي في باتش مجمع بس
     const rows = q.all(db, `SELECT c.*, s.name AS service_name, s.name_ar AS service_name_ar, m.full_name AS member_name, p.name AS provider_name,
                                    ar.request_no
                             FROM claims c
@@ -347,7 +355,7 @@ export default function portalRoutes(db) {
                             JOIN users m ON m.id = c.member_id
                             JOIN providers p ON p.id = c.provider_id
                             JOIN approval_requests ar ON ar.id = c.approval_request_id
-                            WHERE c.provider_id IN (${m}) AND ${where}
+                            WHERE c.provider_id IN (${m}) AND c.batch_id IS NOT NULL AND ${where}
                             ORDER BY CASE c.status WHEN 'received' THEN 0 WHEN 'calculated' THEN 1
                                      WHEN 'partially_paid' THEN 2 ELSE 3 END, c.created_at DESC, c.id DESC
                             LIMIT 200`, ...params);

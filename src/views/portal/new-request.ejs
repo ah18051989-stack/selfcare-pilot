@@ -79,6 +79,15 @@
         <small class="hint"><%= t('portal_new-request.up_to_900_characters_the_request_goes_to') %></small>
       </label>
 
+      <label class="check-row" style="display:flex;gap:8px;align-items:flex-start">
+        <input type="checkbox" name="external" value="1" style="margin-top:5px">
+        <span>
+          <strong><%= t('portal_new-request.external_prescription') %></strong>
+          <small class="hint" style="display:block"><%= t('portal_new-request.external_prescription_hint') %></small>
+        </span>
+      </label>
+      <label><span><%= t('portal_new-request.external_note') %></span><input name="external_note" maxlength="500"></label>
+
       <div class="form-actions">
         <button class="btn btn-primary" type="submit"><%= t('portal_new-request.record_request') %></button>
         <a class="btn btn-outline" href="/portal/requests"><%= t('common.cancel') %></a>

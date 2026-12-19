@@ -176,6 +176,7 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   result_note                 TEXT,
   -- تنفيذ الخدمة عند مقدم الخدمة المتخصص: استلام، وبعدها تسليم للمشترك
   received_at                 TEXT,
+  started_at    TEXT,
   received_by                 INTEGER REFERENCES users(id),
   delivered_at                TEXT,
   delivered_by                INTEGER REFERENCES users(id),
