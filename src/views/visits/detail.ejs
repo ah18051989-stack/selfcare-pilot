@@ -83,7 +83,7 @@
           <td><%= s.service_name %><br><small class="muted num"><%= s.service_code_ref %></small></td>
           <td class="small"><%= s.result_note || '—' %></td>
           <td><%= s.provider_name %></td>
-          <td><span class="badge <%= tone(s.status) %>"><%= REQUEST_STATUS[s.status] %></span>
+          <td><span class="badge <%= tone(s.status) %>"><%= t('status.' + s.status) %></span>
             <% if (s.decision_reason || s.decision_reason_key) { %><br><small class="muted"><%= reasonText(s) %></small><% } %></td>
           <td class="num"><%= formatEGP(s.estimated_amount_piasters) %></td>
           <td class="num"><a href="/s/<%= s.request_no %>"><%= s.request_no %></a></td>

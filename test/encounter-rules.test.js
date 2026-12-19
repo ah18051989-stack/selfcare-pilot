@@ -280,6 +280,7 @@ test('encounter rules: a service bound to another diagnosis goes to review, and 
     assert.equal(page.status, 200);
     assert.ok(page.text.includes('الخدمة مربوطة بتشخيص M54.5'), 'the encounter page shows the Arabic reason');
     assert.ok(page.text.includes('محتاجة مراجعة'), 'the Arabic reason explains why it was not approved automatically');
+    assert.ok(page.text.includes('تحت المراجعة'), 'the status badge reads in Arabic too');
     assert.ok(!page.text.includes('needs a review'), 'no English reason text is left in the Arabic UI');
   } finally { await app.close(); }
 });

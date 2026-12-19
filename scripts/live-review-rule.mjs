@@ -33,7 +33,7 @@ const today = new Date().toISOString().slice(0, 10);
 const made = await c.post('/visits', {
   member_id: String(member.id), visit_date: today,
   complaint: 'ألم في الضرس', diagnosis_code: 'K02.9', diagnosis: 'تسوس',
-  plan: 'حشو', service_ids: String(service.id), tooth_fdi: '47',
+  plan: 'حشو', service_ids: String(service.id), tooth_fdi: process.argv[2] || '46',
 });
 console.log('POST', made.status, made.location);
 
