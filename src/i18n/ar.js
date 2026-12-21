@@ -1804,4 +1804,5 @@ export default {
   'programs.tier_all': 'كل الفئات',
   'program_cat.consultation': 'عيادات خارجية',
   'program_cat.physiotherapy': 'علاج طبيعي',
+  'portal_new-request.search_member': 'ابحث بالكود الوظيفي أو الاسم',
 };

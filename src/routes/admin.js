@@ -102,18 +102,30 @@ export default function adminRoutes(db) {
   r.get('/users', requirePerm('users', 'view'), (req, res) => {
     const programOptions = q.all(db, `SELECT pp.id, pp.name, pp.name_ar, pp.annual_max_piasters, p.policy_no, p.name AS policy_name
       FROM policy_programs pp JOIN policies p ON p.id = pp.policy_id WHERE pp.active = 1 ORDER BY p.policy_no, pp.id`);
+    // 50 ألف حساب: مفيش تحميل كامل — بحث على السيرفر + حد أقصى 100 + صفحات
+    const term = String(req.query.q || '').trim().slice(0, 60);
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const perPage = 100;
+    const like = `%${term.toLowerCase()}%`;
+    const where = term
+      ? `WHERE (LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(COALESCE(u.employee_no, '')) LIKE ?)`
+      : '';
+    const params = term ? [like, like, like] : [];
+    const total = Number(q.get(db, `SELECT COUNT(*) AS c FROM users u ${where}`, ...params)?.c || 0);
     const users = q.all(db, `SELECT u.*, p.name AS provider_name, p.type AS provider_type
                              FROM users u LEFT JOIN providers p ON p.id = u.provider_id
+                             ${where}
                              ORDER BY CASE u.role WHEN 'admin' THEN 0 WHEN 'approvals' THEN 1 WHEN 'claims' THEN 2
-                                      WHEN 'provider' THEN 3 ELSE 4 END, u.id`);
-    const providers = q.all(db, `SELECT * FROM providers WHERE active = 1 ORDER BY ${PROVIDER_ORDER}, name`);
+                                      WHEN 'provider' THEN 3 ELSE 4 END, u.id
+                             LIMIT ? OFFSET ?`, ...params, perPage, (page - 1) * perPage);
+    const providers = q.all(db, `SELECT * FROM providers WHERE active = 1 ORDER BY ${PROVIDER_ORDER}, name LIMIT 500`);
     const withPerms = users.map((u) => ({
       ...u,
       permsList: MODULES.filter((m) => permsOf(u)[m.key]).map((m) => `${m.label}: ${LEVEL_LABEL[permsOf(u)[m.key]]}`),
       customPerms: Boolean(u.permissions) && u.role !== 'admin',
     }));
     res.render('admin/users', {
-      title: 'Users & permissions', users: withPerms, providers, programOptions, ROLES, ROLE_LABEL, PROVIDER_TYPES,
+      title: 'Users & permissions', users: withPerms, providers, programOptions, term, page, total, perPage, ROLES, ROLE_LABEL, PROVIDER_TYPES,
       PRESETS, MODULES, LEVEL_LABEL,
     });
   });

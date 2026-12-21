@@ -1805,4 +1805,5 @@ export default {
   'programs.tier_all': 'All tiers',
   'program_cat.consultation': 'Outpatient consultation',
   'program_cat.physiotherapy': 'Physiotherapy',
+  'portal_new-request.search_member': 'Search by employee code or name',
 };

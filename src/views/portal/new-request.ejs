@@ -20,6 +20,7 @@
       <div class="form-grid">
         <label>
           <span><%= t('role.member') %></span>
+          <input name="member_q" value="<%= (typeof memberTerm !== 'undefined' && memberTerm) || '' %>" placeholder="<%= t('portal_new-request.search_member') %>">
           <select name="member_id" id="member_id" required>
             <option value=""><%= t('member_new-request.select') %></option>
             <% members.forEach((m) => { %>
@@ -28,7 +29,7 @@
               </option>
             <% }) %>
           </select>
-          <small class="hint"><%= restrictedToLinked ? 'Doctors can raise requests for their own members (those with a request or appointment with them).' : 'The hospital or facility can raise a request for any member.' %></small>
+          <small class="hint"><%= restrictedToLinked ? 'Doctors can raise requests for their own members (those with a request or appointment with them).' : 'Search by the employee code or the name; the list shows the first 50 matches.' %></small>
         </label>
 
         <label>

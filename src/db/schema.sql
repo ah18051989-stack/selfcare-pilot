@@ -471,6 +471,14 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_prices_provider ON price_list_items(provider_id, service_id);
 CREATE INDEX IF NOT EXISTS idx_providers_parent ON providers(parent_id);
+
+-- فهارس البحث على الحجم الكبير (50 ألف حساب): الكود الوظيفي والاسم والوثيقة والمقدم
+CREATE INDEX IF NOT EXISTS idx_users_employee_no ON users(employee_no);
+CREATE INDEX IF NOT EXISTS idx_users_full_name ON users(full_name);
+CREATE INDEX IF NOT EXISTS idx_users_policy ON users(policy_id, role);
+CREATE INDEX IF NOT EXISTS idx_users_role_active ON users(role, active);
+CREATE INDEX IF NOT EXISTS idx_providers_name ON providers(name);
+CREATE INDEX IF NOT EXISTS idx_policies_policy_no ON policies(policy_no);
 CREATE INDEX IF NOT EXISTS idx_documents_entity ON documents(entity_type, entity_id);
 
 -- ICD-10 (WHO core): a local code list, no external API at runtime. name_ar stays empty for now.

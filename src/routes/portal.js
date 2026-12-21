@@ -33,8 +33,21 @@ const CLAIM_LABEL = {
 // Provider portal: a hospital sees its own cases and its affiliated doctors'; a doctor sees only its own
 
 // ===== Members available to the provider =====
-const allMembers = (db) => q.all(db, `SELECT id, full_name, employee_no FROM users
-                                      WHERE role = 'member' AND active = 1 ORDER BY full_name`);
+// مفيش تحميل كل المشتركين: البحث على السيرفر بالكود الوظيفي أو الاسم، بحد أقصى 50 نتيجة
+const searchMembersLimited = (db, term) => {
+  const clean = String(term || '').trim().slice(0, 60);
+  // من غير بحث: أول 50 مشترك بس (مفيش تحميل كامل)، ومع البحث النتائج محدودة برضه
+  if (clean.length < 2) {
+    return q.all(db, `SELECT id, full_name, employee_no FROM users
+                      WHERE role = 'member' AND active = 1 ORDER BY full_name LIMIT 50`);
+  }
+  const like = `%${clean.toLowerCase()}%`;
+  return q.all(db, `SELECT id, full_name, employee_no FROM users
+                    WHERE role = 'member' AND active = 1
+                      AND (LOWER(COALESCE(employee_no, '')) LIKE ? OR LOWER(full_name) LIKE ?)
+                    ORDER BY CASE WHEN LOWER(COALESCE(employee_no, '')) = ? THEN 0 ELSE 1 END, full_name
+                    LIMIT 50`, like, like, clean.toLowerCase());
+};
 
 // A doctor's members are those with a request, claim or appointment with them
 const linkedMembers = (db, providerId) => q.all(db, `SELECT DISTINCT u.id, u.full_name, u.employee_no
@@ -43,10 +56,11 @@ const linkedMembers = (db, providerId) => q.all(db, `SELECT DISTINCT u.id, u.ful
     EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.member_id = u.id AND ar.provider_id = ?)
     OR EXISTS (SELECT 1 FROM claims c WHERE c.member_id = u.id AND c.provider_id = ?)
     OR EXISTS (SELECT 1 FROM appointments a WHERE a.member_id = u.id AND a.provider_id = ?)
-  ) ORDER BY u.full_name`, providerId, providerId, providerId);
+  ) ORDER BY u.full_name LIMIT 200`, providerId, providerId, providerId);
 
-const membersForProvider = (db, provider) =>
-  (provider.type === 'doctor' ? linkedMembers(db, provider.id) : allMembers(db));
+// مقدم الخدمة بيدور بالمشترك (كود وظيفي أو اسم) والنتيجة محدودة — مفيش تحميل كامل
+const membersForProvider = (db, provider, term) =>
+  (provider.type === 'doctor' ? linkedMembers(db, provider.id) : searchMembersLimited(db, term));
 
 const yearOf = () => String(new Date().getFullYear());
 
@@ -135,11 +149,12 @@ export default function portalRoutes(db) {
   // ===== New approval request from the provider =====
   r.get('/requests/new', (req, res) => {
     const { provider } = context(req);
-    const members = membersForProvider(db, provider);
+    const memberTerm = String(req.query.member_q || '').trim();
+    const members = membersForProvider(db, provider, memberTerm);
     const prices = priceListFor(db, provider.id);
     res.render('portal/new-request', {
       title: 'New approval request',
-      provider, members, prices,
+      provider, members, memberTerm, prices,
       usage: usageMatrix(db, members),
       authMatrix: activeAuthMatrix(db, { memberIds: members.map((m) => m.id), providerId: provider.id }),
       restrictedToLinked: provider.type === 'doctor',
@@ -151,11 +166,12 @@ export default function portalRoutes(db) {
   // طلب موافقة بروشتة خارجية: المشترك اتعالج بره الشبكة وجاب الخدمات دي
   r.post('/requests', requirePerm('requests', 'create'), (req, res) => {
     const { provider } = context(req);
-    const members = membersForProvider(db, provider);
+    const memberTerm = String(req.query.member_q || '').trim();
+    const members = membersForProvider(db, provider, memberTerm);
     const prices = priceListFor(db, provider.id);
     const render = (error) => res.status(400).render('portal/new-request', {
       title: 'New approval request',
-      provider, members, prices,
+      provider, members, memberTerm, prices,
       usage: usageMatrix(db, members),
       authMatrix: activeAuthMatrix(db, { memberIds: members.map((m) => m.id), providerId: provider.id }),
       restrictedToLinked: provider.type === 'doctor',
