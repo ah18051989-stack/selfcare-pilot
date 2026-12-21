@@ -59,6 +59,15 @@
 <div class="card" style="margin-top:14px">
   <h2 style="margin:0 0 6px"><%= t('programs.members_title') %></h2>
   <p class="muted small" style="margin:0 0 10px"><%= t('programs.members_hint') %></p>
+  <form method="get" action="/programs" class="filters" style="display:flex;gap:8px;margin:0 0 10px">
+    <input type="hidden" name="policy" value="<%= policy ? policy.id : '' %>">
+    <input name="q" value="<%= memberTerm %>" placeholder="<%= t('ui.search') %> — <%= t('role.member') %>" maxlength="60" style="flex:1">
+    <button class="btn btn-outline" type="submit"><%= t('ui.search') %></button>
+    <% if (memberTerm) { %><a class="btn btn-outline" href="/programs?policy=<%= policy ? policy.id : '' %>"><%= t('ui.clear') %></a><% } %>
+  </form>
+  <% if (membersTruncated) { %>
+    <p class="hint">عرض <%= members.length %> من <%= totalMembers %> مشترك — استخدم البحث للوصول لباقي المشتركين.</p>
+  <% } %>
   <% if (!members.length) { %>
     <div class="empty"><%= t('programs.no_members') %></div>
   <% } else { %>

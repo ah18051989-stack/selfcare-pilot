@@ -1522,6 +1522,7 @@ export default {
   'ui.rule': 'القاعدة',
   'ui.scope': 'النطاق',
   'ui.search': 'بحث',
+'ui.clear': 'مسح',
   'ui.service_catalog_title': 'كتالوج الخدمات',
   'ui.services': 'الخدمات',
   'ui.services_need_preapproval': 'خدمات تحتاج موافقة مسبقة',

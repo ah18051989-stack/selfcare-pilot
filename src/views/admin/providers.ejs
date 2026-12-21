@@ -24,6 +24,14 @@
     <h2><%= t('admin.registered_network') %></h2>
     <span class="muted small"><%= t('admin.a_doctor_inherits_the_parent_hospital_pr') %></span>
   </div>
+  <form method="get" action="/admin/providers" class="filters" style="display:flex;gap:8px;margin:8px 0 12px">
+    <input name="q" value="<%= term %>" placeholder="<%= t('ui.search') %> — <%= t('admin.city') %>" maxlength="60" style="flex:1">
+    <button class="btn btn-outline" type="submit"><%= t('ui.search') %></button>
+    <% if (term) { %><a class="btn btn-outline" href="/admin/providers"><%= t('ui.clear') %></a><% } %>
+  </form>
+  <% if (truncated) { %>
+    <p class="hint">عرض <%= providers.length %> من <%= totalProviders %> مقدم — استخدم البحث للوصول لباقي الشبكة.</p>
+  <% } %>
   <div class="table-wrap">
     <table>
       <thead><tr><th><%= t('role.provider') %></th><th><%= t('approvals_detail.type') %></th><th><%= t('admin.city') %></th><th><%= t('admin.accounts') %></th><th><%= t('admin.prices') %></th><th><%= t('member_requests.requests') %></th><th><%= t('nav_group.claims') %></th><th><%= t('approvals_list.status') %></th><th></th></tr></thead>

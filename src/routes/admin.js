@@ -75,9 +75,12 @@ export default function adminRoutes(db) {
                                       JOIN providers p ON p.id = ar.provider_id
                                       JOIN users m ON m.id = ar.member_id
                                       ORDER BY ar.created_at DESC LIMIT 6`);
-    const network = q.all(db, `SELECT p.*, (SELECT COUNT(*) FROM users u WHERE u.provider_id = p.id) AS accounts,
-                                     (SELECT COUNT(*) FROM price_list_items pl WHERE pl.provider_id = p.id) AS prices
-                              FROM providers p ORDER BY p.active DESC, ${PROVIDER_ORDER}, p.name`);
+    // تجميع مسبق بدل استعلام فرعي لكل مقدم (كان بيسقط عند 5 آلاف مقدم)
+    const network = q.all(db, `SELECT p.*, COALESCE(acc.accounts, 0) AS accounts, COALESCE(pr.prices, 0) AS prices
+                              FROM providers p
+                              LEFT JOIN (SELECT provider_id, COUNT(*) AS accounts FROM users WHERE provider_id IS NOT NULL GROUP BY provider_id) acc ON acc.provider_id = p.id
+                              LEFT JOIN (SELECT provider_id, COUNT(*) AS prices FROM price_list_items GROUP BY provider_id) pr ON pr.provider_id = p.id
+                              ORDER BY p.active DESC, ${PROVIDER_ORDER.replace(/\btype\b/g, 'p.type')}, p.name`);
     res.render('admin/overview', {
     swProviders,
       title: 'Administration dashboard',
@@ -450,20 +453,35 @@ export default function adminRoutes(db) {
   r.get('/providers', requirePerm('network', 'view'), (req, res) => {
     ensureTiers(db);
     const tiers = tiersOf(db);
+    // 50 ألف: مفيش تحميل كل المقدمين — بحث على السيرفر وحد أقصى 200 في الصفحة
+    const term = String(req.query.q || '').trim().slice(0, 60);
+    const limit = 200;
+    const like = `%${term.toLowerCase()}%`;
+    const where = term ? `WHERE (LOWER(p.name) LIKE ? OR LOWER(COALESCE(p.city, '')) LIKE ? OR LOWER(p.type) LIKE ?)` : '';
+    const params = term ? [like, like, like] : [];
+    const totalProviders = Number(q.get(db, `SELECT COUNT(*) AS c FROM providers p ${where}`, ...params)?.c || 0);
+    // تجميع مسبق لكل مقدم في استعلام واحد بدل أربع استعلامات فرعية لكل صف
     const providers = q.all(db, `SELECT p.*, parent.name AS parent_name,
-        (SELECT COUNT(*) FROM users u WHERE u.provider_id = p.id) AS accounts,
-        (SELECT COUNT(*) FROM price_list_items pl WHERE pl.provider_id = p.id AND pl.active = 1) AS prices,
-        (SELECT COUNT(*) FROM approval_requests ar WHERE ar.provider_id = p.id) AS requests,
-        (SELECT COUNT(*) FROM claims c WHERE c.provider_id = p.id) AS claims
-      FROM providers p LEFT JOIN providers parent ON parent.id = p.parent_id
-      ORDER BY p.active DESC, ${PROVIDER_ORDER.replace(/type/g, 'p.type')}, p.name`);
+        COALESCE(acc.accounts, 0) AS accounts,
+        COALESCE(pr.prices, 0) AS prices,
+        COALESCE(rq.requests, 0) AS requests,
+        COALESCE(cl.claims, 0) AS claims
+      FROM providers p
+      LEFT JOIN providers parent ON parent.id = p.parent_id
+      LEFT JOIN (SELECT provider_id, COUNT(*) AS accounts FROM users WHERE provider_id IS NOT NULL GROUP BY provider_id) acc ON acc.provider_id = p.id
+      LEFT JOIN (SELECT provider_id, COUNT(*) AS prices FROM price_list_items WHERE active = 1 GROUP BY provider_id) pr ON pr.provider_id = p.id
+      LEFT JOIN (SELECT provider_id, COUNT(*) AS requests FROM approval_requests GROUP BY provider_id) rq ON rq.provider_id = p.id
+      LEFT JOIN (SELECT provider_id, COUNT(*) AS claims FROM claims GROUP BY provider_id) cl ON cl.provider_id = p.id
+      ${where}
+      ORDER BY p.active DESC, ${PROVIDER_ORDER.replace(/type/g, 'p.type')}, p.name LIMIT ?`, ...params, limit);
     const accounts = q.all(db, `SELECT u.id, u.full_name, u.email, u.active, u.provider_id, p.name AS provider_name
                                 FROM users u JOIN providers p ON p.id = u.provider_id
                                 WHERE u.role = 'provider' ORDER BY p.name`);
     const parents = q.all(db, `SELECT * FROM providers WHERE active = 1 AND type IN (${PARENT_TYPES.map(() => '?').join(',')}) ORDER BY name LIMIT 500`, ...PARENT_TYPES);
     res.render('admin/providers', {
       title: 'Network providers',
-      providers, accounts, parents, tiers,
+      providers, accounts, parents, tiers, term, totalProviders, limit,
+      truncated: totalProviders > providers.length,
       PROVIDER_TYPES, PARENT_TYPES,
       specialties: q.all(db, 'SELECT * FROM specialties WHERE active = 1 ORDER BY name'),
     });

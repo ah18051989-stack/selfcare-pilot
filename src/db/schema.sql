@@ -876,3 +876,14 @@ CREATE TABLE IF NOT EXISTS settlement_escalations (
   answer       TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_settlement_escalations_status ON settlement_escalations(status, requested_at DESC);
+
+-- فهارس أعمدة الربط والبحث: الشاشات بتفلتر بالمشترك/المقدم/الوثيقة/البرنامج
+CREATE INDEX IF NOT EXISTS idx_users_provider ON users(provider_id);
+CREATE INDEX IF NOT EXISTS idx_users_policy ON users(policy_id);
+CREATE INDEX IF NOT EXISTS idx_users_program ON users(program_id);
+CREATE INDEX IF NOT EXISTS idx_users_role_active ON users(role, active);
+CREATE INDEX IF NOT EXISTS idx_users_name ON users(full_name);
+CREATE INDEX IF NOT EXISTS idx_claims_provider_status ON claims(provider_id, status);
+CREATE INDEX IF NOT EXISTS idx_claims_member_status ON claims(member_id, status);
+CREATE INDEX IF NOT EXISTS idx_claims_created ON claims(created_at);
+CREATE INDEX IF NOT EXISTS idx_price_items_provider_active ON price_list_items(provider_id, active);

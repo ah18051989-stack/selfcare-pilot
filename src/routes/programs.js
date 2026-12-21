@@ -64,15 +64,24 @@ export default function programRoutes(db) {
       : [];
     ensureTiers(db);
     const tiers = tiersOf(db);
+    // 50 ألف: مشتركي الوثيقة بيتعرضوا بالبحث والصفحات، مش كلهم مرة واحدة
+    const term = String(req.query.q || '').trim().slice(0, 60);
+    const like = `%${term.toLowerCase()}%`;
+    const memberWhere = term ? ` AND (LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(COALESCE(u.employee_no, '')) LIKE ?)` : '';
+    const memberParams = term ? [like, like, like] : [];
+    const totalMembers = policy
+      ? Number(q.get(db, `SELECT COUNT(*) AS c FROM users u WHERE u.role = 'member' AND u.policy_id = ?${memberWhere}`, policy.id, ...memberParams)?.c || 0)
+      : 0;
     const members = policy
       ? q.all(db, `SELECT u.id, u.full_name, u.email, u.employee_no, u.program_id
-                   FROM users u WHERE u.role = 'member' AND u.policy_id = ? ORDER BY u.full_name`, policy.id)
+                   FROM users u WHERE u.role = 'member' AND u.policy_id = ?${memberWhere} ORDER BY u.full_name LIMIT 200`, policy.id, ...memberParams)
       : [];
     const unassigned = policy
-      ? q.all(db, `SELECT u.id, u.full_name, u.email FROM users u WHERE u.role = 'member' AND u.policy_id IS NULL ORDER BY u.full_name`)
+      ? q.all(db, `SELECT u.id, u.full_name, u.email FROM users u WHERE u.role = 'member' AND u.policy_id IS NULL ORDER BY u.full_name LIMIT 200`)
       : [];
     res.render('admin/programs', {
       title: 'Policy programs', policies, policy, programs, members, unassigned,
+      memberTerm: term, totalMembers, membersTruncated: totalMembers > members.length,
       categories: PROGRAM_CATEGORIES, tiers, openProgram: Number(req.query.program) || null,
       canEdit: true,
     });

@@ -1522,6 +1522,7 @@ export default {
   'ui.rule': 'Rule',
   'ui.scope': 'Scope',
   'ui.search': 'Search',
+'ui.clear': 'Clear',
   'ui.service_catalog_title': 'Service catalog',
   'ui.services': 'Services',
   'ui.services_need_preapproval': 'Services needing pre-approval',
