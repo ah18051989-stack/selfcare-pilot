@@ -8,6 +8,7 @@ import { getIcd10 } from '../db/icd10.js';
 import { notify, notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { computeClaim } from '../lib/money.js';
+import { copayBpsForService } from '../lib/program-limits.js';
 import { effectivePrice, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { docsFor } from './documents.js';
 import { decisionBrief } from '../lib/decision.js';
@@ -84,7 +85,7 @@ export default function approvalsRoutes(db) {
     const estimate = computeClaim({
       invoicePiasters: row.estimated_amount_piasters,
       contractPricePiasters: row.contract_price_piasters,
-      patientShareBps: row.patient_share_bps,
+      patientShareBps: copayBpsForService(db, row.member_id, { category: row.category }),
       patientShareCapPiasters: row.patient_share_cap_piasters,
       adminFeeBps: row.admin_fee_bps,
     });
@@ -112,7 +113,7 @@ export default function approvalsRoutes(db) {
     const estimate = computeClaim({
       invoicePiasters: row.estimated_amount_piasters,
       contractPricePiasters: row.contract_price_piasters,
-      patientShareBps: row.patient_share_bps,
+      patientShareBps: copayBpsForService(db, row.member_id, { category: row.category }),
       patientShareCapPiasters: row.patient_share_cap_piasters,
       adminFeeBps: row.admin_fee_bps,
     });

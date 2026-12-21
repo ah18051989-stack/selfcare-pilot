@@ -347,8 +347,9 @@ test('دورة كاملة: طلب من المشترك -> موافقة -> مطا�
     const calc = await claims.post(`/claims/${claim.id}/calculate`, { invoice_no: 'INV-TEST-1', invoice_amount: '500' });
     assert.equal(calc.status, 303);
     const c2 = q.get(app.db, 'SELECT * FROM claims WHERE id = ?', claim.id);
-    // فاتورة 500 على سعر تعاقد 400: محتسب 400، خصم 100، تحمل 80 (20% من 400)،
-    // والمصاريف الإدارية 5% على الصافي بعد التحمّل (320) = 16، صافي 304
+    // فاتورة 500 على سعر تعاقد 400: محتسب 400، خصم 100.
+    // التحمّل من برنامج المشترك: العيادات الخارجية 20% = 80.00.
+    // المصاريف الإدارية 5% على الصافي بعد التحمّل (320) = 16.00، والصافي للمقدم 304.00.
     assert.equal(c2.status, 'calculated');
     assert.equal(c2.billable_piasters, 40000);
     assert.equal(c2.discount_piasters, 10000);

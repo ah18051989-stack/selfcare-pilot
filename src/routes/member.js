@@ -17,6 +17,7 @@ import { chargeEstimate } from '../lib/ledger.js';
 import { coverageByService } from '../lib/coverage-usage.js';
 import { memberProgramLimits } from '../lib/program-limits.js';
 import { checkEligibility } from '../lib/eligibility.js';
+import { copayBpsForService } from '../lib/program-limits.js';
 import { tierBlockedReason } from '../lib/provider-tiers.js';
 
 const STATUS_LABEL = {
@@ -286,7 +287,7 @@ export default function memberRoutes(db) {
     const estimate = computeClaim({
       invoicePiasters: chargeBase,
       contractPricePiasters: priceInfo.price,
-      patientShareBps: service.patient_share_bps,
+      patientShareBps: copayBpsForService(db, req.user.id, service),
       patientShareCapPiasters: service.patient_share_cap_piasters,
       adminFeeBps: service.admin_fee_bps,
     });

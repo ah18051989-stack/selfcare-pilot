@@ -134,6 +134,8 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['operations', 0, 0],
       ['hospitalization', 0, 0],
       ['chronic_drugs', 0, 0],
+      ['consultation', 0, 2000],
+      ['physiotherapy', 0, 2500],
     ];
     for (const [category, subLimit, copayBps] of programLimits) {
       q.run(db, `INSERT INTO program_limits (program_id, category, sub_limit_piasters, copay_bps, created_at, updated_at)

@@ -9,8 +9,8 @@ export const SERVICE_CATEGORY_TO_PROGRAM = {
   Labs: 'labs',
   Surgery: 'operations',
   Drugs: 'drugs',
-  Physiotherapy: 'operations',
-  'Outpatient clinics': null,
+  'Outpatient clinics': 'consultation',
+  Physiotherapy: 'physiotherapy',
   Immunology: null,
 };
 
@@ -72,4 +72,16 @@ export function memberProgramLimits(db, user, policy) {
     remaining: Math.max(0, max - total),
     categories,
   };
+}
+
+// نسبة التحمّل بتتقرا من برنامج المشترك: فئة الخدمة ← فئة البرنامج ← copay_bps.
+// مفيش رقم تحمّل على الخدمة نفسها — البرنامج هو المصدر الوحيد.
+export function copayBpsForService(db, memberId, service) {
+  if (!memberId || !service) return 0;
+  const member = q.get(db, 'SELECT program_id FROM users WHERE id = ?', memberId);
+  if (!member || !member.program_id) return 0;
+  const category = programCategoryOf(service.category);
+  if (!category) return 0;
+  const row = q.get(db, 'SELECT copay_bps FROM program_limits WHERE program_id = ? AND category = ?', member.program_id, category);
+  return row ? Number(row.copay_bps || 0) : 0;
 }

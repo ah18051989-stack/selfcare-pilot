@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import { docsFor } from './documents.js';
 import { findApplicable, consumeAuth, activeAuthMatrix, authState, authStateLabel } from '../lib/preauth.js';
 import { nextServiceCode } from '../lib/codes.js';
+import { copayBpsForService } from '../lib/program-limits.js';
 
 const STATUS_LABEL = {
   pending: 'Under review',
@@ -204,7 +205,7 @@ export default function portalRoutes(db) {
     const estimate = computeClaim({
       invoicePiasters: amount,
       contractPricePiasters: priceInfo.price,
-      patientShareBps: service.patient_share_bps,
+      patientShareBps: copayBpsForService(db, memberId, service),
       patientShareCapPiasters: service.patient_share_cap_piasters,
       adminFeeBps: service.admin_fee_bps,
     });

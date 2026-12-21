@@ -2,6 +2,7 @@
 // provider price list and the history of similar requests, then gives a one-line decision suggestion with reasons.
 // The final decision is always the human's — this function never changes any data.
 import { q } from '../db/index.js';
+import { copayBpsForService } from './program-limits.js';
 import { computeClaim, formatEGP, formatPct } from './money.js';
 import { effectivePrice, PRICE_SOURCE_LABEL } from './pricing.js';
 import { authState, authStateLabel } from './preauth.js';
@@ -70,7 +71,7 @@ export function decisionBrief(db, requestId) {
   const estimate = computeClaim({
     invoicePiasters: request.estimated_amount_piasters,
     contractPricePiasters: request.request_price_piasters,
-    patientShareBps: request.patient_share_bps,
+    patientShareBps: copayBpsForService(db, request.member_id, { category: request.category }),
     patientShareCapPiasters: request.patient_share_cap_piasters,
     adminFeeBps: request.admin_fee_bps,
   });

@@ -1803,4 +1803,6 @@ export default {
   'provider_tier.hint': 'Set from the level of the service: high-end goes premium, medium goes classic.',
   'programs.tier_ceiling': 'Tier ceiling',
   'programs.tier_all': 'All tiers',
+  'program_cat.consultation': 'Outpatient consultation',
+  'program_cat.physiotherapy': 'Physiotherapy',
 };

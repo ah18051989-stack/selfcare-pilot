@@ -20,6 +20,8 @@ export const PROGRAM_CATEGORIES = {
   operations: { labelAr: 'عمليات', labelEn: 'Operations' },
   hospitalization: { labelAr: 'إقامة بالمستشفى', labelEn: 'Hospitalization' },
   chronic_drugs: { labelAr: 'أدوية الأمراض المزمنة', labelEn: 'Chronic drugs' },
+  consultation: { labelAr: 'عيادات خارجية', labelEn: 'Outpatient consultation' },
+  physiotherapy: { labelAr: 'علاج طبيعي', labelEn: 'Physiotherapy' },
 };
 
 const pctToBps = (value) => {

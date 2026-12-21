@@ -1,4 +1,5 @@
 import { q } from '../db/index.js';
+import { copayBpsForService } from './program-limits.js';
 import { HttpError } from './validate.js';
 import { nowIso } from './dates.js';
 import { effectivePrice } from './pricing.js';
@@ -80,7 +81,7 @@ export function addServiceToVisit(db, {
   const estimate = computeClaim({
     invoicePiasters: price.price,
     contractPricePiasters: price.price,
-    patientShareBps: service.patient_share_bps,
+    patientShareBps: copayBpsForService(db, visit.member_id, service),
     patientShareCapPiasters: service.patient_share_cap_piasters,
     adminFeeBps: service.admin_fee_bps,
   });

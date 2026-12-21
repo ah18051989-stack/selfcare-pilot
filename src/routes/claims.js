@@ -12,6 +12,7 @@ import { docsFor } from './documents.js';
 import { claimPricingBrief } from '../lib/claims-advice.js';
 import { DEDUCTION_CATEGORIES, DEDUCTION_KEYS, DEDUCTION_STATUS, deductionsFor, deductionTotals, refreshBatchDeductions } from '../lib/deductions.js';
 import { openDue, refreshBatchTotals, unconfirmedClaims } from '../lib/settlement.js';
+import { copayBpsForService } from '../lib/program-limits.js';
 
 const STATUS_LABEL = {
   received: 'Received (awaiting pricing)',
@@ -290,10 +291,12 @@ export default function claimsRoutes(db) {
     const contractRow = q.get(db, 'SELECT admin_fee_bps, admin_fee_base FROM providers WHERE id = ?', claim.provider_id) || {};
     const adminFeeBps = Number(contractRow.admin_fee_bps || claim.admin_fee_bps || 0);
     const adminFeeBase = contractRow.admin_fee_base || 'net';
+    // نسبة التحمّل من برنامج المشترك (مصدر واحد)، مش من رقم على الخدمة
+    const programCopayBps = copayBpsForService(db, claim.member_id, { category: claim.category });
     const calc = computeClaim({
       invoicePiasters: invoiceAmount,
       contractPricePiasters: claim.contract_price_piasters,
-      patientShareBps: claim.patient_share_bps,
+      patientShareBps: programCopayBps,
       patientShareCapPiasters: claim.patient_share_cap_piasters,
       adminFeeBps,
       adminFeeBase,

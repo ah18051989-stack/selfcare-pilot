@@ -2,6 +2,7 @@
 // مقدم الخدمة بيدخل كود الكشف اللي مع المشترك، يشوف الخدمات المطلوبة اللي من تخصصه،
 // يستلمها، وبعد ما ينفّذها يقول إنه سلّمها للمشترك.
 import express from 'express';
+import { copayBpsForService } from '../lib/program-limits.js';
 import { q } from '../db/index.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
@@ -213,7 +214,7 @@ export default function performRoutes(db) {
     const closeShare = computeClaim({
       invoicePiasters: closePrice,
       contractPricePiasters: closePrice,
-      patientShareBps: row.patient_share_bps,
+      patientShareBps: copayBpsForService(db, row.member_id, { category: row.category }),
       patientShareCapPiasters: row.patient_share_cap_piasters,
       adminFeeBps: row.admin_fee_bps,
     }).patientShare;

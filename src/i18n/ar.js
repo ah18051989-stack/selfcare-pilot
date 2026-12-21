@@ -1802,4 +1802,6 @@ export default {
   'provider_tier.hint': 'بتتحدد حسب مستوى الخدمة: الخدمة الراقية بريميوم، والمتوسطة كلاسيك.',
   'programs.tier_ceiling': 'سقف الفئة',
   'programs.tier_all': 'كل الفئات',
+  'program_cat.consultation': 'عيادات خارجية',
+  'program_cat.physiotherapy': 'علاج طبيعي',
 };
