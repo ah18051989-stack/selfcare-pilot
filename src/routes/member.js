@@ -123,7 +123,8 @@ export default function memberRoutes(db) {
     const services = q.all(db, `SELECT * FROM services WHERE active = 1
       AND (gender_restriction = 'any' OR ? = 'female') ORDER BY category, name`, String((member && member.gender) || ''));
     const providers = q.all(db, `SELECT p.*, sp.name AS specialty_name FROM providers p LEFT JOIN specialties sp ON sp.id = p.specialty_id WHERE p.active = 1 ORDER BY
-        CASE p.type WHEN 'hospital' THEN 0 WHEN 'clinic' THEN 1 WHEN 'scan' THEN 2 WHEN 'lab' THEN 3 WHEN 'pharmacy' THEN 4 ELSE 5 END, p.name`);
+        CASE p.type WHEN 'hospital' THEN 0 WHEN 'clinic' THEN 1 WHEN 'scan' THEN 2 WHEN 'lab' THEN 3 WHEN 'pharmacy' THEN 4 ELSE 5 END, p.name
+        LIMIT 200`);
     return { services, providers, matrix: priceMatrix(db), label: providerLabel };
   };
 

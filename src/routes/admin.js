@@ -460,7 +460,7 @@ export default function adminRoutes(db) {
     const accounts = q.all(db, `SELECT u.id, u.full_name, u.email, u.active, u.provider_id, p.name AS provider_name
                                 FROM users u JOIN providers p ON p.id = u.provider_id
                                 WHERE u.role = 'provider' ORDER BY p.name`);
-    const parents = q.all(db, `SELECT * FROM providers WHERE active = 1 AND type IN (${PARENT_TYPES.map(() => '?').join(',')}) ORDER BY name`, ...PARENT_TYPES);
+    const parents = q.all(db, `SELECT * FROM providers WHERE active = 1 AND type IN (${PARENT_TYPES.map(() => '?').join(',')}) ORDER BY name LIMIT 500`, ...PARENT_TYPES);
     res.render('admin/providers', {
       title: 'Network providers',
       providers, accounts, parents, tiers,
@@ -567,7 +567,7 @@ export default function adminRoutes(db) {
   });
 
   r.get('/prices', requirePerm('prices', 'view'), (req, res) => {
-    const providers = q.all(db, `SELECT * FROM providers ORDER BY active DESC, ${PROVIDER_ORDER}, name`);
+    const providers = q.all(db, `SELECT * FROM providers ORDER BY active DESC, ${PROVIDER_ORDER}, name LIMIT 500`);
     if (!providers.length) {
       return res.render('admin/prices', { title: 'Price lists', providers, provider: null, rows: [], PROVIDER_TYPES });
     }

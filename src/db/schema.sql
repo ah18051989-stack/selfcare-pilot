@@ -479,6 +479,17 @@ CREATE INDEX IF NOT EXISTS idx_users_policy ON users(policy_id, role);
 CREATE INDEX IF NOT EXISTS idx_users_role_active ON users(role, active);
 CREATE INDEX IF NOT EXISTS idx_providers_name ON providers(name);
 CREATE INDEX IF NOT EXISTS idx_policies_policy_no ON policies(policy_no);
+-- فهارس مركبة للأحمال الكبيرة: الوثيقة + الحالة + التاريخ، والمقدم + الحالة + التاريخ
+CREATE INDEX IF NOT EXISTS idx_claims_provider_status_date ON claims(provider_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_claims_member_date ON claims(member_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_claims_batch_status ON claims(batch_id, status);
+CREATE INDEX IF NOT EXISTS idx_requests_provider_status ON approval_requests(provider_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_requests_member_date ON approval_requests(member_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payments_claim ON payments(claim_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_dues_provider_status ON settlement_dues(provider_id, status);
+CREATE INDEX IF NOT EXISTS idx_deductions_provider_status ON claim_deductions(provider_id, status);
+CREATE INDEX IF NOT EXISTS idx_programs_policy_active ON policy_programs(policy_id, active);
+
 CREATE INDEX IF NOT EXISTS idx_documents_entity ON documents(entity_type, entity_id);
 
 -- ICD-10 (WHO core): a local code list, no external API at runtime. name_ar stays empty for now.

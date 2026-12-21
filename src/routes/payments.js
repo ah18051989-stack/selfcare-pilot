@@ -26,7 +26,7 @@ export default function paymentRoutes(db) {
   r.use(requireRole('claims', 'admin'));
   r.use(requirePerm('payments', 'view'));
 
-  const providerOptions = () => q.all(db, `SELECT * FROM providers WHERE active = 1 ORDER BY name`);
+  const providerOptions = () => q.all(db, `SELECT * FROM providers WHERE active = 1 ORDER BY name LIMIT 500`);
 
   r.get('/', (req, res) => {
     const providerId = Number(req.query.provider) || null;
