@@ -183,7 +183,7 @@ export default function approvalsRoutes(db) {
       if (decision.status === 'approved' || decision.status === 'rejected') {
         const createdMs = row.created_at ? new Date(row.created_at).getTime() : NaN;
         const hours = Number.isFinite(createdMs) ? Math.max(0, (Date.now() - createdMs) / 3600000) : 0;
-        bumpApprovalStats(db, hours);
+        bumpApprovalStats(db, hours, decision.status);
       }
 
       let claimNo = null;

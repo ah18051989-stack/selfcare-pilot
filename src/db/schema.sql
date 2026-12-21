@@ -901,6 +901,8 @@ CREATE TABLE IF NOT EXISTS provider_balances (
   open_due_piasters INTEGER NOT NULL DEFAULT 0,
   open_due_count    INTEGER NOT NULL DEFAULT 0,
   invoices          INTEGER NOT NULL DEFAULT 0,
+  open_invoices     INTEGER NOT NULL DEFAULT 0,
+  billed_piasters   INTEGER NOT NULL DEFAULT 0,
   balance_piasters  INTEGER NOT NULL DEFAULT 0,
   updated_at        TEXT
 );
@@ -908,8 +910,21 @@ CREATE TABLE IF NOT EXISTS provider_balances (
 -- ===== عدّادات قرارات الموافقات المخزّنة: تتحدّث مع كل قرار =====
 CREATE TABLE IF NOT EXISTS approval_stats (
   id               INTEGER PRIMARY KEY,
+  approved_count   INTEGER NOT NULL DEFAULT 0,
+  rejected_count   INTEGER NOT NULL DEFAULT 0,
   decided_count    INTEGER NOT NULL DEFAULT 0,
   decided_hours_sum REAL NOT NULL DEFAULT 0,
   updated_at       TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_requests_created ON approval_requests(created_at);
+
+-- ===== تحليلات مجمّعة للشاشة الرئيسية (شهر/فئة): بتتحدث كل فترة قصيرة =====
+CREATE TABLE IF NOT EXISTS claims_rollup (
+  kind       TEXT NOT NULL,
+  key        TEXT NOT NULL,
+  claims     INTEGER NOT NULL DEFAULT 0,
+  net        INTEGER NOT NULL DEFAULT 0,
+  paid       INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT,
+  PRIMARY KEY (kind, key)
+);

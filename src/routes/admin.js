@@ -10,7 +10,7 @@ import { SUBSCRIBER_TYPES, needsPrincipal } from '../lib/subscribers.js';
 import { parseAmountToPiasters, parsePercentToBps, computeClaim, formatEGP } from '../lib/money.js';
 import { PROVIDER_TYPES, PARENT_TYPES, priceListFor, effectivePrice } from '../lib/pricing.js';
 import { text, id, oneOf, email as emailV, password as passwordV, HttpError, safeBack } from '../lib/validate.js';
-import { approvalStats } from '../lib/balances.js';
+import { approvalStats, analytics } from '../lib/balances.js';
 import { listExchanges, engineName } from '../lib/assistant.js';
 import { providerNetworkBrief } from '../lib/network-advice.js';
 import { performerTypesFor } from '../lib/perform.js';
@@ -32,45 +32,36 @@ export default function adminRoutes(db) {
         (SELECT COUNT(*) FROM providers WHERE type = 'doctor' AND active = 1) AS doctors,
         (SELECT COUNT(*) FROM services WHERE active = 1) AS services,
         (SELECT COUNT(*) FROM price_list_items WHERE active = 1) AS prices,
-        (SELECT COUNT(*) FROM approval_requests) AS requests,
-        (SELECT COUNT(*) FROM approval_requests WHERE status IN ('pending','documents_requested')) AS open_requests,
-        (SELECT COUNT(*) FROM claims) AS claims,
-        (SELECT COUNT(*) FROM claims WHERE status IN ('received','calculated','partially_paid')) AS open_claims,
-        (SELECT COALESCE(SUM(net_payable_piasters), 0) FROM claims WHERE status IN ('paid','partially_paid')) AS billed,
-        (SELECT COALESCE(SUM(paid_piasters), 0) FROM claims) AS paid_out`);
+        (SELECT COUNT(*) FROM approval_requests WHERE status IN ('pending','documents_requested')) AS open_requests`);
+    // أرقام المطالبات من الأرصدة المخزّنة (5 آلاف صف) بدل قراءة 3.2 مليون مطالبة
+    const claimTotals = q.get(db, `SELECT COALESCE(SUM(invoices), 0) AS live_claims,
+        COALESCE(SUM(open_invoices), 0) AS open_claims,
+        COALESCE(SUM(billed_piasters), 0) AS billed,
+        COALESCE(SUM(paid_piasters), 0) AS paid_out
+      FROM provider_balances`);
+    const rejected = q.get(db, "SELECT COUNT(*) AS n FROM claims WHERE status = 'rejected'");
+    stats.claims = Number(claimTotals?.live_claims || 0) + Number(rejected?.n || 0);
+    stats.open_claims = Number(claimTotals?.open_claims || 0);
+    stats.billed = Number(claimTotals?.billed || 0);
+    stats.paid_out = Number(claimTotals?.paid_out || 0);
     const swProviders = q.all(db, 'SELECT id, name FROM providers WHERE active = 1 ORDER BY name LIMIT 200');
     const recentEvents = q.all(db, `SELECT a.*, u.full_name AS actor_name FROM audit_events a
                                     LEFT JOIN users u ON u.id = a.actor_id
                                     ORDER BY a.id DESC LIMIT 8`);
-    // الرسوم البيانية بتقرأ آخر 12 شهر بس (فهرس التاريخ) بدل كل المطالبات
-    const since = new Date();
-    since.setUTCMonth(since.getUTCMonth() - 12);
-    const sinceIso = since.toISOString().slice(0, 10) + 'T00:00:00Z';
-    const monthly = q.all(db, `SELECT substr(c.created_at, 1, 7) AS ym,
-        COUNT(*) AS claims, COALESCE(SUM(c.net_payable_piasters), 0) AS net,
-        COALESCE(SUM(c.paid_piasters), 0) AS paid
-      FROM claims c WHERE c.status <> 'rejected' AND c.created_at >= ?
-      GROUP BY ym ORDER BY ym DESC LIMIT 6`, sinceIso).reverse();
-    const byCategory = q.all(db, `SELECT s.category,
-        COUNT(*) AS claims, COALESCE(SUM(c.net_payable_piasters), 0) AS net
-      FROM claims c JOIN services s ON s.id = c.service_id
-      WHERE c.status <> 'rejected' AND c.created_at >= ?
-      GROUP BY s.category ORDER BY net DESC LIMIT 6`, sinceIso);
-    const topProviders = q.all(db, `SELECT p.name, COUNT(c.id) AS claims,
-        COALESCE(SUM(c.net_payable_piasters), 0) AS net, COALESCE(SUM(c.paid_piasters), 0) AS paid
-      FROM claims c JOIN providers p ON p.id = c.provider_id
-      WHERE c.status <> 'rejected' AND c.created_at >= ?
-      GROUP BY p.id ORDER BY net DESC LIMIT 5`, sinceIso);
-    // عدّادات القرارات: تجميع على الفهرس بدل قراءة الجدول كله بأربع جمعات CASE
-    const byStatus = q.all(db, 'SELECT status, COUNT(*) AS n FROM approval_requests GROUP BY status');
-    const statusCount = new Map(byStatus.map((r) => [String(r.status), Number(r.n)]));
-    // العدّادات المخزّنة: بتتحدّث مع كل قرار، مفيش قراءة لجدول الموافقات كله
+    const rollup = analytics(db);
+    const monthly = rollup.months.map((r) => ({ ym: r.key, claims: Number(r.claims), net: Number(r.net), paid: Number(r.paid) }));
+    const byCategory = rollup.categories.map((r) => ({ category: r.key, claims: Number(r.claims), net: Number(r.net) }));
+    const topProviders = q.all(db, `SELECT p.name, pb.invoices AS claims, pb.net_piasters AS net, pb.paid_piasters AS paid
+      FROM provider_balances pb JOIN providers p ON p.id = pb.provider_id
+      ORDER BY pb.net_piasters DESC LIMIT 5`);
+    // عدّادات القرارات: تجميع على الفهرس بدل قراءة الجدول كله
+    const openReq = q.get(db, "SELECT COUNT(*) AS n FROM approval_requests WHERE status IN ('pending','documents_requested')");
     const apprStats = approvalStats(db);
     const decidedCount = Number(apprStats.decided_count || 0);
     const decisions = {
-      approved: statusCount.get('approved') || 0,
-      rejected: statusCount.get('rejected') || 0,
-      open_count: (statusCount.get('pending') || 0) + (statusCount.get('documents_requested') || 0),
+      approved: Number(apprStats.approved_count || 0),
+      rejected: Number(apprStats.rejected_count || 0),
+      open_count: Number(openReq?.n || 0),
       decided_count: decidedCount,
       avg_hours: decidedCount ? Math.round((Number(apprStats.decided_hours_sum || 0) / decidedCount) * 10) / 10 : null,
     };
