@@ -1,0 +1,11 @@
+import pg from 'pg';
+import fs from 'node:fs';
+const c = new pg.Client({ connectionString: fs.readFileSync('/tmp/dburl.txt','utf8').trim(), ssl: { rejectUnauthorized: false } });
+await c.connect();
+const q = async (label, sql, p=[]) => { try { const r = await c.query(sql, p); console.log('\n## '+label); console.log(JSON.stringify(r.rows).slice(0,1200)); } catch (e) { console.log(label,'ERR',e.message); } };
+await q('batch statuses', "SELECT status, COUNT(*) FROM claim_batches GROUP BY status");
+await q('batches', "SELECT id, batch_no, status, subtotal_piasters, admin_fee_piasters, deductions_piasters, net_piasters, settled_piasters FROM claim_batches ORDER BY id");
+await q('deduction notices', "SELECT id, batch_id, notice_no, amount_piasters, status FROM deduction_notices ORDER BY id LIMIT 5");
+await q('claim deductions', "SELECT id, batch_id, claim_id, amount_piasters, status FROM claim_deductions ORDER BY id LIMIT 5");
+await q('payments w/o invoice', "SELECT p.id, p.claim_id, p.amount_piasters, c.invoice_no FROM payments p JOIN claims c ON c.id=p.claim_id WHERE c.invoice_no IS NULL LIMIT 5");
+await c.end();

@@ -959,6 +959,7 @@ export default {
   "batch_status.submitted": "Submitted",
   "batch_status.under_review": "Under review",
   "batch_status.medical_reviewed": "Medical review done",
+  "batch_status.financial": "Financial review done",
   "batch_status.financial_reviewed": "Financial review done",
   "batch_status.closed": "Closed",
   "batch_status.settled": "Fully settled",

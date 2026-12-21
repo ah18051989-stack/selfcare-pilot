@@ -340,6 +340,10 @@ export default function claimsRoutes(db) {
     }
     const remaining = Number(claim.net_payable_piasters) - Number(claim.paid_piasters);
     if (remaining <= 0) throw new HttpError(409, 'No remaining amount on this claim.');
+    // مفيش سداد من غير رقم فاتورة مسجل على المطالبة
+    if (!claim.invoice_no) {
+      throw new HttpError(409, msgFor(req)('Claim {no} has no invoice number, so it cannot be paid.', { no: claim.claim_no }));
+    }
 
     const mode = oneOf(req.body.mode, ['full', 'partial'], { field: 'payment type' });
     const method = oneOf(req.body.method, Object.keys(METHODS), { field: 'payment method' });

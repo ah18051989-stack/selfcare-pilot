@@ -959,6 +959,7 @@ export default {
   "batch_status.submitted": "مُرسل",
   "batch_status.under_review": "تحت المراجعة",
   "batch_status.medical_reviewed": "المراجعة الطبية تمت",
+  "batch_status.financial": "المراجعة المالية تمت",
   "batch_status.financial_reviewed": "المراجعة المالية تمت",
   "batch_status.closed": "مقفول",
   'batch_status.settled': 'تمت تسويتها بالكامل',

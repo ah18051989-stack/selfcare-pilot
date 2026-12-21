@@ -7,6 +7,7 @@ import { allowedCategories } from '../lib/pricing.js';
 import { loadConfig } from '../config.js';
 import { dispenseDrugs } from '../lib/dispense.js';
 import { loadIcd10 } from './icd10.js';
+import { copayBpsForService } from '../lib/program-limits.js';
 
 const iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 const daysAgo = (n, hour = 10, minute = 0) => {
@@ -180,10 +181,10 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
         (code, name, category, description, unit, requires_preapproval, annual_limit_count,
          contract_price_piasters, patient_share_bps, patient_share_cap_piasters, admin_fee_bps)
         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-      code, name, category, description, unit, requiresPreapproval, annualLimit, price, shareBps, cap, adminBps);
+      code, name, category, description, unit, requiresPreapproval, annualLimit, price, 0, cap, adminBps);
       if (AR_SERVICE_NAMES[code]) q.run(db, 'UPDATE services SET name_ar = ? WHERE id = ?', AR_SERVICE_NAMES[code], r.lastId);
       sid[code] = r.lastId;
-      serviceByCode[code] = { id: r.lastId, contract_price_piasters: price, patient_share_bps: shareBps, patient_share_cap_piasters: cap, admin_fee_bps: adminBps, name };
+      serviceByCode[code] = { id: r.lastId, contract_price_piasters: price, patient_share_bps: 0, patient_share_cap_piasters: cap, admin_fee_bps: adminBps, name, category };
     }
     // Dental services: every procedure is tied to a tooth (FDI)
     q.run(db, "UPDATE services SET requires_tooth = 1 WHERE code IN ('DENT-FILL','DENT-EXT','DENT-RCT','DENT-CROWN')");
@@ -277,7 +278,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       const est = computeClaim({
         invoicePiasters: amount,
         contractPricePiasters: unitPrice,
-        patientShareBps: s.patient_share_bps,
+        patientShareBps: copayBpsForService(db, uid.member, { category: s.category }),
         patientShareCapPiasters: s.patient_share_cap_piasters,
         adminFeeBps: s.admin_fee_bps,
       });
@@ -304,7 +305,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       const est = computeClaim({
         invoicePiasters: amount,
         contractPricePiasters: unitPrice,
-        patientShareBps: s2.patient_share_bps,
+        patientShareBps: copayBpsForService(db, uid.member, { category: s2.category }),
         patientShareCapPiasters: s2.patient_share_cap_piasters,
         adminFeeBps: s2.admin_fee_bps,
       });
@@ -430,7 +431,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
          public_price_piasters, contract_price_piasters, patient_share_bps, patient_share_cap_piasters, chronic)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       code, trade, ingredient, form, strength, unitLabel, packSize, packType, dropsPerMl,
-      publicPrice, contractPrice, shareBps, cap,
+      publicPrice, contractPrice, 0, cap,
       ['DRG-0001', 'DRG-0002', 'DRG-0005'].includes(code) ? 1 : 0);
       did[code] = r.lastId;
     }
@@ -463,7 +464,7 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
         calc = computeClaim({
           invoicePiasters: invoiceAmount,
           contractPricePiasters: reqRow.unitPrice,
-          patientShareBps: s.patient_share_bps,
+          patientShareBps: copayBpsForService(db, uid.member, { category: s.category }),
           patientShareCapPiasters: s.patient_share_cap_piasters,
           adminFeeBps: s.admin_fee_bps,
         });
