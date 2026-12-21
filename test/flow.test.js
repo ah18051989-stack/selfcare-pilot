@@ -591,7 +591,7 @@ test('الدفع: دفعة مجمعة بتسدد مطالبات مقدم خدم�
   const app = await boot();
   try {
     const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
-    const openClaims = q.all(app.db, "SELECT * FROM claims WHERE provider_id = ? AND status IN ('calculated','partially_paid') AND net_payable_piasters > paid_piasters AND invoice_no IS NOT NULL", clinic.id);
+    const openClaims = q.all(app.db, "SELECT * FROM claims WHERE provider_id = ? AND status IN ('calculated','partially_paid') AND net_payable_piasters > paid_piasters AND invoice_no IS NOT NULL AND batch_id IS NULL", clinic.id);
     assert.ok(openClaims.length >= 1);
     openClaims.forEach((c) => confirmService(app.db, c.approval_request_id));
 
