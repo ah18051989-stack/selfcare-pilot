@@ -4,6 +4,7 @@ import { q, tx } from '../db/index.js';
 import { requireAuth, requireRole, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
 import { notify, notifyProvider, audit } from '../lib/notify.js';
+import { refreshProviderBalance } from '../lib/balances.js';
 import { nowIso } from '../lib/dates.js';
 import { id, oneOf, HttpError } from '../lib/validate.js';
 
@@ -54,13 +55,11 @@ export default function paymentRoutes(db) {
                      AND c.net_payable_piasters > c.paid_piasters
                    ORDER BY c.created_at DESC, c.id DESC`, providerId)
       : [];
-    const dueByProvider = q.all(db, `SELECT p.id, p.name,
-        COUNT(c.id) AS claims_count,
-        COALESCE(SUM(c.net_payable_piasters - c.paid_piasters), 0) AS due
-      FROM providers p
-      LEFT JOIN claims c ON c.provider_id = p.id AND c.status IN ('calculated','partially_paid')
-      GROUP BY p.id HAVING COUNT(c.id) > 0
-      ORDER BY due DESC`);
+    // من الأرصدة المخزّنة: قراءة صف لكل مقدم، مفيش تجميع على كل المطالبات
+    const dueByProvider = q.all(db, `SELECT pb.provider_id AS id, p.name,
+        pb.invoices AS claims_count, pb.balance_piasters AS due
+      FROM provider_balances pb JOIN providers p ON p.id = pb.provider_id
+      WHERE pb.invoices > 0 ORDER BY pb.balance_piasters DESC LIMIT 200`);
     // طابور السداد التلقائي: مستحقات اتولدت لوحدها بعد قرار الكليمز
     const dues = q.all(db, `SELECT d.*, cb.batch_no, cb.status AS batch_status, p.name AS provider_name,
         (SELECT COUNT(*) FROM claims c WHERE c.batch_id = cb.id) AS claims_count,
@@ -69,25 +68,17 @@ export default function paymentRoutes(db) {
       JOIN claim_batches cb ON cb.id = d.batch_id
       JOIN providers p ON p.id = d.provider_id
       WHERE d.status = 'due' ORDER BY d.due_at ASC, d.id ASC LIMIT 50`);
-    // نفس أرقام المستحقات من المصدر الواحد — استعلام واحد لكل المقدمين مش استعلام لكل واحد
-    const dueTotals = q.all(db, `SELECT c.provider_id,
-        COALESCE(SUM(COALESCE(c.net_payable_piasters, 0)), 0) AS net,
-        COALESCE(SUM(c.paid_piasters), 0) AS paid,
-        COUNT(*) AS invoices
-      FROM claims c WHERE c.status <> 'rejected' GROUP BY c.provider_id`);
-    const ded = q.all(db, `SELECT provider_id,
-        COALESCE(SUM(CASE WHEN status = 'upheld' THEN amount_piasters
-                          WHEN status = 'partially_refunded' THEN amount_piasters - COALESCE(refund_piasters, 0)
-                          ELSE 0 END), 0) AS notice
-      FROM claim_deductions GROUP BY provider_id`);
-    const openDues = q.all(db, "SELECT provider_id, COALESCE(SUM(amount_piasters), 0) AS amount FROM settlement_dues WHERE status = 'due' GROUP BY provider_id");
-    const byProvider = new Map();
-    for (const row of dueTotals) byProvider.set(Number(row.provider_id), { net: Number(row.net), paid: Number(row.paid), invoices: Number(row.invoices), notice: 0, open: 0 });
-    for (const row of ded) { const hit = byProvider.get(Number(row.provider_id)); if (hit) hit.notice = Number(row.notice); }
-    for (const row of openDues) { const hit = byProvider.get(Number(row.provider_id)); if (hit) hit.open = Number(row.amount); }
+    // الأرصدة المخزّنة: قراءة صف واحد لكل مقدم بدل تجميع كل المطالبات في كل فتحة
+    const stored = q.all(db, 'SELECT * FROM provider_balances');
+    const storedBy = new Map(stored.map((row) => [Number(row.provider_id), row]));
     const duesByProvider = dueByProvider.map((row) => {
-      const hit = byProvider.get(Number(row.id)) || { net: 0, paid: 0, invoices: 0, notice: 0, open: 0 };
-      return { ...row, due: hit.net - hit.notice - hit.paid, claims_count: hit.invoices, open_due: hit.open };
+      const hit = storedBy.get(Number(row.id));
+      if (!hit) {
+        // مفيش صف مخزّن (مقدم جديد) — نحسب على الطاير ونخزّن
+        const fresh = refreshProviderBalance(db, Number(row.id), { reason: 'payments-screen' });
+        return { ...row, due: Number(fresh.balance_piasters), claims_count: Number(fresh.invoices), open_due: Number(fresh.open_due_piasters) };
+      }
+      return { ...row, due: Number(hit.balance_piasters), claims_count: Number(hit.invoices), open_due: Number(hit.open_due_piasters) };
     });
     res.render('payments/index', {
       title: 'Payments',
@@ -137,6 +128,7 @@ export default function paymentRoutes(db) {
       q.run(db, "UPDATE settlement_dues SET status = 'paid', paid_at = ?, paid_by = ?, note = ? WHERE id = ?",
         nowIso(), req.user.id, reference, due.id);
       refreshBatchTotals(db, due.batch_id);
+      refreshProviderBalance(db, batch.provider_id, { actorId: req.user.id, reason: 'due-paid' });
       notifyProvider(db, batch.provider_id, {
         title: `السداد اتنفذ على ${batch.batch_no}`,
         body: `اتحول ${(total / 100).toFixed(2)} EGP (${METHODS[method]}) على المطالبة المجمعة.`,
@@ -208,6 +200,7 @@ export default function paymentRoutes(db) {
       });
       audit(db, req.user.id, 'payment.batch', 'payment_batch', ins.lastId,
         { batchNo, providerId, total, claims: claims.map((c) => c.claim_no) });
+      refreshProviderBalance(db, providerId, { actorId: req.user.id, reason: 'payment-batch' });
       return { id: ins.lastId, batchNo, total, count: claims.length };
     });
 

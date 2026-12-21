@@ -2,6 +2,7 @@ import { msgFor } from '../i18n/index.js';
 import crypto from 'node:crypto';
 import express from 'express';
 import { q, tx } from '../db/index.js';
+import { bumpApprovalStats } from '../lib/balances.js';
 import { requireAuth, requireRole, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
 import { getIcd10 } from '../db/icd10.js';
@@ -178,6 +179,12 @@ export default function approvalsRoutes(db) {
           WHERE id = ? AND status IN ('pending','documents_requested')`,
       decision.status, req.user.id, nowIso(), reason || null, nowIso(), rid);
       if (upd.changes === 0) throw new HttpError(409, 'The request was changed by someone else. Go back and refresh.');
+      // عدّاد القرارات بيتحدّث في نفس معاملة القرار
+      if (decision.status === 'approved' || decision.status === 'rejected') {
+        const createdMs = row.created_at ? new Date(row.created_at).getTime() : NaN;
+        const hours = Number.isFinite(createdMs) ? Math.max(0, (Date.now() - createdMs) / 3600000) : 0;
+        bumpApprovalStats(db, hours);
+      }
 
       let claimNo = null;
       if (action === 'approve') {

@@ -4,6 +4,7 @@ import { q, tx } from '../db/index.js';
 import { requireAuth, requireRole, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
 import { getIcd10 } from '../db/icd10.js';
+import { refreshProviderBalance } from '../lib/balances.js';
 import { notify, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { parseAmountToPiasters, computeClaim, formatEGP } from '../lib/money.js';
@@ -154,6 +155,7 @@ export default function claimsRoutes(db) {
                  VALUES (?,?,?,?,?,?,?,?,?)`,
       bid, claimId, batch.provider_id, category, amount, reason, needsResponse ? 'with_provider' : 'upheld', req.user.id, at);
       refreshBatchDeductions(db, bid, at);
+      refreshProviderBalance(db, batch.provider_id, { actorId: req.user.id, reason: 'deduction-added' });
       audit(db, req.user.id, 'claim.deduction_added', 'claim_batch', bid, { claim_no: claim.claim_no, category, amount });
       if (needsResponse) {
         notifyProvider(db, batch.provider_id, {
@@ -194,6 +196,7 @@ export default function claimsRoutes(db) {
       refreshBatchDeductions(db, bid, at);
       audit(db, req.user.id, 'claim.deduction_decided', 'claim_deduction', did, { decision, refund });
       const batch = q.get(db, 'SELECT provider_id, batch_no FROM claim_batches WHERE id = ?', bid);
+      refreshProviderBalance(db, batch.provider_id, { actorId: req.user.id, reason: 'deduction-decided' });
       notifyProvider(db, batch.provider_id, {
         title: `قرار الكليمز في استقطاع ${batch.batch_no}`,
         body: decision === 'uphold' ? 'الاستقطاع اتأكد واتعمل إشعار خصم.'
@@ -310,6 +313,7 @@ export default function claimsRoutes(db) {
                  WHERE id = ?`,
       invoiceNo, invoiceAmount, calc.billable, calc.discount, calc.adminFee,
       calc.patientShare, calc.netPayable, req.user.id, nowIso(), nowIso(), cid);
+      refreshProviderBalance(db, claim.provider_id, { actorId: req.user.id, reason: 'claim-calculated' });
       audit(db, req.user.id, 'claim.calculated', 'claim', cid, { invoiceNo, invoiceAmount, ...calc });
       notifyProvider(db, claim.provider_id, {
         title: `Claim ${claim.claim_no} priced`,
@@ -354,6 +358,7 @@ export default function claimsRoutes(db) {
       const paid = Number(claim.paid_piasters) + amount;
       const status = paid >= Number(claim.net_payable_piasters) ? 'paid' : 'partially_paid';
       q.run(db, 'UPDATE claims SET paid_piasters = ?, status = ?, updated_at = ? WHERE id = ?', paid, status, nowIso(), cid);
+      refreshProviderBalance(db, claim.provider_id, { actorId: req.user.id, reason: 'claim-payment' });
       audit(db, req.user.id, 'claim.payment', 'claim', cid, { amount, method, mode, paid, status });
       notifyProvider(db, claim.provider_id, {
         title: `Payment on claim ${claim.claim_no}`,
@@ -383,6 +388,7 @@ export default function claimsRoutes(db) {
 
     tx(db, () => {
       q.run(db, `UPDATE claims SET status = 'rejected', rejection_reason = ?, updated_at = ? WHERE id = ?`, reason, nowIso(), cid);
+      refreshProviderBalance(db, claim.provider_id, { actorId: req.user.id, reason: 'claim-rejected' });
       audit(db, req.user.id, 'claim.rejected', 'claim', cid, { reason });
       notify(db, claim.member_id, {
         title: `Your claim ${claim.claim_no} was rejected`,

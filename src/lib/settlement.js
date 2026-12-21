@@ -1,6 +1,7 @@
 // المطالبة المجمعة الشهرية لمقدم الخدمة: الفواتير الإلكترونية، المراجعة، القفل، وتوزيع المصاريف الإدارية.
 // القرارات المحفوظة في /workspace/settlement-model.md — أي تغيير فيها يحتاج قرار من المستخدم.
 import { q, tx } from '../db/index.js';
+import { refreshProviderBalance } from './balances.js';
 import { nextCode } from './codes.js';
 import { notifyProvider } from './notify.js';
 
@@ -179,6 +180,7 @@ export function openDue(db, batchId, userId) {
   const sentAt = batch.created_at ? new Date(batch.created_at).getTime() : Date.now();
   const dueAt = new Date(sentAt + Number(batch.settlement_days || 60) * 86400000).toISOString();
   const at = nowIso();
+  refreshProviderBalance(db, batch.provider_id, { reason: 'due-opened' });
   const res = q.run(db, `INSERT INTO settlement_dues (batch_id, provider_id, amount_piasters, due_at, status, paid_at, created_at)
                          VALUES (?,?,?,?,?,?,?)`,
     batchId, batch.provider_id, amount, dueAt, closedAtBirth ? 'paid' : 'due', closedAtBirth ? at : null, at);
@@ -208,6 +210,8 @@ export function refreshBatchTotals(db, batchId) {
   if (batchLocked(batch) && totals.remaining === 0 && totals.rows.length) {
     q.run(db, `UPDATE claim_batches SET status = 'settled', updated_at = ? WHERE id = ?`, nowIso(), batchId);
   }
+  // رصيد المقدم بيتحدّث في نفس المعاملة اللي غيّرت المطالبات
+  if (batch) refreshProviderBalance(db, batch.provider_id, { reason: 'batch-totals' });
   return q.get(db, 'SELECT * FROM claim_batches WHERE id = ?', batchId);
 }
 

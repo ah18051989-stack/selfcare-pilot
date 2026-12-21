@@ -4,6 +4,7 @@ import { nextCode } from './codes.js';
 import { findApplicable, authState, consumeAuth, createClaimForRequest } from './preauth.js';
 import { lineShare, computePack } from './drugs.js';
 import { notify, notifyRole, audit } from './notify.js';
+import { refreshProviderBalance } from './balances.js';
 
 export const nextDispenseNo = (db) => nextCode(db, { table: 'dispenses', column: 'dispense_no', prefix: 'DSP' });
 
@@ -140,6 +141,7 @@ export function dispenseDrugs(db, {
   dispenseNo, totalPublic, totalContract, Math.max(0, totalPublic - totalContract), totalShare, netPayable,
   pharmacistId, now, now, claim.id);
 
+  refreshProviderBalance(db, pharmacyId, { actorId: pharmacistId, reason: 'dispense-calculated' });
   const dispIns = q.run(db, `INSERT INTO dispenses
     (dispense_no, member_id, pharmacy_id, pharmacist_id, pre_auth_id, request_id, claim_id, note,
      total_public_piasters, total_contract_piasters, patient_share_piasters, net_payable_piasters, created_at)

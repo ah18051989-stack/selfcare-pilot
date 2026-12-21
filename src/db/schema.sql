@@ -887,3 +887,29 @@ CREATE INDEX IF NOT EXISTS idx_claims_provider_status ON claims(provider_id, sta
 CREATE INDEX IF NOT EXISTS idx_claims_member_status ON claims(member_id, status);
 CREATE INDEX IF NOT EXISTS idx_claims_created ON claims(created_at);
 CREATE INDEX IF NOT EXISTS idx_price_items_provider_active ON price_list_items(provider_id, active);
+
+-- ===== الأرصدة المخزّنة لكل مقدم: بتتحدّث مع كل حركة في نفس المعاملة =====
+CREATE TABLE IF NOT EXISTS provider_balances (
+  provider_id       INTEGER PRIMARY KEY REFERENCES providers(id),
+  gross_piasters    INTEGER NOT NULL DEFAULT 0,
+  copay_piasters    INTEGER NOT NULL DEFAULT 0,
+  discount_piasters INTEGER NOT NULL DEFAULT 0,
+  net_piasters      INTEGER NOT NULL DEFAULT 0,
+  paid_piasters     INTEGER NOT NULL DEFAULT 0,
+  notice_piasters   INTEGER NOT NULL DEFAULT 0,
+  refunded_piasters INTEGER NOT NULL DEFAULT 0,
+  open_due_piasters INTEGER NOT NULL DEFAULT 0,
+  open_due_count    INTEGER NOT NULL DEFAULT 0,
+  invoices          INTEGER NOT NULL DEFAULT 0,
+  balance_piasters  INTEGER NOT NULL DEFAULT 0,
+  updated_at        TEXT
+);
+
+-- ===== عدّادات قرارات الموافقات المخزّنة: تتحدّث مع كل قرار =====
+CREATE TABLE IF NOT EXISTS approval_stats (
+  id               INTEGER PRIMARY KEY,
+  decided_count    INTEGER NOT NULL DEFAULT 0,
+  decided_hours_sum REAL NOT NULL DEFAULT 0,
+  updated_at       TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_requests_created ON approval_requests(created_at);

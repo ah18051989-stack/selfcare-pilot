@@ -10,6 +10,7 @@ import { SUBSCRIBER_TYPES, needsPrincipal } from '../lib/subscribers.js';
 import { parseAmountToPiasters, parsePercentToBps, computeClaim, formatEGP } from '../lib/money.js';
 import { PROVIDER_TYPES, PARENT_TYPES, priceListFor, effectivePrice } from '../lib/pricing.js';
 import { text, id, oneOf, email as emailV, password as passwordV, HttpError, safeBack } from '../lib/validate.js';
+import { approvalStats } from '../lib/balances.js';
 import { listExchanges, engineName } from '../lib/assistant.js';
 import { providerNetworkBrief } from '../lib/network-advice.js';
 import { performerTypesFor } from '../lib/perform.js';
@@ -41,30 +42,38 @@ export default function adminRoutes(db) {
     const recentEvents = q.all(db, `SELECT a.*, u.full_name AS actor_name FROM audit_events a
                                     LEFT JOIN users u ON u.id = a.actor_id
                                     ORDER BY a.id DESC LIMIT 8`);
+    // الرسوم البيانية بتقرأ آخر 12 شهر بس (فهرس التاريخ) بدل كل المطالبات
+    const since = new Date();
+    since.setUTCMonth(since.getUTCMonth() - 12);
+    const sinceIso = since.toISOString().slice(0, 10) + 'T00:00:00Z';
     const monthly = q.all(db, `SELECT substr(c.created_at, 1, 7) AS ym,
         COUNT(*) AS claims, COALESCE(SUM(c.net_payable_piasters), 0) AS net,
         COALESCE(SUM(c.paid_piasters), 0) AS paid
-      FROM claims c WHERE c.status <> 'rejected'
-      GROUP BY ym ORDER BY ym DESC LIMIT 6`).reverse();
+      FROM claims c WHERE c.status <> 'rejected' AND c.created_at >= ?
+      GROUP BY ym ORDER BY ym DESC LIMIT 6`, sinceIso).reverse();
     const byCategory = q.all(db, `SELECT s.category,
         COUNT(*) AS claims, COALESCE(SUM(c.net_payable_piasters), 0) AS net
       FROM claims c JOIN services s ON s.id = c.service_id
-      WHERE c.status <> 'rejected'
-      GROUP BY s.category ORDER BY net DESC LIMIT 6`);
+      WHERE c.status <> 'rejected' AND c.created_at >= ?
+      GROUP BY s.category ORDER BY net DESC LIMIT 6`, sinceIso);
     const topProviders = q.all(db, `SELECT p.name, COUNT(c.id) AS claims,
         COALESCE(SUM(c.net_payable_piasters), 0) AS net, COALESCE(SUM(c.paid_piasters), 0) AS paid
       FROM claims c JOIN providers p ON p.id = c.provider_id
-      GROUP BY p.id ORDER BY net DESC LIMIT 5`);
-    const decisions = q.get(db, `SELECT
-        SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
-        SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
-        SUM(CASE WHEN status IN ('pending','documents_requested') THEN 1 ELSE 0 END) AS open_count,
-        ROUND(AVG(CASE WHEN decided_at IS NOT NULL AND created_at IS NOT NULL
-                            AND julianday(decided_at) >= julianday(created_at)
-                       THEN (julianday(decided_at) - julianday(created_at)) * 24 END), 1) AS avg_hours,
-        COUNT(CASE WHEN decided_at IS NOT NULL AND created_at IS NOT NULL
-                        AND julianday(decided_at) >= julianday(created_at) THEN 1 END) AS decided_count
-      FROM approval_requests`);
+      WHERE c.status <> 'rejected' AND c.created_at >= ?
+      GROUP BY p.id ORDER BY net DESC LIMIT 5`, sinceIso);
+    // عدّادات القرارات: تجميع على الفهرس بدل قراءة الجدول كله بأربع جمعات CASE
+    const byStatus = q.all(db, 'SELECT status, COUNT(*) AS n FROM approval_requests GROUP BY status');
+    const statusCount = new Map(byStatus.map((r) => [String(r.status), Number(r.n)]));
+    // العدّادات المخزّنة: بتتحدّث مع كل قرار، مفيش قراءة لجدول الموافقات كله
+    const apprStats = approvalStats(db);
+    const decidedCount = Number(apprStats.decided_count || 0);
+    const decisions = {
+      approved: statusCount.get('approved') || 0,
+      rejected: statusCount.get('rejected') || 0,
+      open_count: (statusCount.get('pending') || 0) + (statusCount.get('documents_requested') || 0),
+      decided_count: decidedCount,
+      avg_hours: decidedCount ? Math.round((Number(apprStats.decided_hours_sum || 0) / decidedCount) * 10) / 10 : null,
+    };
     const docStats = q.get(db, `SELECT
         SUM(CASE WHEN status = 'requested' THEN 1 ELSE 0 END) AS requested,
         SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS received,
