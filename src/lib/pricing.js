@@ -80,11 +80,14 @@ export function serviceAllowedForProvider(db, provider, service) {
 // A provider price list: only the services on his own list, at his own price
 export function priceListFor(db, providerId) {
   const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', providerId);
-  const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
+  const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name LIMIT 500');
+  // كل أسعار المقدم في استعلام واحد (بدل استعلام لكل خدمة)
+  const ownRows = q.all(db, 'SELECT * FROM price_list_items WHERE provider_id = ? AND active = 1', providerId);
+  const ownByService = new Map(ownRows.map((row) => [Number(row.service_id), row]));
   return services
     .filter((s) => !(String(s.category) === 'Dental' && !isDentalProvider(provider)))
     .map((s) => {
-      const own = priceRow(db, providerId, s.id);
+      const own = ownByService.get(Number(s.id)) || null;
       return {
         service: s,
         price: own ? Number(own.price_piasters) : Number(s.contract_price_piasters),

@@ -69,10 +69,25 @@ export default function paymentRoutes(db) {
       JOIN claim_batches cb ON cb.id = d.batch_id
       JOIN providers p ON p.id = d.provider_id
       WHERE d.status = 'due' ORDER BY d.due_at ASC, d.id ASC LIMIT 50`);
-    // نفس أرقام المستحقات من المصدر الواحد
+    // نفس أرقام المستحقات من المصدر الواحد — استعلام واحد لكل المقدمين مش استعلام لكل واحد
+    const dueTotals = q.all(db, `SELECT c.provider_id,
+        COALESCE(SUM(COALESCE(c.net_payable_piasters, 0)), 0) AS net,
+        COALESCE(SUM(c.paid_piasters), 0) AS paid,
+        COUNT(*) AS invoices
+      FROM claims c WHERE c.status <> 'rejected' GROUP BY c.provider_id`);
+    const ded = q.all(db, `SELECT provider_id,
+        COALESCE(SUM(CASE WHEN status = 'upheld' THEN amount_piasters
+                          WHEN status = 'partially_refunded' THEN amount_piasters - COALESCE(refund_piasters, 0)
+                          ELSE 0 END), 0) AS notice
+      FROM claim_deductions GROUP BY provider_id`);
+    const openDues = q.all(db, "SELECT provider_id, COALESCE(SUM(amount_piasters), 0) AS amount FROM settlement_dues WHERE status = 'due' GROUP BY provider_id");
+    const byProvider = new Map();
+    for (const row of dueTotals) byProvider.set(Number(row.provider_id), { net: Number(row.net), paid: Number(row.paid), invoices: Number(row.invoices), notice: 0, open: 0 });
+    for (const row of ded) { const hit = byProvider.get(Number(row.provider_id)); if (hit) hit.notice = Number(row.notice); }
+    for (const row of openDues) { const hit = byProvider.get(Number(row.provider_id)); if (hit) hit.open = Number(row.amount); }
     const duesByProvider = dueByProvider.map((row) => {
-      const summary = providerDues(db, Number(row.id));
-      return { ...row, due: summary.balance, claims_count: summary.invoices, open_due: summary.openDue };
+      const hit = byProvider.get(Number(row.id)) || { net: 0, paid: 0, invoices: 0, notice: 0, open: 0 };
+      return { ...row, due: hit.net - hit.notice - hit.paid, claims_count: hit.invoices, open_due: hit.open };
     });
     res.render('payments/index', {
       title: 'Payments',
