@@ -9,6 +9,7 @@ import { getIcd10 } from '../db/icd10.js';
 import { notify, notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { computeClaim } from '../lib/money.js';
+import { copayForClaim, adminFeeForClaim } from '../lib/claim-inputs.js';
 import { copayBpsForService } from '../lib/program-limits.js';
 import { effectivePrice, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { docsFor } from './documents.js';
@@ -83,12 +84,15 @@ export default function approvalsRoutes(db) {
     const rid = id(req.params.id, { field: 'request' });
     const row = loadRequest(db, rid);
     if (!row) throw new HttpError(404, 'Request not found.');
+    const copayBps = copayForClaim(db, row.member_id, row.category);
+    const fee = adminFeeForClaim(db, row.provider_id, row.admin_fee_bps);
     const estimate = computeClaim({
       invoicePiasters: row.estimated_amount_piasters,
       contractPricePiasters: row.contract_price_piasters,
-      patientShareBps: copayBpsForService(db, row.member_id, { category: row.category }),
+      patientShareBps: copayBps,
       patientShareCapPiasters: row.patient_share_cap_piasters,
-      adminFeeBps: row.admin_fee_bps,
+      adminFeeBps: fee.bps,
+      adminFeeBase: fee.base,
     });
     // Where the price came from: the provider's own price list, its parent hospital, or the general contract price
     const priceSource = row.unit_price_piasters
@@ -96,7 +100,7 @@ export default function approvalsRoutes(db) {
       : 'contract';
     const diagnosisItem = row.diagnosis_code ? getIcd10(db, row.diagnosis_code) : null;
     res.render('approvals/detail', {
-      title: row.request_no, request: row, estimate, STATUS_LABEL, diagnosisItem,
+      title: row.request_no, request: row, estimate, copayBps, adminFeeBps: fee.bps, STATUS_LABEL, diagnosisItem,
       priceSource, PRICE_SOURCE_LABEL,
       brief: decisionBrief(db, rid),
       exceptions: q.all(db, `SELECT e.*, u.full_name AS decided_by_name FROM policy_exceptions e
@@ -111,16 +115,19 @@ export default function approvalsRoutes(db) {
     const rid = id(req.params.id, { field: 'request' });
     const row = loadRequest(db, rid);
     if (!row) throw new HttpError(404, 'Request not found.');
+    const copayBps = copayForClaim(db, row.member_id, row.category);
+    const fee = adminFeeForClaim(db, row.provider_id, row.admin_fee_bps);
     const estimate = computeClaim({
       invoicePiasters: row.estimated_amount_piasters,
       contractPricePiasters: row.contract_price_piasters,
-      patientShareBps: copayBpsForService(db, row.member_id, { category: row.category }),
+      patientShareBps: copayBps,
       patientShareCapPiasters: row.patient_share_cap_piasters,
-      adminFeeBps: row.admin_fee_bps,
+      adminFeeBps: fee.bps,
+      adminFeeBase: fee.base,
     });
     res.render('approvals/print', {
       title: row.request_no,
-      request: row, estimate, STATUS_LABEL,
+      request: row, estimate, copayBps, adminFeeBps: fee.bps, STATUS_LABEL,
       diagnosisItem: row.diagnosis_code ? getIcd10(db, row.diagnosis_code) : null,
       printedAt: nowIso(),
     });

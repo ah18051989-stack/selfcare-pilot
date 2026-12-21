@@ -50,17 +50,16 @@ export function computePack(drug, { dosePerIntake = 1, timesPerDay = 1, days = 1
 }
 
 // The member share on a drug line: the same formula as claims (computeClaim) per pack, capped per line
-export function lineShare(drug, packs = 1, loadingBps = 0) {
+export function lineShare(drug, packs = 1, copayBps = 0) {
   const contract = Number(drug.contract_price_piasters);
   const publicPrice = Number(drug.public_price_piasters) || contract;
   const calc = computeClaim({
     invoicePiasters: publicPrice,
     contractPricePiasters: contract,
-    patientShareBps: Number(drug.patient_share_bps || 0),
+    patientShareBps: Number(copayBps || 0),
     patientShareCapPiasters: drug.patient_share_cap_piasters === null || drug.patient_share_cap_piasters === undefined
       ? null : Number(drug.patient_share_cap_piasters),
     adminFeeBps: 0,
-    loadingBps,
   });
   return {
     unitShare: calc.patientShare,

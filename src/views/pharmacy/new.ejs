@@ -89,7 +89,7 @@
             <td><input class="dose-in" name="dose_<%= d.id %>" value="1" dir="ltr" inputmode="decimal" style="width:4.5rem"
                  data-drug="<%= d.id %>" data-unit="<%= d.unit_label || 'Unit' %>" data-capacity="<%= d.pack.capacity %>"
                  data-pack="<%= d.packType %>" data-price="<%= d.contract_price_piasters %>" data-public="<%= d.public_price_piasters %>"
-                 data-share-bps="<%= d.patient_share_bps %>" data-share-cap="<%= d.patient_share_cap_piasters === null ? '' : d.patient_share_cap_piasters %>"></td>
+                 data-share-bps="<%= d.copayBps || 0 %>" data-share-cap="<%= d.patient_share_cap_piasters === null ? '' : d.patient_share_cap_piasters %>"></td>
             <td><input class="times-in" name="times_<%= d.id %>" value="1" dir="ltr" inputmode="numeric" style="width:4rem"></td>
             <td><input class="days-in" name="days_<%= d.id %>" value="1" dir="ltr" inputmode="numeric" style="width:4rem"></td>
           </tr>

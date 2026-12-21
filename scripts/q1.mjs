@@ -1,0 +1,11 @@
+import pg from 'pg';
+import fs from 'node:fs';
+const url = fs.readFileSync('/tmp/dburl.txt','utf8').trim();
+const c = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: false } });
+await c.connect();
+const q = async (label, sql, p=[]) => { try { const r = await c.query(sql, p); console.log('\n## '+label); console.log(JSON.stringify(r.rows, null, 1).slice(0, 1500)); } catch (e) { console.log(label, 'ERR', e.message); } };
+await q('program limits (drugs)', "SELECT pl.category, pl.copay_bps, pl.max_piasters, pp.id, pp.name FROM program_limits pl JOIN policy_programs pp ON pp.id=pl.program_id ORDER BY pp.id, pl.category");
+await q('service drug copay', "SELECT id, name, category, patient_share_bps FROM services WHERE category ILIKE '%drug%' OR name ILIKE '%concor%' OR name ILIKE '%brufen%' LIMIT 8");
+await q('claim 0002', "SELECT claim_no, unit_price_piasters, billable_piasters, patient_share_piasters, net_payable_piasters, admin_fee_piasters, discount_piasters, service_id, provider_id FROM claims WHERE claim_no='CLM-2026-0002'");
+await q('claim 0002 service', "SELECT s.id, s.name, s.category, s.patient_share_bps, s.contract_price_piasters FROM claims c JOIN services s ON s.id=c.service_id WHERE c.claim_no='CLM-2026-0002'");
+await c.end();

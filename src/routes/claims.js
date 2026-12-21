@@ -14,6 +14,7 @@ import { claimPricingBrief } from '../lib/claims-advice.js';
 import { DEDUCTION_CATEGORIES, DEDUCTION_KEYS, DEDUCTION_STATUS, deductionsFor, deductionTotals, refreshBatchDeductions } from '../lib/deductions.js';
 import { openDue, refreshBatchTotals, unconfirmedClaims } from '../lib/settlement.js';
 import { copayBpsForService } from '../lib/program-limits.js';
+import { adminFeeForClaim } from '../lib/claim-inputs.js';
 
 const STATUS_LABEL = {
   received: 'Received (awaiting pricing)',
@@ -287,13 +288,12 @@ export default function claimsRoutes(db) {
     const invoiceAmount = parseAmountToPiasters(req.body.invoice_amount);
     if (!invoiceAmount) throw new HttpError(400, 'The invoice amount is not valid (for example 1200 or 1200.50).');
 
-    // تحمّل الأدوية المسجل على المشترك (10% مثلاً) بيتضاف لنسبة تحمّله على خدمات الأدوية
-    const memberRow = q.get(db, 'SELECT drug_loading_bps FROM users WHERE id = ?', claim.member_id);
-    const loadingBps = claim.category === 'Drugs' ? Number(memberRow && memberRow.drug_loading_bps || 0) : 0;
+    // مفيش تحمّل إضافي على المشترك: التحمّل من البرنامج بس
+    const loadingBps = 0;
     // نسبة المصاريف وقاعدتها من عقد مقدم الخدمة نفسه — مصدر واحد للمطالبة والتسوية والإشعارات
-    const contractRow = q.get(db, 'SELECT admin_fee_bps, admin_fee_base FROM providers WHERE id = ?', claim.provider_id) || {};
-    const adminFeeBps = Number(contractRow.admin_fee_bps || claim.admin_fee_bps || 0);
-    const adminFeeBase = contractRow.admin_fee_base || 'net';
+    const fee = adminFeeForClaim(db, claim.provider_id, claim.admin_fee_bps);
+    const adminFeeBps = fee.bps;
+    const adminFeeBase = fee.base;
     // نسبة التحمّل من برنامج المشترك (مصدر واحد)، مش من رقم على الخدمة
     const programCopayBps = copayBpsForService(db, claim.member_id, { category: claim.category });
     const calc = computeClaim({

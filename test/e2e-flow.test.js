@@ -99,14 +99,15 @@ test('مسار كامل: طلب → موافقة → مطالبة بتحمّل �
     assert.equal(calc.status, 303);
     const priced = q.get(app.db, 'SELECT * FROM claims WHERE id = ?', claim.id);
     const service = q.get(app.db, 'SELECT * FROM services WHERE id = ?', priced.service_id);
+    // المصدر الوحيد للتحمّل هو برنامج المشترك (فئة الأدوية) — مفيش تحمّل إضافي على المشترك
+    const programCopay = q.get(app.db, `SELECT copay_bps FROM program_limits WHERE program_id = ?
+      AND category = 'drugs'`, q.get(app.db, 'SELECT program_id FROM users WHERE id = ?', priced.member_id).program_id);
     const expectedShare = Math.min(
-      Math.round((Number(priced.billable_piasters) * (Number(service.patient_share_bps) + 1000)) / 10000),
+      Math.round((Number(priced.billable_piasters) * Number(programCopay.copay_bps)) / 10000),
       Number(service.patient_share_cap_piasters),
     );
     assert.equal(Number(priced.patient_share_piasters), expectedShare,
-      'the drug loading must be part of the member share');
-    assert.ok(Number(priced.patient_share_piasters) > Math.round((Number(priced.billable_piasters) * Number(service.patient_share_bps)) / 10000),
-      'the share with loading must be higher than the plain share');
+      'the member share comes from the program co-pay only');
 
     // 4) باتش شهري + فاتورة + ربط المطالبة
     const made = await claimsDesk.submit('/settlement', '/settlement/batches',

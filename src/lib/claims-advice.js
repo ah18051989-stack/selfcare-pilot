@@ -4,6 +4,7 @@
 import { q } from '../db/index.js';
 import { computeClaim, formatEGP, formatPct } from './money.js';
 import { effectivePrice, PRICE_SOURCE_LABEL } from './pricing.js';
+import { copayForClaim, adminFeeForClaim } from './claim-inputs.js';
 
 export const CLAIM_ADVICE = {
   enter: { key: 'enter', label: 'Invoice details needed', tone: 'info' },
@@ -45,12 +46,16 @@ export function claimPricingBrief(db, claimId) {
   const price = effectivePrice(db, claim.provider_id, claim.service_id, claim.contract_price_piasters);
   const unitPrice = claim.unit_price_piasters ? Number(claim.unit_price_piasters) : Number(price.price);
   const invoice = claim.invoice_amount_piasters ? Number(claim.invoice_amount_piasters) : null;
+  // نفس مدخلات شاشة الحساب بالظبط: تحمّل البرنامج + عقد المقدم — مفيش حساب تاني
+  const copayBps = copayForClaim(db, claim.member_id, claim.category);
+  const fee = adminFeeForClaim(db, claim.provider_id, claim.admin_fee_bps);
   const estimate = invoice === null ? null : computeClaim({
     invoicePiasters: invoice,
     contractPricePiasters: unitPrice,
-    patientShareBps: claim.patient_share_bps,
+    patientShareBps: copayBps,
     patientShareCapPiasters: claim.patient_share_cap_piasters,
-    adminFeeBps: claim.admin_fee_bps,
+    adminFeeBps: fee.bps,
+    adminFeeBase: fee.base,
   });
 
   // History of the same service at the same provider

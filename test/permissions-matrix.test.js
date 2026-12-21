@@ -160,16 +160,18 @@ test('الفلوس: مسار الأدوية بيستخدم نفس معادلة �
   try {
     const drugs = q.all(app.db, 'SELECT * FROM drugs ORDER BY id');
     assert.ok(drugs.length >= 5);
+    // المصدر الوحيد للتحمّل: برنامج المشترك (فئة الأدوية) — مفيش تحمّل على الدواء نفسه
+    const copayBps = 1000;
     for (const drug of drugs) {
       for (const packs of [1, 2, 3]) {
         const expected = computeClaim({
           invoicePiasters: Number(drug.public_price_piasters),
           contractPricePiasters: Number(drug.contract_price_piasters),
-          patientShareBps: Number(drug.patient_share_bps),
+          patientShareBps: copayBps,
           patientShareCapPiasters: drug.patient_share_cap_piasters,
           adminFeeBps: 0,
         });
-        const line = lineShare(drug, packs);
+        const line = lineShare(drug, packs, copayBps);
   assert.equal(line.unitShare, expected.patientShare, `${drug.trade_name}: pack share`);
   assert.equal(line.share, expected.patientShare * packs, `${drug.trade_name}: share for ${packs} pack(s)`);
         assert.equal(line.unitNet * packs, Number(drug.contract_price_piasters) * packs - line.share,

@@ -6,6 +6,7 @@ import { requirePerm, can } from '../lib/perms.js';
 import { formatEGP } from '../lib/money.js';
 import { id, HttpError } from '../lib/validate.js';
 import { searchDrugs, loadDrug, lineShare, computePack, packLabel, DRUG_FORMS, PACK_TYPES, UNIT_LABELS } from '../lib/drugs.js';
+import { copayForClaim } from '../lib/claim-inputs.js';
 import {
   findMember, activeAuths, recentDrugDispense, recentAuthDispense,
   dispenseDrugs, dispenseItems, loadDispense,
@@ -19,8 +20,8 @@ const CLAIM_STATUS = {
   rejected: 'Rejected',
 };
 
-// تحمّل الأدوية المسجل على المشترك (مثلاً 10%)
-const loadingOf = (req) => Number(req.user && req.user.drug_loading_bps ? req.user.drug_loading_bps : 0);
+// تحمّل الأدوية من برنامج المشترك — مفيش تحمّل على المشترك نفسه
+const copayOf = (db, member) => (member ? copayForClaim(db, member.id, 'Drugs') : 0);
 
 export default function pharmacyRoutes(db) {
   const r = express.Router();
@@ -39,7 +40,7 @@ export default function pharmacyRoutes(db) {
     if (!(req.user.role === 'admin' || (req.user.role !== 'provider' && req.user.role !== 'member' && can(req.user, 'network')))) throw new HttpError(403, 'The drug catalog belongs to the medical network portal.');
     const term = String(req.query.q || '').trim();
     const rows = searchDrugs(db, term).map((d) => {
-      const { unitShare } = lineShare(d, 1, loadingOf(req));
+      const { unitShare } = lineShare(d, 1, 0); // كتالوج عام: مفيش مشترك، فمفيش تحمّل
       return { ...d, unitShare, packLabel: packLabel(d) };
     });
     res.render('pharmacy/drugs', {
@@ -86,7 +87,8 @@ export default function pharmacyRoutes(db) {
     const term = String(req.query.q || '').trim();
     const member = code ? findMember(db, code) : null;
     const auths = member ? activeAuths(db, member.id) : [];
-    const drugs = searchDrugs(db, term).map((d) => ({ ...d, unitShare: lineShare(d, 1, member ? Number(member.drug_loading_bps || 0) : 0).unitShare, packLabel: packLabel(d), pack: computePack(d, { dosePerIntake: 1, timesPerDay: 1, days: 1 }) }));
+    const memberCopayBps = copayOf(db, member);
+    const drugs = searchDrugs(db, term).map((d) => ({ ...d, unitShare: lineShare(d, 1, memberCopayBps).unitShare, copayBps: memberCopayBps, packLabel: packLabel(d), pack: computePack(d, { dosePerIntake: 1, timesPerDay: 1, days: 1 }) }));
     const recent = member
       ? q.all(db, `SELECT d.id, d.dispense_no, d.created_at, d.patient_share_piasters, p.name AS pharmacy_name,
                           GROUP_CONCAT(dr.trade_name, ', ' ORDER BY dr.trade_name) AS drugs

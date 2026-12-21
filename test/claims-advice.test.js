@@ -6,6 +6,7 @@ import { seed } from '../src/db/seed.js';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { claimPricingBrief, pricingAdviceText, providerBatchBrief, batchAdviceText } from '../src/lib/claims-advice.js';
+import { copayForClaim, adminFeeForClaim } from '../src/lib/claim-inputs.js';
 import { computeClaim } from '../src/lib/money.js';
 
 const PASSWORD = 'Pilot@12345';
@@ -88,12 +89,16 @@ test('مساعد الكليمز: مطالبة بدون فاتورة → «محت
     q.run(app.db, `UPDATE claims SET invoice_no = 'INV-TEST', invoice_amount_piasters = ? WHERE id = ?`, 410000, ins.lastId);
     const priced = claimPricingBrief(app.db, ins.lastId);
     assert.equal(priced.advice.verdict, 'price');
+    // الحساب في المساعد لازم يمشي على نفس مصدر الحساب الرسمي: تحمّل البرنامج + عقد المقدم
+    const copayBps = copayForClaim(app.db, member.id, priced.claim.category);
+    const fee = adminFeeForClaim(app.db, hospital.id, priced.claim.admin_fee_bps);
     const expected = computeClaim({
       invoicePiasters: 410000,
       contractPricePiasters: Number(priced.price.unitPrice),
-      patientShareBps: priced.claim.patient_share_bps,
+      patientShareBps: copayBps,
       patientShareCapPiasters: priced.claim.patient_share_cap_piasters,
-      adminFeeBps: priced.claim.admin_fee_bps,
+      adminFeeBps: fee.bps,
+      adminFeeBase: fee.base,
     });
     assert.equal(priced.estimate.netPayable, expected.netPayable);
     assert.equal(priced.estimate.patientShare, expected.patientShare);

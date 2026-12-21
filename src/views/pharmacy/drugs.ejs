@@ -33,7 +33,7 @@
           <td><small><%= d.packLabel %></small></td>
           <td class="num"><%= formatEGP(d.public_price_piasters) %></td>
           <% if (canSeeCost) { %><td class="num"><%= formatEGP(d.contract_price_piasters) %></td><% } %>
-          <td class="num"><%= formatPct(d.patient_share_bps) %></td>
+          <td class="num"><%= d.copayBps !== undefined ? formatPct(d.copayBps) : '—' %></td>
           <td class="num"><%= d.patient_share_cap_piasters === null ? 'None' : formatEGP(d.patient_share_cap_piasters) %></td>
           <td class="num"><%= formatEGP(d.unitShare) %></td>
         </tr>

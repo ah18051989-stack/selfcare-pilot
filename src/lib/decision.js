@@ -4,6 +4,7 @@
 import { q } from '../db/index.js';
 import { copayBpsForService } from './program-limits.js';
 import { computeClaim, formatEGP, formatPct } from './money.js';
+import { copayForClaim, adminFeeForClaim } from './claim-inputs.js';
 import { effectivePrice, PRICE_SOURCE_LABEL } from './pricing.js';
 import { authState, authStateLabel } from './preauth.js';
 
@@ -68,12 +69,15 @@ export function decisionBrief(db, requestId) {
   if (!request) return null;
 
   const price = effectivePrice(db, request.provider_id, request.service_id, request.contract_price_piasters);
+  const copayBps = copayForClaim(db, request.member_id, request.category);
+  const fee = adminFeeForClaim(db, request.provider_id, request.admin_fee_bps);
   const estimate = computeClaim({
     invoicePiasters: request.estimated_amount_piasters,
     contractPricePiasters: request.request_price_piasters,
-    patientShareBps: copayBpsForService(db, request.member_id, { category: request.category }),
+    patientShareBps: copayBps,
     patientShareCapPiasters: request.patient_share_cap_piasters,
-    adminFeeBps: request.admin_fee_bps,
+    adminFeeBps: fee.bps,
+    adminFeeBase: fee.base,
   });
 
   const auths = coveringAuths(db, {
@@ -171,7 +175,7 @@ export function decisionBrief(db, requestId) {
 
   reasons.push({
     text: `Estimated patient share ${formatEGP(estimate.patientShare)}${estimate.capped ? ' (capped at the share cap)' : ''}, and estimated net payable ${formatEGP(estimate.netPayable)}.`,
-    source: `Share rate ${formatPct(request.patient_share_bps)} and admin fee ${formatPct(request.admin_fee_bps)}`,
+    source: `Share rate ${formatPct(copayBps)} (member program) and admin fee ${formatPct(fee.bps)} (provider contract)`,
     tone: 'info',
   });
 

@@ -9,6 +9,7 @@ import { effectivePrice, providerScope, PROVIDER_TYPES } from '../lib/pricing.js
 import { DOC_TYPES } from './documents.js';
 import { findApplicable, consumeAuth, createClaimForRequest } from '../lib/preauth.js';
 import { text, id, HttpError } from '../lib/validate.js';
+import { copayForClaim, adminFeeForClaim } from '../lib/claim-inputs.js';
 import { requirePerm, can } from '../lib/perms.js';
 import { decisionBrief, adviceText } from '../lib/decision.js';
 import { claimPricingBrief, pricingAdviceText, providerBatchBrief, batchAdviceText } from '../lib/claims-advice.js';
@@ -423,12 +424,15 @@ export default function assistantRoutes(db) {
     const amount = parseAmountToPiasters(amountRaw);
     if (!amount) throw new HttpError(400, 'The estimated amount is not valid.');
     const price = effectivePrice(db, provider.id, service.id, service.contract_price_piasters);
+    const copayBps = copayForClaim(db, user.id, service.category);
+    const fee = adminFeeForClaim(db, provider.id, service.admin_fee_bps);
     const estimate = computeClaim({
       invoicePiasters: amount,
       contractPricePiasters: price.price,
-      patientShareBps: service.patient_share_bps,
+      patientShareBps: copayBps,
       patientShareCapPiasters: service.patient_share_cap_piasters,
-      adminFeeBps: service.admin_fee_bps,
+      adminFeeBps: fee.bps,
+      adminFeeBase: fee.base,
     });
     const preAuth = findApplicable(db, {
       memberId: user.id, serviceId: service.id, providerId: provider.id, amountPiasters: amount,

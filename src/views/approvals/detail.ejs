@@ -74,7 +74,7 @@
           <%= priceSourceLabel(priceSource) %>
         </span>
       </dd>
-      <dt><%= t('approvals_detail.service_share_rate') %></dt><dd><%= formatPct(request.patient_share_bps) %></dd>
+      <dt><%= t('approvals_detail.service_share_rate') %></dt><dd><%= formatPct(copayBps) %></dd>
       <dt><%= t('approvals_detail.share_cap_for_this_document') %></dt><dd><%= request.patient_share_cap_piasters === null ? 'No cap' : formatEGP(request.patient_share_cap_piasters) %></dd>
     </dl>
     <h3 style="margin-top:1rem"><%= t('approvals_detail.medical_recommendation') %></h3>
@@ -88,9 +88,9 @@
         <tr><td><%= t('approvals_list.estimated_amount') %></td><td class="num"><%= formatEGP(request.estimated_amount_piasters) %></td></tr>
         <tr><td><%= t('approvals_detail.amount_calculated_on_the_provider_price_') %></td><td class="num"><%= formatEGP(estimate.billable) %></td></tr>
         <tr><td><%= t('approvals_detail.contract_discount_above_the_price') %></td><td class="num"><%= formatEGP(estimate.discount) %></td></tr>
-        <tr><td><%= t('ui.admin_fee') %><%= formatPct(request.admin_fee_bps) %>)</td><td class="num"><%= formatEGP(estimate.adminFee) %></td></tr>
+        <tr><td><%= t('ui.admin_fee') %><%= formatPct(adminFeeBps) %>)</td><td class="num"><%= formatEGP(estimate.adminFee) %></td></tr>
         <tr>
-          <td><%= t('ui.patient_share_open') %><%= formatPct(request.patient_share_bps) %><% if (request.patient_share_cap_piasters !== null) { %> — capped at <%= formatEGP(request.patient_share_cap_piasters) %><% } %>)</td>
+          <td><%= t('ui.patient_share_open') %><%= formatPct(copayBps) %><% if (request.patient_share_cap_piasters !== null) { %> — capped at <%= formatEGP(request.patient_share_cap_piasters) %><% } %>)</td>
           <td class="num"><%= formatEGP(estimate.patientShare) %><%= estimate.capped ? ' (at the cap)' : '' %></td>
         </tr>
         <tr class="total"><td><%= t('approvals_detail.estimated_net_payable') %></td><td class="num"><%= formatEGP(estimate.netPayable) %></td></tr>
