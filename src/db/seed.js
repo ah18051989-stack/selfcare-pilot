@@ -8,6 +8,7 @@ import { loadConfig } from '../config.js';
 import { dispenseDrugs } from '../lib/dispense.js';
 import { loadIcd10 } from './icd10.js';
 import { copayBpsForService } from '../lib/program-limits.js';
+import { seedDemoVolume } from './seed-demo.js';
 
 const iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 const daysAgo = (n, hour = 10, minute = 0) => {
@@ -601,6 +602,9 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       q.run(db, 'INSERT INTO notifications (user_id, title, body, link, created_at) VALUES (?,?,?,?,?)',
         userId, title, body, link, daysAgo(1, 9));
     }
+
+    // ===== توسيع البيانات: شركات ووثائق وبرامج ومشتركين وحالات كفاية =====
+    seedDemoVolume(db, { uid, pid, sid, priceOf, daysAgo, year, hash, policyId, programId });
 
     q.run(db, 'INSERT INTO audit_events (actor_id, action, entity, details, created_at) VALUES (?,?,?,?,?)',
       uid.admin, 'seed.loaded', 'system', JSON.stringify({ note: 'Demo data for the pilot' }), daysAgo(30, 8));

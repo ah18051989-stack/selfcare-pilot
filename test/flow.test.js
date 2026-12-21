@@ -93,18 +93,25 @@ const newRequest = (client, { serviceId, providerId, amount, rec = 'توصية �
     estimated_amount: String(amount),
   });
 
-test('البذور: 10 مستخدمين (منهم الحساب الرئيسي)، 8 مقدمي خدمة، 8 خدمات، 16 طلب، 10 مطالبات', async () => {
+test('البذور: بيانات تجريبية واسعة (شركتين، 3 وثائق، 4 برامج، مشتركين ومقدمين وطلبات ومطالبات)', async () => {
   const app = await boot();
   try {
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c, 10);
+    assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM users').c >= 10);
     assert.ok(q.get(app.db, "SELECT COUNT(*) AS c FROM users WHERE email = 'ahmed@demo.local' AND role = 'admin'").c === 1,
       'the primary admin account must exist');
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers').c, 8);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers WHERE type = ?', 'doctor').c, 2);
+    assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM companies').c >= 2, 'شركتين على الأقل');
+    assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM policies').c >= 3, '3 وثائق على الأقل');
+    assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM policy_programs').c >= 4, '4 برامج على الأقل');
+    assert.ok(q.get(app.db, "SELECT COUNT(*) AS c FROM users WHERE role = 'member'").c >= 25, '25 مشترك على الأقل');
+    assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers').c >= 10, '10 مقدمين على الأقل');
+    assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM providers WHERE type = ?', 'doctor').c >= 2);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM users WHERE role = ?', 'provider').c, 4);
     assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services').c, 12);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, 16);
-    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c, 10);
+    assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c >= 60, '60 موافقة على الأقل');
+    assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims').c >= 40, '40 مطالبة على الأقل');
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM claims WHERE invoice_no IS NULL').c, 0, 'مفيش مطالبة بدون رقم فاتورة');
+    assert.equal(q.get(app.db, "SELECT COUNT(*) AS c FROM users WHERE role = 'member' AND program_id IS NULL").c, 0, 'كل مشترك على برنامج');
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM services WHERE patient_share_bps > 0').c, 0, 'مفيش تحمّل مسجل على الخدمة');
     assert.ok(q.get(app.db, 'SELECT COUNT(*) AS c FROM price_list_items').c >= 10);
     const statuses = q.all(app.db, 'SELECT DISTINCT status FROM approval_requests').map((r) => r.status).sort();
     assert.deepEqual(statuses, ['approved', 'documents_requested', 'pending', 'rejected']);
@@ -584,7 +591,7 @@ test('الدفع: دفعة مجمعة بتسدد مطالبات مقدم خدم�
   const app = await boot();
   try {
     const clinic = q.get(app.db, "SELECT * FROM providers WHERE type = 'clinic'");
-    const openClaims = q.all(app.db, "SELECT * FROM claims WHERE provider_id = ? AND status IN ('calculated','partially_paid') AND net_payable_piasters > paid_piasters", clinic.id);
+    const openClaims = q.all(app.db, "SELECT * FROM claims WHERE provider_id = ? AND status IN ('calculated','partially_paid') AND net_payable_piasters > paid_piasters AND invoice_no IS NOT NULL", clinic.id);
     assert.ok(openClaims.length >= 1);
     openClaims.forEach((c) => confirmService(app.db, c.approval_request_id));
 
