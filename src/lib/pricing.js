@@ -46,21 +46,54 @@ export const PRICE_SOURCE_LABEL = {
   contract: 'General contract price',
 };
 
-// A provider price list: every available service at its effective price and source
+// الفئات اللي بيقدمها كل نوع مقدم خدمة: عليها بتتبني قائمة أسعاره
+export const CATEGORIES_BY_TYPE = {
+  hospital: ['Outpatient clinics', 'Labs', 'Imaging', 'Surgery', 'Drugs', 'Physiotherapy', 'Immunology'],
+  clinic: ['Outpatient clinics', 'Labs', 'Imaging', 'Physiotherapy'],
+  doctor: ['Outpatient clinics'],
+  lab: ['Labs'],
+  scan: ['Imaging'],
+  pharmacy: ['Drugs'],
+};
+
+// الفئات المسموحة لمقدم خدمة: نوعه + تخصصه (مركز أسنان بياخد الأسنان)
+export function allowedCategories(provider) {
+  const base = [...(CATEGORIES_BY_TYPE[String(provider && provider.type)] || [])];
+  const specialty = String((provider && provider.specialty) || '').toLowerCase();
+  if (specialty.includes('dent') || specialty.includes('أسنان') || specialty.includes('اسنان')) base.push('Dental');
+  return base;
+}
+
+// مركز أسنان؟ خدمات الأسنان بتظهر عند مراكز الأسنان بس
+export const isDentalProvider = (provider) => {
+  const specialty = String((provider && provider.specialty) || '').toLowerCase();
+  return specialty.includes('dent') || specialty.includes('أسنان') || specialty.includes('اسنان');
+};
+
+// خدمة مسموحة لمقدم الخدمة؟ لازم تكون على برايس ليسته هو نفسه
+export function serviceAllowedForProvider(db, provider, service) {
+  if (!provider || !service) return false;
+  if (String(service.category) === 'Dental' && !isDentalProvider(provider)) return false;
+  return Boolean(priceRow(db, provider.id, service.id));
+}
+
+// A provider price list: only the services on his own list, at his own price
 export function priceListFor(db, providerId) {
+  const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', providerId);
   const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
-  return services.map((s) => {
-    const eff = effectivePrice(db, providerId, s.id, s.contract_price_piasters);
-    const own = eff.source === 'provider' ? eff.item : null;
-    return {
-      service: s,
-      price: eff.price,
-      source: eff.source,
-      item: eff.item,
-      own: Boolean(own),
-      diff: eff.price - Number(s.contract_price_piasters),
-    };
-  });
+  return services
+    .filter((s) => !(String(s.category) === 'Dental' && !isDentalProvider(provider)))
+    .map((s) => {
+      const own = priceRow(db, providerId, s.id);
+      return {
+        service: s,
+        price: own ? Number(own.price_piasters) : Number(s.contract_price_piasters),
+        source: own ? 'provider' : 'none',
+        item: own || null,
+        own: Boolean(own),
+        diff: (own ? Number(own.price_piasters) : Number(s.contract_price_piasters)) - Number(s.contract_price_piasters),
+      };
+    });
 }
 
 // Price map for forms: { serviceId: { providerId: piasters } }

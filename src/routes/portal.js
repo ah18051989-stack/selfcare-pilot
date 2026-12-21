@@ -4,7 +4,7 @@ import { requireProvider, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
 import { resolveDiagnosisCode } from '../db/icd10.js';
 import { assertServiceAllowed } from '../lib/policies.js';
-import { providerScope, priceListFor, effectivePrice, PROVIDER_TYPES, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
+import { providerScope, priceListFor, effectivePrice, serviceAllowedForProvider, PROVIDER_TYPES, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { id, text, HttpError } from '../lib/validate.js';
 import { parseAmountToPiasters, computeClaim, formatEGP } from '../lib/money.js';
 import { nowIso } from '../lib/dates.js';
@@ -186,6 +186,10 @@ export default function portalRoutes(db) {
     }
 
     const service = q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', serviceId);
+    // مقدم الخدمة بيعمل الخدمات اللي في برايس ليسته هو بس، وخدمات الأسنان لمراكز الأسنان
+    if (!service || !serviceAllowedForProvider(db, provider, service)) {
+      throw new HttpError(409, 'الخدمة دي مش على قائمة أسعارك، فمش ممكن تطلبها.');
+    }
     if (!service) return render('Service is not available.');
     // Policy gates for the member this request is raised for
     const memberRow = q.get(db, 'SELECT * FROM users WHERE id = ?', memberId);

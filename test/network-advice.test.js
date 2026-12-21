@@ -122,8 +122,10 @@ test('مساعد الشبكة: مراجعة أسعار مقدم بتفصل ال�
     assert.ok(hospitalBrief.comparisons.every((c) => c.position.row.hasOwnPrice));
 
     const pharmacy = q.get(app.db, "SELECT * FROM providers WHERE type = 'pharmacy'");
+    // الصيدلية بقى لها قائمة أسعار في البذور، فبنشيلها هنا عشان نختبر حالة «مفيش سعر خاص»
+    q.run(app.db, 'DELETE FROM price_list_items WHERE provider_id = ?', pharmacy.id);
     const pharmacyBrief = providerNetworkBrief(app.db, pharmacy.id);
-  assert.ok(pharmacyBrief.gaps.length >= 5, 'the pharmacy has no own prices');
+  assert.ok(pharmacyBrief.gaps.length >= 1, 'the pharmacy has no own prices for the drugs it carries');
     assert.ok(pharmacyBrief.gaps.every((g) => g.min && g.min.provider));
   assert.ok(pharmacyBrief.reasons.some((r) => r.text.includes('have no own price')));
   assert.ok(providerNetworkText(pharmacyBrief).includes('[source:'));

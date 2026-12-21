@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { q, tx, isEmpty, openDb, migrate, wipeTables } from './index.js';
 import { computeClaim } from '../lib/money.js';
+import { allowedCategories } from '../lib/pricing.js';
 import { loadConfig } from '../config.js';
 import { dispenseDrugs } from '../lib/dispense.js';
 import { loadIcd10 } from './icd10.js';
@@ -49,6 +50,8 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['drOrtho', 'Dr. Ahmed Samir', 'doctor', 'Cairo', 'hospital', 'Consultant orthopedic surgeon'],
       ['drInternal', 'Dr. Mona Fathy', 'doctor', 'Cairo', 'hospital', 'Consultant internal medicine'],
       ['pharmacy', 'Nile Pharmacies — Maadi branch', 'pharmacy', 'Cairo', null, null],
+      // مركز أسنان: خدمات الأسنان بتظهر عنده هو بس
+      ['dental', 'Cairo Dental Centre', 'clinic', 'Cairo', null, 'Dentistry'],
     ];
     // ===== Specialties (fixed list) =====
     const specialties = [
@@ -139,6 +142,17 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
     q.run(db, "UPDATE users SET policy_id = ?, program_id = ?, gender = 'male' WHERE id = ?", policyId, programId, uid.member);
     q.run(db, "UPDATE users SET policy_id = ? WHERE id = ?", policyId, uid['policy@demo.local']);
 
+    // ===== قوائم أسعار المقدمين: كل مقدم على الفئات اللي بيقدمها بس =====
+    // (المستشفى: عيادات/تحاليل/أشعة/عمليات/أدوية/علاج طبيعي — المعمل: تحاليل — الأشعة: أشعة — الصيدلية: أدوية)
+    const priceByType = {
+      hospital: ['Outpatient clinics', 'Labs', 'Imaging', 'Surgery', 'Drugs', 'Physiotherapy'],
+      clinic: ['Outpatient clinics', 'Labs', 'Imaging', 'Physiotherapy'],
+      doctor: ['Outpatient clinics'],
+      lab: ['Labs'],
+      scan: ['Imaging'],
+      pharmacy: ['Drugs'],
+    };
+
     // ===== Services =====
     // [code, name, category, contract_price, share%, cap, admin%]
     const services = [
@@ -205,18 +219,28 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
       ['drOrtho', 'DENT-RCT', 265000],
       ['drOrtho', 'DENT-CROWN', 315000],
       ['lab', 'LAB-CBC', 14000],
-      ['lab', 'DRUG-30', 88000],
       ['scan', 'RAD-MRI', 340000],
-      ['scan', 'LAB-CBC', 15000],
-      ['scan', 'CONSULT-01', 45000],
     ];
     const priceOf = (providerKey, code) => {
       const hit = priceSeed.find((p) => p[0] === providerKey && p[1] === code);
       return hit ? hit[2] : serviceByCode[code].contract_price_piasters;
     };
-    for (const [providerKey, code, price] of priceSeed) {
-      q.run(db, `INSERT INTO price_list_items (provider_id, service_id, price_piasters, updated_by, updated_at)
-                 VALUES (?,?,?,?,?)`, pid[providerKey], sid[code], price, uid.admin, daysAgo(20, 10));
+    // قائمة أسعار كل مقدم: كل خدمة في الفئات اللي بيقدمها، بسعر التعاقد، مع الأسعار المخصوصة اللي فوق
+    const allProviders = q.all(db, 'SELECT id, type, specialty FROM providers');
+    for (const provider of allProviders) {
+      const categories = allowedCategories(provider);
+      for (const service of q.all(db, 'SELECT id, code, category, contract_price_piasters FROM services WHERE active = 1')) {
+        if (!categories.includes(String(service.category))) continue;
+        const custom = priceSeed.find((row) => Number(pid[row[0]]) === Number(provider.id) && row[1] === service.code);
+        const price = custom ? custom[2] : Number(service.contract_price_piasters);
+        const exists = q.get(db, 'SELECT id FROM price_list_items WHERE provider_id = ? AND service_id = ?', provider.id, service.id);
+        if (exists) {
+          q.run(db, 'UPDATE price_list_items SET price_piasters = ?, active = 1, updated_at = ? WHERE id = ?', price, daysAgo(20, 10), exists.id);
+        } else {
+          q.run(db, `INSERT INTO price_list_items (provider_id, service_id, price_piasters, updated_by, updated_at)
+                     VALUES (?,?,?,?,?)`, provider.id, service.id, price, uid.admin, daysAgo(20, 10));
+        }
+      }
     }
 
     // ===== Approval requests =====

@@ -2,6 +2,7 @@
 // providers, and flags services with no provider-specific price (billed at the contract price).
 // It only suggests and shows sources — any change to prices or the dictionary is the human\'s.
 import { q } from '../db/index.js';
+import { allowedCategories } from './pricing.js';
 import { formatEGP } from './money.js';
 import { effectivePrice, PRICE_SOURCE_LABEL, PROVIDER_TYPES } from './pricing.js';
 
@@ -231,9 +232,12 @@ export function providerNetworkBrief(db, providerId) {
   const provider = q.get(db, 'SELECT * FROM providers WHERE id = ?', providerId);
   if (!provider) return null;
   const services = q.all(db, 'SELECT * FROM services WHERE active = 1 ORDER BY category, name');
+  // الخدمات اللي مش من فئات المقدم (زي الأسنان عند مستشفى) مش فجوة سعر — هو مش بيقدمها أصلاً
+  const categories = allowedCategories(provider);
   const comparisons = [];
   const gaps = [];
   for (const s of services) {
+    if (!categories.includes(String(s.category))) continue;
     const brief = serviceComparison(db, s.id);
     if (!brief) continue;
     const position = providerPosition(brief, providerId);
