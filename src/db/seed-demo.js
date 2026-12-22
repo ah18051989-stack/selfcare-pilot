@@ -156,8 +156,10 @@ export function seedDemoVolume(db, ctx) {
     // دورة الخدمة: المطالبة معناها الخدمة اتعملت، فنسجل استلام/بدء/تسليم مقدم الخدمة وتأكيد المشترك
     // التواريخ بتتحسب من تاريخ إنشاء الطلب نفسه، فتكون بالترتيب: طلب ← استلام ← بدء ← تسليم ← تأكيد
     const provUser = q.get(db, "SELECT id FROM users WHERE role = 'provider' AND provider_id = ? ORDER BY id LIMIT 1", provider.id);
-    const reqRow = q.get(db, 'SELECT created_at FROM approval_requests WHERE id = ?', request.id);
-    const baseMs = reqRow && reqRow.created_at ? new Date(reqRow.created_at).getTime() : new Date(iso(day, 9)).getTime();
+    const reqRow = q.get(db, 'SELECT created_at, decided_at FROM approval_requests WHERE id = ?', request.id);
+    // البداية من تاريخ الموافقة (أو إنشاء الطلب لو لسه)، عشان الاستلام ميجيش قبل الموافقة
+    const baseIso = (reqRow && (reqRow.decided_at || reqRow.created_at)) || iso(day, 9);
+    const baseMs = new Date(baseIso).getTime();
     const plusH = (h) => new Date(baseMs + h * HOUR).toISOString();
     const receivedAt = plusH(2), startedAt = plusH(3), deliveredAt = plusH(26), confirmedAt = plusH(27);
     q.run(db, `UPDATE approval_requests SET received_at = ?, received_by = ?, started_at = ?, started_by = ?,
