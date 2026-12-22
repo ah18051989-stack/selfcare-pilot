@@ -271,7 +271,16 @@ export default function claimsRoutes(db) {
     res.render('claims/detail', {
       title: claim.claim_no, claim, payments, remaining, STATUS_LABEL, METHODS, diagnosisItem,
       brief: claimPricingBrief(db, cid),
-      dates: (() => { const pay = lastPaymentOf(db, cid); return lifecycleDates(db, 'claim', { ...claim, last_payment_at: pay ? pay.at : null, last_payment_by: pay ? pay.by : null }); })(),
+      dates: (() => {
+        const pay = lastPaymentOf(db, cid);
+        // تاريخ الخدمة على المطالبة = تاريخ الزيارة المرتبطة بالطلب (لو موجود)
+        const visit = q.get(db, `SELECT v.visit_date FROM approval_requests r JOIN visits v ON v.id = r.visit_id
+                                WHERE r.id = ?`, claim.approval_request_id);
+        return lifecycleDates(db, 'claim', {
+          ...claim, visit_date: visit ? visit.visit_date : null,
+          last_payment_at: pay ? pay.at : null, last_payment_by: pay ? pay.by : null,
+        });
+      })(),
       events: entityEvents(db, 'claim', cid),
       docs: docsFor(db, 'claim', cid),
       docEntity: { type: 'claim', id: cid, back: `/claims/${cid}` },
