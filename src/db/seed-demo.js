@@ -153,13 +153,28 @@ export function seedDemoVolume(db, ctx) {
     invoice, calc.billable, calc.billable, calc.discount, calc.adminFee, calc.patientShare,
     status === 'rejected' ? 0 : calc.netPayable, 0, rejectionReason, uid.claims, uid.claims, iso(day, 11),
     status === 'rejected' ? iso(day, 14) : null, status === 'rejected' ? uid.claims : null, iso(day, 11), iso(day, 11));
-    // دورة الخدمة: المطالبة معناها الخدمة اتعملت، فنسجل استلام/بدء/تسليم مقدم الخدمة وتأكيد المشترك بتواريخ تجريبية
+    // دورة الخدمة: المطالبة معناها الخدمة اتعملت، فنسجل استلام/بدء/تسليم مقدم الخدمة وتأكيد المشترك
+    // التواريخ بتتحسب من تاريخ إنشاء الطلب نفسه، فتكون بالترتيب: طلب ← استلام ← بدء ← تسليم ← تأكيد
     const provUser = q.get(db, "SELECT id FROM users WHERE role = 'provider' AND provider_id = ? ORDER BY id LIMIT 1", provider.id);
+    const reqRow = q.get(db, 'SELECT created_at FROM approval_requests WHERE id = ?', request.id);
+    const baseMs = reqRow && reqRow.created_at ? new Date(reqRow.created_at).getTime() : new Date(iso(day, 9)).getTime();
+    const plusH = (h) => new Date(baseMs + h * HOUR).toISOString();
+    const receivedAt = plusH(2), startedAt = plusH(3), deliveredAt = plusH(26), confirmedAt = plusH(27);
     q.run(db, `UPDATE approval_requests SET received_at = ?, received_by = ?, started_at = ?, started_by = ?,
                  delivered_at = ?, delivered_by = ?, member_confirmed_at = ?, member_confirmed_by = ?, updated_at = ?
                WHERE id = ?`,
-    iso(day, 10), provUser ? provUser.id : null, iso(day, 11), provUser ? provUser.id : null,
-    iso(day, 12), provUser ? provUser.id : null, iso(day, 13), member.id, iso(day, 13), request.id);
+    receivedAt, provUser ? provUser.id : null, startedAt, provUser ? provUser.id : null,
+    deliveredAt, provUser ? provUser.id : null, confirmedAt, member.id, confirmedAt, request.id);
+    // نفس الخطوات تتسجل في سجل التدقيق، عشان السجل يبان على الكيان نفسه
+    const ev = (actorId, action, entity, entityId, at) => q.run(db,
+      'INSERT INTO audit_events (actor_id, action, entity, entity_id, details, created_at) VALUES (?,?,?,?,?,?)',
+      actorId, action, entity, String(entityId), null, at);
+    ev(provUser ? provUser.id : null, 'service.received', 'approval_request', request.id, receivedAt);
+    ev(provUser ? provUser.id : null, 'service.started', 'approval_request', request.id, startedAt);
+    ev(provUser ? provUser.id : null, 'service.delivered', 'approval_request', request.id, deliveredAt);
+    ev(member.id, 'member.confirmed', 'approval_request', request.id, confirmedAt);
+    ev(uid.claims, 'claim.created', 'claim', r.lastId, iso(day, 11));
+    if (status !== 'received') ev(uid.claims, 'claim.calculated', 'claim', r.lastId, iso(day, 11));
     return { id: r.lastId, calc };
   };
 
