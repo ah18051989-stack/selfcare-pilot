@@ -48,7 +48,7 @@ class Client {
   json(path) { return this.raw(path).then((r) => JSON.parse(r.text)); }
 }
 
-test('the doctor finds a member by employee number or name, server-side, with company', async () => {
+test('the doctor finds a member by exact card number only, server-side, with company', async () => {
   const app = await boot();
   try {
     // 3 أعضاء إضافيين على نفس الوثيقة + واحد على وثيقة تانية + واحد مالوش وثيقة
@@ -76,19 +76,18 @@ test('the doctor finds a member by employee number or name, server-side, with co
     assert.equal(byCode.members[0].employee_no, 'NILE-2012');
     assert.equal(byCode.members[0].company_name, 'Nile Industries', 'the company comes back with the result');
 
-    // البحث بجزء من الرقم
+    // جزء من الرقم مابيرجعش حاجة كمان
     const byCodePart = await doc.json('/visits/members?q=2013');
-    assert.equal(byCodePart.members.length, 1);
-    assert.equal(byCodePart.members[0].employee_no, 'NILE-2013');
+    assert.equal(byCodePart.members.length, 0, 'partial card numbers return nothing');
 
-    // البحث بالاسم (عربي أو إنجليزي)
+    // البحث بالاسم ممنوع: لازم رقم الكارنية بالظبط
     const byName = await doc.json('/visits/members?q=' + encodeURIComponent('kareem'));
-    assert.equal(byName.members.length, 1);
-    assert.equal(byName.members[0].full_name, 'Kareem Adel');
+    assert.equal(byName.members.length, 0, 'name search returns nothing — card number only');
 
-    // البحث بيغطي كل المشمولين، مش اللي عندهم تعامل سابق مع الطبيب بس
-    const all = await doc.json('/visits/members?q=NILE-');
-    assert.equal(all.members.length, 3, 'every insured member in scope comes back, not only previous patients');
+    // رقم الكارنية بالكامل بيرجع المشترك حتى لو ماله تعامل سابق مع الطبيب
+    const one = await doc.json('/visits/members?q=NILE-2011');
+    assert.equal(one.members.length, 1, 'the exact card number returns the member');
+    assert.equal(one.members[0].employee_no, 'NILE-2011');
 
     // العضو اللي مالوش وثيقة مش في النطاق
     const uninsured = await doc.json('/visits/members?q=FREE-1');

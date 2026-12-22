@@ -266,21 +266,28 @@ test('بوابة مقدم الخدمة: المستشفى بتشوف أطباءه
 
     const hospitalClient = new Client(app.base);
     await hospitalClient.login('hospital@demo.local', PROVIDER_PASSWORD);
-    const list = await hospitalClient.get('/portal/requests?tab=all');
+    // مفيش موافقات افتراضيًا: لازم بحث برقم الكارنية
+    const emptyList = await hospitalClient.get('/portal/requests?tab=all');
+    assert.equal(emptyList.status, 200);
+    const anyReq = q.get(app.db, 'SELECT request_no FROM approval_requests WHERE provider_id = ? LIMIT 1', hospital.id);
+    assert.ok(!emptyList.text.includes(anyReq.request_no), 'no requests before a card number search');
+
+    const hospitalReq = q.get(app.db, `SELECT ar.request_no, u.employee_no FROM approval_requests ar JOIN users u ON u.id = ar.member_id WHERE ar.provider_id = ? LIMIT 1`, hospital.id);
+    const list = await hospitalClient.get('/portal/requests?tab=all&q=' + encodeURIComponent(hospitalReq.employee_no));
     assert.equal(list.status, 200);
-    // طلبات المستشفى نفسه + طلبات الطبيبين التابعين
-    const hospitalReq = q.get(app.db, 'SELECT request_no FROM approval_requests WHERE provider_id = ? LIMIT 1', hospital.id);
-    const orthoReq = q.get(app.db, 'SELECT request_no FROM approval_requests WHERE provider_id = ? LIMIT 1', ortho.id);
-    const internalReq = q.get(app.db, 'SELECT request_no FROM approval_requests WHERE provider_id = ? LIMIT 1', internal.id);
-    assert.ok(list.text.includes(hospitalReq.request_no));
-    assert.ok(list.text.includes(orthoReq.request_no));
-    assert.ok(list.text.includes(internalReq.request_no));
+    assert.ok(list.text.includes(hospitalReq.request_no), 'the searched member request shows');
+
+    // طلبات الطبيبين التابعين تظهر للمستشفى لو بحثت برقم كارنية مشتركهم
+    const orthoReq = q.get(app.db, `SELECT ar.request_no, u.employee_no FROM approval_requests ar JOIN users u ON u.id = ar.member_id WHERE ar.provider_id = ? LIMIT 1`, ortho.id);
+    const orthoListForHospital = await hospitalClient.get('/portal/requests?tab=all&q=' + encodeURIComponent(orthoReq.employee_no));
+    assert.ok(orthoListForHospital.text.includes(orthoReq.request_no), 'affiliated doctor requests are visible to the hospital');
 
     const orthoClient = new Client(app.base);
     await orthoClient.login('doctor.ortho@demo.local', PROVIDER_PASSWORD);
-    const orthoList = await orthoClient.get('/portal/requests?tab=all');
+    const orthoList = await orthoClient.get('/portal/requests?tab=all&q=' + encodeURIComponent(orthoReq.employee_no));
     assert.ok(orthoList.text.includes(orthoReq.request_no));
-    assert.ok(!orthoList.text.includes(hospitalReq.request_no));
+    const hospitalListForOrtho = await orthoClient.get('/portal/requests?tab=all&q=' + encodeURIComponent(hospitalReq.employee_no));
+    assert.ok(!hospitalListForOrtho.text.includes(hospitalReq.request_no), 'a doctor does not see the hospital request');
     // الطبيب مش بيشوف طلب مستشفى تاني حتى باللينك المباشر
     const hospitalRequestRow = q.get(app.db, 'SELECT id FROM approval_requests WHERE provider_id = ? LIMIT 1', hospital.id);
     const peek = await orthoClient.get(`/portal/requests/${hospitalRequestRow.id}`);

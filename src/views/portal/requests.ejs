@@ -7,6 +7,19 @@
   <a class="btn btn-primary" href="/portal/requests/new"><%= t('member_dashboard.new_approval_request') %></a>
 </div>
 
+<div class="card">
+  <form method="get" action="/portal/requests" class="filters" style="display:flex;gap:8px;align-items:center">
+    <input name="q" value="<%= card || '' %>" placeholder="<%= t('portal_requests.search_by_card_number') %>" maxlength="60" style="flex:1" dir="ltr">
+    <button class="btn btn-primary" type="submit"><%= t('ui.search') %></button>
+  </form>
+  <p class="hint"><%= t('portal_requests.member_requests_show_only_after_a_card_number_search') %></p>
+  <% if (searched && !member) { %>
+    <div class="empty"><%= t('portal_requests.no_member_with_this_card_number') %></div>
+  <% } else if (searched && member) { %>
+    <p class="muted small"><%= member.full_name %> — <span class="num"><%= member.employee_no %></span></p>
+  <% } %>
+</div>
+
 <%- include('../partials/approvals-tabs') %>
 
 <div class="grid cols-3">

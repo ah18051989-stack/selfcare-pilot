@@ -611,20 +611,13 @@ export function searchMembers(db, provider, term) {
   const clean = String(term || '').trim();
   if (clean.length < 2) return [];
   const pid = provider ? Number(provider.id) : 0;
-  const like = `%${clean.toLowerCase()}%`;
-  const prefix = `${clean.toLowerCase()}%`;
+  // قاعدة أحمد: المشترك بيظهر لمقدم الخدمة برقم الكارنية بالظبط بس — مفيش بحث بالاسم
   return q.all(db, `SELECT ${MEMBER_FIELDS} ${MEMBER_FROM}
     WHERE ${MEMBER_SCOPE}
-      AND (LOWER(COALESCE(u.employee_no, '')) LIKE ? OR LOWER(u.full_name) LIKE ?)
-    ORDER BY CASE
-        WHEN LOWER(COALESCE(u.employee_no, '')) = ? THEN 0
-        WHEN LOWER(COALESCE(u.employee_no, '')) LIKE ? THEN 1
-        WHEN LOWER(u.full_name) LIKE ? THEN 2
-        ELSE 3 END,
-      seen DESC, u.full_name
+      AND LOWER(COALESCE(u.employee_no, '')) = ?
+    ORDER BY seen DESC, u.full_name
     LIMIT ${MEMBER_SEARCH_LIMIT}`,
-  pid, pid, pid, pid, like, like,
-  clean.toLowerCase(), prefix, prefix);
+  pid, pid, pid, pid, clean.toLowerCase());
 }
 
 // عضو واحد جوه النطاق (للتحقق وقت الحفظ، من غير تحميل القائمة كلها)

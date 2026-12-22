@@ -35,19 +35,14 @@ const CLAIM_LABEL = {
 
 // ===== Members available to the provider =====
 // مفيش تحميل كل المشتركين: البحث على السيرفر بالكود الوظيفي أو الاسم، بحد أقصى 50 نتيجة
+// قاعدة أحمد: مفيش قائمة مشتركين مفتوحة، والمشترك بيظهر برقم الكارنية بالظبط بس
 const searchMembersLimited = (db, term) => {
   const clean = String(term || '').trim().slice(0, 60);
-  // من غير بحث: أول 50 مشترك بس (مفيش تحميل كامل)، ومع البحث النتائج محدودة برضه
-  if (clean.length < 2) {
-    return q.all(db, `SELECT id, full_name, employee_no FROM users
-                      WHERE role = 'member' AND active = 1 ORDER BY full_name LIMIT 50`);
-  }
-  const like = `%${clean.toLowerCase()}%`;
+  if (!clean) return [];
   return q.all(db, `SELECT id, full_name, employee_no FROM users
                     WHERE role = 'member' AND active = 1
-                      AND (LOWER(COALESCE(employee_no, '')) LIKE ? OR LOWER(full_name) LIKE ?)
-                    ORDER BY CASE WHEN LOWER(COALESCE(employee_no, '')) = ? THEN 0 ELSE 1 END, full_name
-                    LIMIT 50`, like, like, clean.toLowerCase());
+                      AND LOWER(COALESCE(employee_no, '')) = ?
+                    ORDER BY full_name LIMIT 5`, clean.toLowerCase());
 };
 
 // A doctor's members are those with a request, claim or appointment with them
@@ -196,11 +191,17 @@ export default function portalRoutes(db) {
       return render(err.message);
     }
 
-    const member = members.find((m) => Number(m.id) === Number(memberId));
-    if (!member) {
-      return render(provider.type === 'doctor'
-        ? 'This member is not one of yours. A doctor raises requests for members with a request or appointment with them.'
-        : 'Member not found.');
+    // التحقق من المشترك مباشرة بالمعرّف (مش من نتيجة البحث)، عشان الإنشاء ما يعتمدش على البحث
+    const member = q.get(db, "SELECT id, full_name, employee_no, policy_id, program_id, active FROM users WHERE id = ? AND role = 'member'", memberId);
+    if (!member) return render('Member not found.');
+    if (provider.type === 'doctor') {
+      const linked = q.get(db, `SELECT 1 AS ok FROM approval_requests WHERE member_id = ? AND provider_id = ?
+        UNION SELECT 1 FROM claims WHERE member_id = ? AND provider_id = ?
+        UNION SELECT 1 FROM appointments WHERE member_id = ? AND provider_id = ? LIMIT 1`,
+      member.id, provider.id, member.id, provider.id, member.id, provider.id);
+      if (!linked) {
+        return render('This member is not one of yours. A doctor raises requests for members with a request or appointment with them.');
+      }
     }
 
     const service = q.get(db, 'SELECT * FROM services WHERE id = ? AND active = 1', serviceId);
@@ -342,7 +343,12 @@ export default function portalRoutes(db) {
     // نطاق مقدم الخدمة: اللي تحت التنفيذ، والمنفذ اللي لسه متقفلش في مطالبة مجمعة
     const scopeWhere = "(ar.delivered_at IS NULL OR c.batch_id IS NULL)";
     const m = marks(scope);
-    const rows = q.all(db, `SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, s.code AS service_code,
+    // قاعدة أحمد: مفيش موافقات بتظهر افتراضيًا — لازم بحث برقم الكارنية بالظبط
+    const card = String(req.query.q || '').trim().slice(0, 60);
+    const member = card
+      ? q.get(db, "SELECT id, full_name, employee_no FROM users WHERE role = 'member' AND LOWER(COALESCE(employee_no, '')) = ? LIMIT 1", card.toLowerCase())
+      : null;
+    const rows = !card || !member ? [] : q.all(db, `SELECT ar.*, ar.service_code AS svc_code, s.name AS service_name, s.code AS service_code,
                                    m.full_name AS member_name, m.employee_no, p.name AS provider_name,
                                    c.claim_no
                             FROM approval_requests ar
@@ -350,17 +356,18 @@ export default function portalRoutes(db) {
                             JOIN users m ON m.id = ar.member_id
                             JOIN providers p ON p.id = ar.provider_id
                             LEFT JOIN claims c ON c.approval_request_id = ar.id
-                            WHERE ar.provider_id IN (${m}) AND ${where} AND ${scopeWhere}
+                            WHERE ar.provider_id IN (${m}) AND ${where} AND ${scopeWhere} AND ar.member_id = ?
                             ORDER BY CASE WHEN ar.status IN ('pending','documents_requested') THEN 0 ELSE 1 END,
                                      ar.created_at DESC, ar.id DESC
-                            LIMIT 200`, ...scope);
+                            LIMIT 200`, ...scope, member.id);
     const counts = q.get(db, `SELECT
         SUM(CASE WHEN status IN ('pending','documents_requested') THEN 1 ELSE 0 END) AS open_count,
         SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
         FROM approval_requests WHERE provider_id IN (${m})`, ...scope);
     res.render('portal/requests', {
-      title: 'Approval requests', provider, rows, tab, counts: counts || {}, STATUS_LABEL,
+      title: 'Approval requests', provider, rows, tab, card, member, searched: Boolean(card),
+      counts: counts || {}, STATUS_LABEL,
       tabLinks: { requests: '/portal/requests', preauth: '/preauth' }, activeTab: 'requests',
     });
   });
