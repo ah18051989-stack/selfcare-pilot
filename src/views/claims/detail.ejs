@@ -66,13 +66,24 @@
       <dt><%= t('approvals_detail.diagnosis_code') %></dt><dd><%= claim.diagnosis_code || "—" %><% if (diagnosisItem) { %> — <%= diagnosisItem.name_en %><% } %></dd>
       <dt><%= t('claims_detail.coverage') %></dt><dd><%= claim.coverage === "free_follow_up" ? "Free follow-up" : "Chargeable" %></dd>
       <dt><%= t('approvals_detail.medical_recommendation') %></dt><dd style="font-weight:400"><%= claim.medical_recommendation %></dd>
-      <dt><%= t('claims_detail.estimated_amount_at_approval') %></dt><dd class="num"><%= formatEGP(claim.estimated_amount_piasters) %></dd>
       <dt><%= t('claims_list.invoice_no') %></dt><dd class="num"><%= claim.invoice_no || '—' %></dd>
-      <dt><%= t('claims_list.invoice_amount') %></dt><dd class="num"><%= claim.invoice_amount_piasters ? formatEGP(claim.invoice_amount_piasters) : '—' %></dd>
-      <dt><%= t('claims_detail.list_price_used') %></dt><dd class="num"><%= formatEGP(claim.contract_price_piasters) %></dd>
       <dt><%= t('claims_detail.priced_by') %></dt><dd><%= claim.calculated_by_name || '—' %><% if (claim.calculated_at) { %> — <span class="num"><%= formatDateTime(claim.calculated_at) %></span><% } %></dd>
       <% if (claim.rejection_reason) { %><dt><%= t('claims_detail.rejection_reason') %></dt><dd><%= claim.rejection_reason %></dd><% } %>
     </dl>
+  </div>
+
+  <div class="card">
+    <h2><%= t('claims_detail.binding_amount') %></h2>
+    <p class="stat"><span class="value"><%= formatEGP(claim.billable_piasters || 0) %></span></p>
+    <p class="hint"><%= t('claims_detail.binding_amount_hint') %></p>
+    <details style="margin-top:8px">
+      <summary class="muted small"><%= t('claims_detail.reference_numbers') %></summary>
+      <dl class="kv" style="margin-top:8px">
+        <dt><%= t('claims_detail.estimated_amount_at_approval') %></dt><dd class="num"><%= formatEGP(claim.estimated_amount_piasters) %></dd>
+        <dt><%= t('claims_list.invoice_amount') %></dt><dd class="num"><%= claim.invoice_amount_piasters ? formatEGP(claim.invoice_amount_piasters) : '—' %></dd>
+        <dt><%= t('claims_detail.list_price_used') %></dt><dd class="num"><%= formatEGP(claim.contract_price_piasters) %></dd>
+      </dl>
+    </details>
   </div>
 
   <div class="card">

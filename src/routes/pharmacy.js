@@ -151,7 +151,15 @@ export default function pharmacyRoutes(db) {
     }
 
     const preAuthId = req.body.pre_auth_id ? id(req.body.pre_auth_id, { field: 'pre-approval' }) : null;
-    const note = String(req.body.note || '').trim().slice(0, 300) || null;
+    let note = String(req.body.note || '').trim().slice(0, 300) || null;
+    // مفيش صرف من غير سند: موافقة مسبقة، أو رقم روشتة مكتوب
+    if (!preAuthId) {
+      const prescription = String(req.body.prescription_no || '').trim().slice(0, 60);
+      if (!prescription) {
+        return back(msgFor(req)('A dispense needs either an active pre-approval or a prescription number.'), 409);
+      }
+      note = `روشتة ${prescription}${note ? ' — ' + note : ''}`;
+    }
 
     // Recent dispense warning for the same drug (allowed after confirmation)
     const warnings = [];

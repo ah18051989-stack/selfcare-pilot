@@ -633,6 +633,9 @@ test('مقدم الخدمة: بيعمل طلب موافقة حقيقي بيظه�
     assert.equal(form.status, 200);
     assert.ok(form.text.includes('Request rules'));
 
+    // حد المرات بقى منع: ندي استثناء معتمد عشان الطلب يمشي
+    q.run(app.db, `INSERT INTO policy_exceptions (policy_id, member_id, service_id, amount_piasters, status, reason, created_at)
+      VALUES (?,?,?,?, 'approved', 'استثناء تجريبي للرنين', ?)`, member.policy_id, member.id, service.id, 400000, new Date().toISOString());
     const before = q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c;
     const made = await provider.post('/portal/requests', {
       member_id: String(member.id),
@@ -747,7 +750,7 @@ test('مقدم الخدمة: الطبيب بيعمل طلبات لمشتركيه
   } finally { await app.close(); }
 });
 
-test('مقدم الخدمة: تجاوز الحد السنوي بيتسجل كتنبيه في الطلب', async () => {
+test('مقدم الخدمة: تجاوز الحد السنوي بيمنع إنشاء الطلب (منع مش تحذير)', async () => {
   const app = await boot();
   try {
     const member = q.get(app.db, "SELECT * FROM users WHERE email = 'member@demo.local'");
@@ -771,15 +774,24 @@ test('مقدم الخدمة: تجاوز الحد السنوي بيتسجل كت�
     const clinicClient = new Client(app.base);
     await clinicClient.login('clinic@demo.local', 'Clinic@2026');
 
+    const before = q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c;
     const made = await clinicClient.post('/portal/requests', {
       member_id: String(member.id), service_id: String(service.id), amount: '420',
       diagnosis_code: 'I10',
       diagnosis: 'استشارة إضافية بعد استهلاك الحد السنوي.',
     });
-    assert.equal(made.status, 303);
-    const created = q.get(app.db, 'SELECT * FROM approval_requests ORDER BY id DESC LIMIT 1');
-    assert.ok(created.medical_recommendation.includes('[System warning]'));
-    assert.equal(created.status, 'pending');
+    assert.equal(made.status, 400);
+    assert.ok(made.text.toLowerCase().includes('limit'), 'رسالة الحد بتظهر للمقدم');
+    assert.equal(q.get(app.db, 'SELECT COUNT(*) AS c FROM approval_requests').c, before, 'مفيش طلب اتخلق');
+
+    q.run(app.db, `INSERT INTO policy_exceptions (policy_id, member_id, service_id, amount_piasters, status, reason, created_at)
+      VALUES (?,?,?,?, 'approved', 'استثناء تجريبي', ?)`, member.policy_id, member.id, service.id, 50000, new Date().toISOString());
+    const allowed = await clinicClient.post('/portal/requests', {
+      member_id: String(member.id), service_id: String(service.id), amount: '420',
+      diagnosis_code: 'I10',
+      diagnosis: 'استشارة إضافية باستثناء معتمد.',
+    });
+    assert.equal(allowed.status, 303, 'الاستثناء المعتمد بيسمح بالطلب');
   } finally { await app.close(); }
 });
 
@@ -1324,18 +1336,20 @@ test('الصيدلية: تنبيه الصرف الحديث لنفس الدواء
 
     const first = await ph.post('/dispense', {
       member_code: member.employee_no, drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '5',
+      prescription_no: 'RX-TEST-1',
     });
     assert.equal(first.status, 303);
 
     const again = await ph.post('/dispense', {
       member_code: member.employee_no, drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '5',
+      prescription_no: 'RX-TEST-2',
     });
     assert.equal(again.status, 409);
     assert.ok(again.text.includes('was dispensed before'));
 
     const confirmed = await ph.post('/dispense', {
       member_code: member.employee_no, drug_ids: [String(drug.id)], [`dose_${drug.id}`]: '1', [`times_${drug.id}`]: '1', [`days_${drug.id}`]: '5',
-      confirm_recent: '1',
+      confirm_recent: '1', prescription_no: 'RX-TEST-3',
     });
     assert.equal(confirmed.status, 303);
   } finally { await app.close(); }

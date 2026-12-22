@@ -64,12 +64,16 @@
 
     <label><span><%= t('pharmacy_new.approval_pre_approvals_optional') %></span>
       <select name="pre_auth_id">
-        <option value=""><%= t('pharmacy_new.without_approval_direct_dispense') %></option>
+        <option value=""><%= t('pharmacy_new.choose_an_approval_or_enter_a_prescription') %></option>
         <% auths.forEach((a) => { %>
         <option value="<%= a.id %>"><%= a.auth_no %> — <%= a.kind === 'chronic' ? 'Chronic' : 'pre-approval' %> — remaining <%= Math.max(0, a.quantity_limit - a.quantity_used) %></option>
         <% }) %>
       </select>
       <small class="hint"><%= t('pharmacy_new.if_you_pick_an_approval_one_use_and_its_') %></small>
+    </label>
+    <label><span><%= t('pharmacy_new.prescription_no') %></span>
+      <input name="prescription_no" maxlength="60" placeholder="RX-12345">
+      <small class="hint"><%= t('pharmacy_new.required_when_no_approval_is_used') %></small>
     </label>
 
     <div class="table-wrap">

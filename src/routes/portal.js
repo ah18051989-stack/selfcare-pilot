@@ -1,4 +1,5 @@
 import express from 'express';
+import { msgFor } from '../i18n/index.js';
 import { q, tx } from '../db/index.js';
 import { requireProvider, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
@@ -229,6 +230,14 @@ export default function portalRoutes(db) {
     const used = usedThisYear(db, memberId, serviceId);
     const limit = service.annual_limit_count ? Number(service.annual_limit_count) : null;
     const overLimit = limit !== null && used >= limit;
+    // حد المرات منع مش تحذير: الطلب ميتعملش غير باستثناء معتمد من صاحب الوثيقة
+    if (overLimit) {
+      const exception = q.get(db, `SELECT id FROM policy_exceptions
+        WHERE member_id = ? AND service_id = ? AND status = 'approved' AND amount_piasters > 0 LIMIT 1`, memberId, serviceId);
+      if (!exception) {
+        return render(msgFor(req)('This service has a limit of {limit} use(s) a year and the member has used {used}, so the request cannot be created. An approved policy exception is required.', { limit, used }));
+      }
+    }
     const preAuth = findApplicable(db, {
       memberId, serviceId, providerId: provider.id, amountPiasters: amount,
     });
