@@ -23,8 +23,15 @@ export default function adminRoutes(db) {
   const r = express.Router();
   r.use(requireAuth);
 
+  // كاش قصير للشاشة الرئيسية: نفس الأرقام لمدة 30 ثانية (شاشة عرض، مش حركة فلوس)
+  const overviewCache = { at: 0, data: null };
+  const OVERVIEW_TTL_MS = 30000;
+
   // ===== Overview =====
   r.get('/', requirePerm('reports', 'view'), (req, res) => {
+    if (overviewCache.data && Date.now() - overviewCache.at < OVERVIEW_TTL_MS) {
+      return res.render('admin/overview', { ...overviewCache.data, title: overviewCache.data.title });
+    }
     const stats = q.get(db, `SELECT
         (SELECT COUNT(*) FROM users WHERE active = 1) AS users,
         (SELECT COUNT(*) FROM users WHERE role = 'provider' AND active = 1) AS provider_users,
@@ -81,13 +88,16 @@ export default function adminRoutes(db) {
                               LEFT JOIN (SELECT provider_id, COUNT(*) AS accounts FROM users WHERE provider_id IS NOT NULL GROUP BY provider_id) acc ON acc.provider_id = p.id
                               LEFT JOIN (SELECT provider_id, COUNT(*) AS prices FROM price_list_items GROUP BY provider_id) pr ON pr.provider_id = p.id
                               ORDER BY p.active DESC, ${PROVIDER_ORDER.replace(/\btype\b/g, 'p.type')}, p.name`);
-    res.render('admin/overview', {
+    const viewData = {
     swProviders,
       title: 'Administration dashboard',
       stats: stats || {}, recentEvents, recentRequests, network,
       monthly, byCategory, topProviders, decisions: decisions || {}, docStats: docStats || {},
       PROVIDER_TYPES, ROLE_LABEL,
-    });
+    };
+    overviewCache.data = viewData;
+    overviewCache.at = Date.now();
+    res.render('admin/overview', viewData);
   });
 
   // ===== Users =====

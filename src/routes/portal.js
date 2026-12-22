@@ -212,6 +212,27 @@ export default function portalRoutes(db) {
     // Policy gates for the member this request is raised for
     const memberRow = q.get(db, 'SELECT * FROM users WHERE id = ?', memberId);
     if (!memberRow) return render('Member not found.');
+    // سريان الوثيقة والبرنامج: بنمنع بس لو الوثيقة منتهية/لسه ما بدأتش أو البرنامج مش فعّال
+    if (memberRow.policy_id) {
+      const policy = q.get(db, 'SELECT * FROM policies WHERE id = ?', memberRow.policy_id);
+      const today = new Date().toISOString().slice(0, 10);
+      if (policy) {
+        const start = String(policy.start_date || '').slice(0, 10);
+        const end = String(policy.end_date || '').slice(0, 10);
+        if (start && today < start) {
+          return render(msgFor(req)('Policy {no} starts on {date}, so a request cannot be raised for this member yet.', { no: policy.policy_no, date: start }));
+        }
+        if (end && today > end) {
+          return render(msgFor(req)('Policy {no} ended on {date}, so a request cannot be raised for this member.', { no: policy.policy_no, date: end }));
+        }
+      }
+      if (memberRow.program_id) {
+        const program = q.get(db, 'SELECT * FROM policy_programs WHERE id = ?', memberRow.program_id);
+        if (!program || Number(program.active) !== 1) {
+          return render(msgFor(req)('The member program is not active, so a request cannot be raised.'));
+        }
+      }
+    }
     try {
       assertServiceAllowed(db, { service, member: memberRow });
     } catch (err) {
