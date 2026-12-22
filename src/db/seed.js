@@ -476,11 +476,12 @@ export async function seed(db, { password = 'Pilot@12345', providerPassword = 'P
         (claim_no, approval_request_id, member_id, provider_id, service_id, status, invoice_no,
          invoice_amount_piasters, unit_price_piasters, billable_piasters, discount_piasters, admin_fee_piasters,
          patient_share_piasters, net_payable_piasters, paid_piasters, rejection_reason,
-         calculated_by, calculated_at, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         created_by, calculated_by, calculated_at, rejected_at, rejected_by, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       claimNo, reqRow.id, uid.member, pid[reqRow.providerKey], sid[reqRow.code], status, invoiceNo,
       invoiceAmount, reqRow.unitPrice, calc.billable, calc.discount, calc.adminFee, calc.patientShare, net, paidAmount,
-      reason, invoiceAmount ? uid.claims : null, invoiceAmount ? daysAgo(day, 13) : null,
+      reason, uid.claims, invoiceAmount ? uid.claims : null, invoiceAmount ? daysAgo(day, 13) : null,
+      status === 'rejected' ? daysAgo(day, 14) : null, status === 'rejected' ? uid.claims : null,
       daysAgo(day, 11), daysAgo(day, 13));
 
       if (paidAmount > 0) {
