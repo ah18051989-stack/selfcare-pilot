@@ -460,6 +460,7 @@ export default function assistantRoutes(db) {
         consumeAuth(db, preAuth, amount);
         const claim = createClaimForRequest(db, {
           requestId: ins.lastId, memberId: user.id, providerId: provider.id, serviceId: service.id, unitPrice: price.price,
+          userId: user.id,
         });
         claimNo = claim.claimNo;
         notifyRole(db, 'claims', {

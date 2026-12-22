@@ -183,7 +183,7 @@ export default function performRoutes(db) {
       throw new HttpError(409, 'Reserve the service first, then start it.');
     }
     if (!row.started_at) {
-      q.run(db, 'UPDATE approval_requests SET started_at = ?, updated_at = ? WHERE id = ?', nowIso(), nowIso(), row.id);
+      q.run(db, 'UPDATE approval_requests SET started_at = ?, started_by = ?, updated_at = ? WHERE id = ?', nowIso(), req.user.id, nowIso(), row.id);
       audit(db, req.user.id, 'service.started', 'approval_request', row.id, { provider_id: provider.id });
     }
     setFlash(db, req, `${row.service_name} started. The member confirms receipt next.`);

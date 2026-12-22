@@ -295,9 +295,9 @@ export default function portalRoutes(db) {
       let claimNo = null;
       if (autoApprove) {
         const claimIns = q.run(db, `INSERT INTO claims
-          (claim_no, approval_request_id, member_id, provider_id, service_id, unit_price_piasters, status, created_at, updated_at)
-          VALUES (?,?,?,?,?,?, 'received', ?, ?)`,
-        'TMP-' + crypto.randomUUID(), ins.lastId, memberId, provider.id, serviceId, priceInfo.price, now, now);
+          (claim_no, approval_request_id, member_id, provider_id, service_id, unit_price_piasters, status, created_by, created_at, updated_at)
+          VALUES (?,?,?,?,?,?, 'received', ?, ?, ?)`,
+        'TMP-' + crypto.randomUUID(), ins.lastId, memberId, provider.id, serviceId, priceInfo.price, req.user.id, now, now);
         claimNo = `CLM-${new Date().getFullYear()}-${String(claimIns.lastId).padStart(4, '0')}`;
         q.run(db, 'UPDATE claims SET claim_no = ? WHERE id = ?', claimNo, claimIns.lastId);
         notifyRole(db, 'claims', {

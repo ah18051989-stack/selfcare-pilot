@@ -10,6 +10,7 @@ import { notify, notifyRole, notifyProvider, audit } from '../lib/notify.js';
 import { nowIso } from '../lib/dates.js';
 import { computeClaim } from '../lib/money.js';
 import { copayForClaim, adminFeeForClaim } from '../lib/claim-inputs.js';
+import { entityEvents, lifecycleDates } from '../lib/timeline.js';
 import { copayBpsForService } from '../lib/program-limits.js';
 import { effectivePrice, PRICE_SOURCE_LABEL } from '../lib/pricing.js';
 import { docsFor } from './documents.js';
@@ -101,6 +102,7 @@ export default function approvalsRoutes(db) {
     const diagnosisItem = row.diagnosis_code ? getIcd10(db, row.diagnosis_code) : null;
     res.render('approvals/detail', {
       title: row.request_no, request: row, estimate, copayBps, adminFeeBps: fee.bps, STATUS_LABEL, diagnosisItem,
+      dates: lifecycleDates(db, 'request', row), events: entityEvents(db, 'approval_request', rid),
       priceSource, PRICE_SOURCE_LABEL,
       brief: decisionBrief(db, rid),
       exceptions: q.all(db, `SELECT e.*, u.full_name AS decided_by_name FROM policy_exceptions e
@@ -197,9 +199,9 @@ export default function approvalsRoutes(db) {
       if (action === 'approve') {
         const placeholder = 'TMP-' + crypto.randomUUID();
         const ins = q.run(db, `INSERT INTO claims
-            (claim_no, approval_request_id, member_id, provider_id, service_id, unit_price_piasters, status, created_at, updated_at)
-            VALUES (?,?,?,?,?,?,'received',?,?)`,
-        placeholder, rid, row.member_id, row.provider_id, row.service_id, row.contract_price_piasters, nowIso(), nowIso());
+            (claim_no, approval_request_id, member_id, provider_id, service_id, unit_price_piasters, status, created_by, created_at, updated_at)
+            VALUES (?,?,?,?,?,?,'received',?,?,?)`,
+        placeholder, rid, row.member_id, row.provider_id, row.service_id, row.contract_price_piasters, req.user.id, nowIso(), nowIso());
         claimNo = `CLM-${new Date().getFullYear()}-${String(ins.lastId).padStart(4, '0')}`;
         q.run(db, 'UPDATE claims SET claim_no = ? WHERE id = ?', claimNo, ins.lastId);
         audit(db, req.user.id, 'claim.created', 'claim', ins.lastId, { claim_no: claimNo, request_no: row.request_no });

@@ -1,0 +1,38 @@
+<%# قسم التواريخ وسجل التدقيق: مطوي، وبيتعرض على الكيان نفسه %>
+<div class="card">
+  <details>
+    <summary><strong><%= t('timeline.dates_and_history') %></strong> <span class="muted small">(<%= (dates || []).filter((d) => d.at).length %>/<%= (dates || []).length %> <%= t('timeline.recorded') %>)</span></summary>
+    <% if (dates && dates.length) { %>
+      <table class="breakdown" style="margin-top:8px">
+        <thead><tr><th><%= t('timeline.stage') %></th><th><%= t('timeline.date') %></th><th><%= t('timeline.by') %></th></tr></thead>
+        <tbody>
+          <% dates.forEach((d) => { %>
+            <tr>
+              <td><%= d.label %></td>
+              <td class="num"><%= d.at ? formatDateTime(d.at) : '—' %></td>
+              <td><%= d.by || '—' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    <% } %>
+    <% if (events && events.length) { %>
+      <h3 style="margin-top:12px"><%= t('timeline.audit_log') %></h3>
+      <table class="breakdown">
+        <thead><tr><th><%= t('timeline.date') %></th><th><%= t('timeline.action') %></th><th><%= t('timeline.by') %></th><th></th></tr></thead>
+        <tbody>
+          <% events.forEach((e) => { %>
+            <tr>
+              <td class="num"><%= formatDateTime(e.at) %></td>
+              <td><%= e.action %></td>
+              <td><%= e.actor %></td>
+              <td class="muted small"><%= e.details ? String(e.details).slice(0, 120) : '' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    <% } else { %>
+      <p class="muted small" style="margin-top:8px"><%= t('timeline.no_audit_events') %></p>
+    <% } %>
+  </details>
+</div>

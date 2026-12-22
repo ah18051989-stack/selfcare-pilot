@@ -2,6 +2,7 @@
 import { msgFor } from '../i18n/index.js';
 import express from 'express';
 import { q, tx } from '../db/index.js';
+import { entityEvents, lifecycleDates } from '../lib/timeline.js';
 import { requireAuth, setFlash } from '../lib/auth.js';
 import { requirePerm } from '../lib/perms.js';
 import { audit, notify, notifyProvider, notifyRole } from '../lib/notify.js';
@@ -228,6 +229,7 @@ export default function settlementRoutes(db) {
     res.render('settlement/detail', {
       title: `Batch ${batch.batch_no}`, batch, totals, unbatched, notices, deductions, taxes, rereviews,
       BATCH_STATUS, DEDUCTION_KINDS, METHODS, companies, charges, calc, locked: batchLocked(batch),
+      dates: lifecycleDates(db, 'batch', batch), events: entityEvents(db, 'claim_batch', batch.id),
     });
   });
 

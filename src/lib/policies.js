@@ -192,6 +192,7 @@ export function decideException(db, { exceptionId, status, userId, reason = null
         const claim = createClaimForRequest(db, {
           requestId: request.id, memberId: request.member_id, providerId: request.provider_id,
           serviceId: request.service_id, unitPrice: Number(request.unit_price_piasters || request.estimated_amount_piasters || 0),
+          userId,
         });
         claimNo = claim.claimNo;
       }

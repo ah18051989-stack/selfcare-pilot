@@ -15,6 +15,7 @@ import { DEDUCTION_CATEGORIES, DEDUCTION_KEYS, DEDUCTION_STATUS, deductionsFor, 
 import { openDue, refreshBatchTotals, unconfirmedClaims } from '../lib/settlement.js';
 import { copayBpsForService } from '../lib/program-limits.js';
 import { adminFeeForClaim } from '../lib/claim-inputs.js';
+import { entityEvents, lifecycleDates, lastPaymentOf } from '../lib/timeline.js';
 
 const STATUS_LABEL = {
   received: 'Received (awaiting pricing)',
@@ -270,6 +271,8 @@ export default function claimsRoutes(db) {
     res.render('claims/detail', {
       title: claim.claim_no, claim, payments, remaining, STATUS_LABEL, METHODS, diagnosisItem,
       brief: claimPricingBrief(db, cid),
+      dates: (() => { const pay = lastPaymentOf(db, cid); return lifecycleDates(db, 'claim', { ...claim, last_payment_at: pay ? pay.at : null, last_payment_by: pay ? pay.by : null }); })(),
+      events: entityEvents(db, 'claim', cid),
       docs: docsFor(db, 'claim', cid),
       docEntity: { type: 'claim', id: cid, back: `/claims/${cid}` },
       canUpload: true, canRequest: true, canReview: true,
@@ -391,7 +394,7 @@ export default function claimsRoutes(db) {
     const reason = text(req.body.reason, { field: 'rejection reason', min: 3, max: 1000 });
 
     tx(db, () => {
-      q.run(db, `UPDATE claims SET status = 'rejected', rejection_reason = ?, updated_at = ? WHERE id = ?`, reason, nowIso(), cid);
+      q.run(db, `UPDATE claims SET status = 'rejected', rejection_reason = ?, rejected_at = ?, rejected_by = ?, updated_at = ? WHERE id = ?`, reason, nowIso(), req.user.id, nowIso(), cid);
       refreshProviderBalance(db, claim.provider_id, { actorId: req.user.id, reason: 'claim-rejected' });
       audit(db, req.user.id, 'claim.rejected', 'claim', cid, { reason });
       notify(db, claim.member_id, {

@@ -345,6 +345,7 @@ export default function memberRoutes(db) {
         consumeAuth(db, preAuth, estimated);
         const claim = createClaimForRequest(db, {
           requestId: ins.lastId, memberId: req.user.id, providerId, serviceId, unitPrice: priceInfo.price,
+          userId: req.user.id,
         });
         claimNo = claim.claimNo;
         notifyRole(db, 'claims', {

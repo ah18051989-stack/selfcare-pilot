@@ -158,7 +158,7 @@ export function addServiceToVisit(db, {
     if (preAuth) consumeAuth(db, preAuth, price.price);
     const claim = createClaimForRequest(db, {
       requestId: ins.lastId, memberId: visit.member_id, providerId: chargeProviderId, serviceId: service.id,
-      unitPrice: chargePrice, coverage: coverageOfRequest,
+      unitPrice: chargePrice, coverage: coverageOfRequest, userId,
     });
     claimNo = claim.claimNo;
   }

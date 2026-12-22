@@ -132,7 +132,7 @@ export function dispenseDrugs(db, {
 
   const claim = createClaimForRequest(db, {
     requestId: reqIns.lastId, memberId: member.id, providerId: pharmacyId,
-    serviceId: service.id, unitPrice: totalContract,
+    serviceId: service.id, unitPrice: totalContract, userId: pharmacistId,
   });
   q.run(db, `UPDATE claims SET status = 'calculated', invoice_no = ?, invoice_amount_piasters = ?,
               billable_piasters = ?, discount_piasters = ?, admin_fee_piasters = 0,

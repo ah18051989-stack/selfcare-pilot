@@ -12,6 +12,7 @@ import { parseAmountToPiasters } from '../lib/money.js';
 import { resolveDiagnosisCode, getIcd10 } from '../db/icd10.js';
 import { resolveCoverage, COVERAGE } from '../lib/coverage.js';
 import { isExamination } from '../lib/perform.js';
+import { lifecycleDates, entityEvents } from '../lib/timeline.js';
 import { nextBatchNo, invoiceNoFor, nextCode } from '../lib/codes.js';
 import { docsFor } from './documents.js';
 import { DEDUCTION_CATEGORIES, DEDUCTION_STATUS, deductionsFor, deductionTotals, refreshBatchDeductions } from '../lib/deductions.js';
@@ -294,6 +295,8 @@ export default function visitRoutes(db) {
     const diagnosisRows = diagnosesOf(db, visit.id);
     res.render('visits/detail', {
       title: visit.visit_no,
+      dates: lifecycleDates(db, 'visit', visit),
+      events: entityEvents(db, 'visit', visit.id),
       visit, services, totals, servicesElsewhere, VISIT_STATUS, REQUEST_STATUS, CLAIM_STATUS, diagnosisItem, diagnosisRows, COVERAGE,
       servicesCatalog,
       canOrder: (req.user.role === 'provider'
@@ -353,7 +356,7 @@ export default function visitRoutes(db) {
     const visit = loadVisit(db, vid);
     if (!visit) throw new HttpError(404, 'Encounter not found.');
     if (!providerScopeOf(req.user).includes(Number(visit.provider_id))) throw new HttpError(404, 'Encounter not found.');
-    q.run(db, "UPDATE visits SET status = 'closed', updated_at = ? WHERE id = ?", nowIso(), vid);
+    q.run(db, "UPDATE visits SET status = 'closed', closed_at = ?, closed_by = ?, updated_at = ? WHERE id = ?", nowIso(), req.user.id, nowIso(), vid);
     audit(db, req.user.id, 'visit.closed', 'visit', vid, { visit_no: visit.visit_no });
     setFlash(db, req, msgFor(req)('Encounter {no} closed.', { no: visit.visit_no }));
     res.redirect(303, `/visits/${vid}`);

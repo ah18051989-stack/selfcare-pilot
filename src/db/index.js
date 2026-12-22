@@ -55,7 +55,7 @@ export function openDb(dbPath, opts = {}) {
 }
 
 // Bump this when the migration adds DDL the schema hash cannot see (constraint rebuilds etc.)
-const SCHEMA_REVISION = 34;
+const SCHEMA_REVISION = 35;
 
 const tableSql = (db, name) => {
   const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
@@ -180,6 +180,13 @@ const COLUMN_UPGRADES = [
   ['assistant_exchanges', 'prescribed_service_id', 'INTEGER'],
   ['visits', 'diagnosis_code', 'TEXT'],
   ['approval_requests', 'started_at', 'TEXT'],
+  // ===== كل انتقال حالة له تاريخ ومين عمله =====
+  ['approval_requests', 'started_by', 'INTEGER'],
+  ['claims', 'created_by', 'INTEGER'],
+  ['claims', 'rejected_at', 'TEXT'],
+  ['claims', 'rejected_by', 'INTEGER'],
+  ['visits', 'closed_at', 'TEXT'],
+  ['visits', 'closed_by', 'INTEGER'],
   ['approval_requests', 'diagnosis_code', 'TEXT'],
   ['pre_authorizations', 'diagnosis_code', 'TEXT'],
   // ===== المطالبة المجمعة الشهرية =====

@@ -224,6 +224,7 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   -- تنفيذ الخدمة عند مقدم الخدمة المتخصص: استلام، وبعدها تسليم للمشترك
   received_at                 TEXT,
   started_at    TEXT,
+  started_by    INTEGER REFERENCES users(id),
   received_by                 INTEGER REFERENCES users(id),
   delivered_at                TEXT,
   delivered_by                INTEGER REFERENCES users(id),
@@ -326,6 +327,10 @@ CREATE TABLE IF NOT EXISTS claims (
   coverage              TEXT NOT NULL DEFAULT 'chargeable',
   calculated_by         INTEGER REFERENCES users(id),
   calculated_at         TEXT,
+  -- مين استلم المطالبة (تاريخ الاستلام = created_at) ومين رفضها وامتى
+  created_by            INTEGER REFERENCES users(id),
+  rejected_at           TEXT,
+  rejected_by           INTEGER REFERENCES users(id),
   created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
@@ -534,6 +539,8 @@ CREATE TABLE IF NOT EXISTS visits (
   plan        TEXT,
   notes       TEXT,
   status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  closed_at   TEXT,
+  closed_by   INTEGER REFERENCES users(id),
   created_by  INTEGER REFERENCES users(id),
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))

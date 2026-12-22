@@ -14,17 +14,17 @@ export function seedDemoVolume(db, ctx) {
 
   // ===== شركة تانية ووثيقة تالتة =====
   const co2 = q.run(db, `INSERT INTO companies (name, code, contact_email, phone, created_at) VALUES (?,?,?,?,?)`,
-    'Elaraby Group', 'ELARABY', 'hr@elaraby.example', '+20 100 111 2222', daysAgo(180, 9));
+    'Zahra Foods', 'ZAHRA', 'hr@zahra-foods.example', '+20 100 111 2222', daysAgo(180, 9));
   const pol2 = q.run(db, `INSERT INTO policies
     (company_id, policy_no, name, start_date, end_date, term_months, auto_renew, status, pool_piasters, pool_used_piasters, notes, created_by, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?, 'active', ?, 0, ?, ?, ?, ?)`,
-  co2.lastId, 'POL-2026-0002', 'Elaraby Group — Silver plan',
+  co2.lastId, 'POL-2026-0002', 'Zahra Foods — Silver plan',
   daysAgo(45, 9).slice(0, 10), daysAgo(-320, 9).slice(0, 10), 12, 1, 3000000,
   'عقد تجريبي — الشركة التانية', uid.admin, daysAgo(45, 9), daysAgo(45, 9));
   const pol3 = q.run(db, `INSERT INTO policies
     (company_id, policy_no, name, start_date, end_date, term_months, auto_renew, status, pool_piasters, pool_used_piasters, notes, created_by, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?, 'active', ?, 0, ?, ?, ?, ?)`,
-  co2.lastId, 'POL-2026-0003', 'Elaraby Group — Family plan',
+  co2.lastId, 'POL-2026-0003', 'Zahra Foods — Family plan',
   daysAgo(30, 9).slice(0, 10), daysAgo(-335, 9).slice(0, 10), 12, 1, 2000000,
   'عقد تجريبي — وثيقة العائلة', uid.admin, daysAgo(30, 9), daysAgo(30, 9));
 
@@ -145,12 +145,21 @@ export function seedDemoVolume(db, ctx) {
     if (dup) console.log('DEBUG duplicate request', request.id, 'already claim', dup.id);
     const r = q.run(db, `INSERT INTO claims (claim_no, approval_request_id, member_id, provider_id, service_id, status,
         invoice_no, invoice_amount_piasters, unit_price_piasters, billable_piasters, discount_piasters, admin_fee_piasters,
-        patient_share_piasters, net_payable_piasters, paid_piasters, rejection_reason, created_at, updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        patient_share_piasters, net_payable_piasters, paid_piasters, rejection_reason, created_by, calculated_by, calculated_at,
+        rejected_at, rejected_by, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     claimNo, request.id, member.id, provider.id, service.id, status,
     withInvoice ? `EINV-${year}-${String(claimSeq).padStart(4, '0')}` : null,
     invoice, calc.billable, calc.billable, calc.discount, calc.adminFee, calc.patientShare,
-    status === 'rejected' ? 0 : calc.netPayable, 0, rejectionReason, iso(day, 11), iso(day, 11));
+    status === 'rejected' ? 0 : calc.netPayable, 0, rejectionReason, uid.claims, uid.claims, iso(day, 11),
+    status === 'rejected' ? iso(day, 14) : null, status === 'rejected' ? uid.claims : null, iso(day, 11), iso(day, 11));
+    // دورة الخدمة: المطالبة معناها الخدمة اتعملت، فنسجل استلام/بدء/تسليم مقدم الخدمة وتأكيد المشترك بتواريخ تجريبية
+    const provUser = q.get(db, "SELECT id FROM users WHERE role = 'provider' AND provider_id = ? ORDER BY id LIMIT 1", provider.id);
+    q.run(db, `UPDATE approval_requests SET received_at = ?, received_by = ?, started_at = ?, started_by = ?,
+                 delivered_at = ?, delivered_by = ?, member_confirmed_at = ?, member_confirmed_by = ?, updated_at = ?
+               WHERE id = ?`,
+    iso(day, 10), provUser ? provUser.id : null, iso(day, 11), provUser ? provUser.id : null,
+    iso(day, 12), provUser ? provUser.id : null, iso(day, 13), member.id, iso(day, 13), request.id);
     return { id: r.lastId, calc };
   };
 
