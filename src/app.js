@@ -101,6 +101,8 @@ export function createApp({ db, config }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('view engine', 'ejs');
+  // كاش القوالب: من غير كده EJS بيعيد ترجمة كل قالب في كل طلب
+  app.set('view cache', true);
   app.set('views', path.join(here, 'views'));
   app.set('trust proxy', 1);
 
