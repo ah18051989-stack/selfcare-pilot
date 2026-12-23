@@ -117,7 +117,10 @@ export default function adminRoutes(db) {
     const viewData = {
       swProviders,
       title: 'Administration dashboard',
-      stats, recentEvents, recentRequests, network,
+      // الجدول في النظرة بيعرض أول 20 مقدم بس — القائمة الكاملة على /admin/providers
+      network: network.slice(0, 20),
+      networkTotal: network.length,
+      stats, recentEvents, recentRequests,
       monthly, byCategory, topProviders, decisions, docStats,
       PROVIDER_TYPES, ROLE_LABEL,
     };

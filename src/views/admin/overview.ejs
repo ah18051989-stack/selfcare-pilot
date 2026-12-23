@@ -172,7 +172,11 @@
 
   <div class="card">
     <div class="section-title">
-      <h2><%= t('admin.network_providers') %></h2>
+      <h2><%= t('admin.network_providers') %>
+        <% if (typeof networkTotal !== 'undefined' && networkTotal > network.length) { %>
+          <span class="muted small">(<%= network.length %> / <%= networkTotal %>)</span>
+        <% } %>
+      </h2>
       <% if (can('network', 'view')) { %><a class="btn btn-outline btn-sm" href="/admin/providers"><%= t('admin.manage_network') %></a><% } %>
     </div>
     <div class="table-wrap">
