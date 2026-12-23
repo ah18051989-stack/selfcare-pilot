@@ -1028,6 +1028,8 @@ test('موافقة مسبقة: تعديل المدة والعدد بيتسجل �
 
 // ===== منظومة الكشف الإلكتروني =====
 const dayIso = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+// آخر يوم في الشهر اللي بعده: مدة = شهرين تقويميين بالظبط، مهما كان تاريخ اليوم
+const endOfNextMonth = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 2, 0)).toISOString().slice(0, 10); };
 
 const openVisit = (client, { memberId, serviceIds, date = dayIso(0), complaint = 'ألم ومتابعة', diagnosis = 'تشخيص مبدئي', plan = 'خطة علاج', specialtyId = '1', diagnosisCode = 'M54.5' }) =>
   client.post('/visits', {
@@ -1583,7 +1585,7 @@ test('الصرف بالجرعة: بيتحسب على العبوات الكامل
     await approvals.login('approvals@demo.local');
     await approvals.post('/preauth', {
       member_id: String(member.id), service_ids: [String(drugService.id)], provider_id: '',
-      kind: 'chronic', valid_from: dayIso(0), valid_to: dayIso(40),
+      kind: 'chronic', valid_from: dayIso(0), valid_to: endOfNextMonth(),
       monthly_count: '1', amount_cap: '3000', reason: 'صرف شهري واحد للاختبار.', notes: '', diagnosis_code: 'E10.9',
     });
     const auth = q.get(app.db, 'SELECT * FROM pre_authorizations ORDER BY id DESC LIMIT 1');

@@ -10,7 +10,7 @@ import { SUBSCRIBER_TYPES, needsPrincipal } from '../lib/subscribers.js';
 import { parseAmountToPiasters, parsePercentToBps, computeClaim, formatEGP } from '../lib/money.js';
 import { PROVIDER_TYPES, PARENT_TYPES, priceListFor, effectivePrice } from '../lib/pricing.js';
 import { text, id, oneOf, email as emailV, password as passwordV, HttpError, safeBack } from '../lib/validate.js';
-import { approvalStats, analytics } from '../lib/balances.js';
+import { refreshAnalytics } from '../lib/balances.js';
 import { listExchanges, engineName } from '../lib/assistant.js';
 import { providerNetworkBrief } from '../lib/network-advice.js';
 import { performerTypesFor } from '../lib/perform.js';
@@ -32,67 +32,93 @@ export default function adminRoutes(db) {
     if (overviewCache.data && Date.now() - overviewCache.at < OVERVIEW_TTL_MS) {
       return res.render('admin/overview', { ...overviewCache.data, title: overviewCache.data.title });
     }
-    const stats = q.get(db, `SELECT
+    // كل الأرقام العددية في استعلام واحد: كل استعلام = رحلة شبكة للقاعدة (Neon)، فدمجهم هو اللي بينزّل الزمن
+    const counts = q.get(db, `SELECT
         (SELECT COUNT(*) FROM users WHERE active = 1) AS users,
         (SELECT COUNT(*) FROM users WHERE role = 'provider' AND active = 1) AS provider_users,
         (SELECT COUNT(*) FROM providers WHERE active = 1) AS providers,
         (SELECT COUNT(*) FROM providers WHERE type = 'doctor' AND active = 1) AS doctors,
         (SELECT COUNT(*) FROM services WHERE active = 1) AS services,
         (SELECT COUNT(*) FROM price_list_items WHERE active = 1) AS prices,
-        (SELECT COUNT(*) FROM approval_requests WHERE status IN ('pending','documents_requested')) AS open_requests`);
-    // أرقام المطالبات من الأرصدة المخزّنة (5 آلاف صف) بدل قراءة 3.2 مليون مطالبة
-    const claimTotals = q.get(db, `SELECT COALESCE(SUM(invoices), 0) AS live_claims,
-        COALESCE(SUM(open_invoices), 0) AS open_claims,
-        COALESCE(SUM(billed_piasters), 0) AS billed,
-        COALESCE(SUM(paid_piasters), 0) AS paid_out
-      FROM provider_balances`);
-    const rejected = q.get(db, "SELECT COUNT(*) AS n FROM claims WHERE status = 'rejected'");
-    stats.claims = Number(claimTotals?.live_claims || 0) + Number(rejected?.n || 0);
-    stats.open_claims = Number(claimTotals?.open_claims || 0);
-    stats.billed = Number(claimTotals?.billed || 0);
-    stats.paid_out = Number(claimTotals?.paid_out || 0);
-    const swProviders = q.all(db, 'SELECT id, name FROM providers WHERE active = 1 ORDER BY name LIMIT 200');
+        (SELECT COUNT(*) FROM approval_requests WHERE status IN ('pending','documents_requested')) AS open_requests,
+        (SELECT COUNT(*) FROM claims WHERE status = 'rejected') AS rejected_claims,
+        (SELECT COALESCE(SUM(invoices), 0) FROM provider_balances) AS live_claims,
+        (SELECT COALESCE(SUM(open_invoices), 0) FROM provider_balances) AS open_claims,
+        (SELECT COALESCE(SUM(billed_piasters), 0) FROM provider_balances) AS billed,
+        (SELECT COALESCE(SUM(paid_piasters), 0) FROM provider_balances) AS paid_out,
+        (SELECT approved_count FROM approval_stats WHERE id = 1) AS approved_count,
+        (SELECT rejected_count FROM approval_stats WHERE id = 1) AS rejected_count,
+        (SELECT decided_count FROM approval_stats WHERE id = 1) AS decided_count,
+        (SELECT decided_hours_sum FROM approval_stats WHERE id = 1) AS decided_hours_sum,
+        (SELECT SUM(CASE WHEN status = 'requested' THEN 1 ELSE 0 END) FROM documents) AS docs_requested,
+        (SELECT SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) FROM documents) AS docs_received,
+        (SELECT COUNT(*) FROM documents) AS docs_total`) || {};
+    const stats = {
+      users: counts.users, provider_users: counts.provider_users, providers: counts.providers,
+      doctors: counts.doctors, services: counts.services, prices: counts.prices,
+      open_requests: counts.open_requests,
+      claims: Number(counts.live_claims || 0) + Number(counts.rejected_claims || 0),
+      open_claims: Number(counts.open_claims || 0),
+      billed: Number(counts.billed || 0),
+      paid_out: Number(counts.paid_out || 0),
+    };
+    const docStats = {
+      requested: counts.docs_requested === null ? null : Number(counts.docs_requested || 0),
+      received: counts.docs_received === null ? null : Number(counts.docs_received || 0),
+      total: Number(counts.docs_total || 0),
+    };
+    const decidedCount = Number(counts.decided_count || 0);
+    const decisions = {
+      approved: Number(counts.approved_count || 0),
+      rejected: Number(counts.rejected_count || 0),
+      open_count: Number(counts.open_requests || 0),
+      decided_count: decidedCount,
+      avg_hours: decidedCount ? Math.round((Number(counts.decided_hours_sum || 0) / decidedCount) * 10) / 10 : null,
+    };
+    // قائمة المقدمين مرة واحدة: منها قائمة البحث، وأعلى 5 بالأرصدة
+    const network = q.all(db, `SELECT p.*, COALESCE(acc.accounts, 0) AS accounts, COALESCE(pr.prices, 0) AS prices,
+                                     COALESCE(pb.invoices, 0) AS bal_invoices, COALESCE(pb.net_piasters, 0) AS net_piasters,
+                                     COALESCE(pb.paid_piasters, 0) AS paid_piasters
+                              FROM providers p
+                              LEFT JOIN (SELECT provider_id, COUNT(*) AS accounts FROM users WHERE provider_id IS NOT NULL GROUP BY provider_id) acc ON acc.provider_id = p.id
+                              LEFT JOIN (SELECT provider_id, COUNT(*) AS prices FROM price_list_items GROUP BY provider_id) pr ON pr.provider_id = p.id
+                              LEFT JOIN provider_balances pb ON pb.provider_id = p.id
+                              ORDER BY p.active DESC, ${PROVIDER_ORDER.replace(/\btype\b/g, 'p.type')}, p.name`);
+    const swProviders = network.filter((p) => Number(p.active) === 1)
+      .map((p) => ({ id: p.id, name: p.name }))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+      .slice(0, 200);
+    const topProviders = [...network]
+      .sort((a, b) => Number(b.net_piasters || 0) - Number(a.net_piasters || 0))
+      .slice(0, 5)
+      .map((p) => ({ name: p.name, claims: p.bal_invoices, net: p.net_piasters, paid: p.paid_piasters }));
     const recentEvents = q.all(db, `SELECT a.*, u.full_name AS actor_name FROM audit_events a
                                     LEFT JOIN users u ON u.id = a.actor_id
                                     ORDER BY a.id DESC LIMIT 8`);
-    const rollup = analytics(db);
-    const monthly = rollup.months.map((r) => ({ ym: r.key, claims: Number(r.claims), net: Number(r.net), paid: Number(r.paid) }));
-    const byCategory = rollup.categories.map((r) => ({ category: r.key, claims: Number(r.claims), net: Number(r.net) }));
-    const topProviders = q.all(db, `SELECT p.name, pb.invoices AS claims, pb.net_piasters AS net, pb.paid_piasters AS paid
-      FROM provider_balances pb JOIN providers p ON p.id = pb.provider_id
-      ORDER BY pb.net_piasters DESC LIMIT 5`);
-    // عدّادات القرارات: تجميع على الفهرس بدل قراءة الجدول كله
-    const openReq = q.get(db, "SELECT COUNT(*) AS n FROM approval_requests WHERE status IN ('pending','documents_requested')");
-    const apprStats = approvalStats(db);
-    const decidedCount = Number(apprStats.decided_count || 0);
-    const decisions = {
-      approved: Number(apprStats.approved_count || 0),
-      rejected: Number(apprStats.rejected_count || 0),
-      open_count: Number(openReq?.n || 0),
-      decided_count: decidedCount,
-      avg_hours: decidedCount ? Math.round((Number(apprStats.decided_hours_sum || 0) / decidedCount) * 10) / 10 : null,
-    };
-    const docStats = q.get(db, `SELECT
-        SUM(CASE WHEN status = 'requested' THEN 1 ELSE 0 END) AS requested,
-        SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS received,
-        COUNT(*) AS total FROM documents`);
     const recentRequests = q.all(db, `SELECT ar.*, s.name AS service_name, p.name AS provider_name, m.full_name AS member_name
                                       FROM approval_requests ar
                                       JOIN services s ON s.id = ar.service_id
                                       JOIN providers p ON p.id = ar.provider_id
                                       JOIN users m ON m.id = ar.member_id
                                       ORDER BY ar.created_at DESC LIMIT 6`);
-    // تجميع مسبق بدل استعلام فرعي لكل مقدم (كان بيسقط عند 5 آلاف مقدم)
-    const network = q.all(db, `SELECT p.*, COALESCE(acc.accounts, 0) AS accounts, COALESCE(pr.prices, 0) AS prices
-                              FROM providers p
-                              LEFT JOIN (SELECT provider_id, COUNT(*) AS accounts FROM users WHERE provider_id IS NOT NULL GROUP BY provider_id) acc ON acc.provider_id = p.id
-                              LEFT JOIN (SELECT provider_id, COUNT(*) AS prices FROM price_list_items GROUP BY provider_id) pr ON pr.provider_id = p.id
-                              ORDER BY p.active DESC, ${PROVIDER_ORDER.replace(/\btype\b/g, 'p.type')}, p.name`);
+    // تحليلات الشهور والفئات في استعلام واحد؛ التحديث التلقائي بيحصل بس لو البيانات قديمة
+    let rollupRows = q.all(db, "SELECT kind, key, claims, net, paid, updated_at FROM claims_rollup WHERE kind IN ('month','category')");
+    const freshest = rollupRows.reduce((mx, row) => Math.max(mx, new Date(row.updated_at || 0).getTime()), 0);
+    if (!rollupRows.length || Date.now() - freshest > 300000) {
+      refreshAnalytics(db);
+      rollupRows = q.all(db, "SELECT kind, key, claims, net, paid, updated_at FROM claims_rollup WHERE kind IN ('month','category')");
+    }
+    const monthly = rollupRows.filter((row) => row.kind === 'month')
+      .sort((a, b) => String(a.key).localeCompare(String(b.key))).slice(-6)
+      .map((row) => ({ ym: row.key, claims: Number(row.claims), net: Number(row.net), paid: Number(row.paid) }));
+    const byCategory = rollupRows.filter((row) => row.kind === 'category')
+      .sort((a, b) => Number(b.net) - Number(a.net)).slice(0, 6)
+      .map((row) => ({ category: row.key, claims: Number(row.claims), net: Number(row.net) }));
     const viewData = {
-    swProviders,
+      swProviders,
       title: 'Administration dashboard',
-      stats: stats || {}, recentEvents, recentRequests, network,
-      monthly, byCategory, topProviders, decisions: decisions || {}, docStats: docStats || {},
+      stats, recentEvents, recentRequests, network,
+      monthly, byCategory, topProviders, decisions, docStats,
       PROVIDER_TYPES, ROLE_LABEL,
     };
     overviewCache.data = viewData;
