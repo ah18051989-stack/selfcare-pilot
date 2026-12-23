@@ -5,9 +5,9 @@ import { can } from './perms.js';
 const countOf = (db, sql, ...params) => Number(q.get(db, sql, ...params)?.c || 0);
 
 // Sidebar items by account permission
-export function buildNav(db, user, currentPath = '') {
+export function buildNav(db, user, currentPath = '', unreadReady = null) {
   if (!user) return [];
-  const unread = unreadCount(db, user.id);
+  const unread = unreadReady === null ? unreadCount(db, user.id) : Number(unreadReady || 0);
   const bell = { label: 'Notifications', key: 'nav.notifications', href: '/notifications', icon: 'bell', badge: unread || null };
   const assistant = { label: 'Assistant', key: 'nav.assistant', href: '/assistant', icon: 'spark' };
   const groups = [];

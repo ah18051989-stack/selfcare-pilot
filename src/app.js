@@ -5,6 +5,16 @@ import express from 'express';
 import { attachUser, csrfProtection, takeFlash, setSessionSecret, ROLE_LABEL, ROLE_HOME } from './lib/auth.js';
 import { q } from './db/index.js';
 import { unreadCount } from './lib/notify.js';
+
+// كاش 20 ثانية لعدد الإشعارات غير المقروءة: رقم شارة، مش حركة فلوس، ومش لازم استعلام كل صفحة
+const unreadCache = new Map();
+function unreadFor(db, userId) {
+  const hit = unreadCache.get(userId);
+  if (hit && Date.now() - hit.at < 20000) return hit.n;
+  const n = unreadCount(db, userId);
+  unreadCache.set(userId, { n, at: Date.now() });
+  return n;
+}
 import { buildNav } from './lib/nav.js';
 import { can, MODULES, LEVEL_LABEL, permsOf, PRESETS } from './lib/perms.js';
 import { makeT, makeMsg, localeOf, dirOf, normalizeLocale, LOCALE_LABEL, LOCALES, LOCALE_COOKIE, DEFAULT_GUEST_LOCALE } from './i18n/index.js';
@@ -129,6 +139,17 @@ export function createApp({ db, config }) {
     };
     next();
   });
+  // زمن السيرفر لكل طلب في هيدر Server-Timing — بيفرّق بين بطء الشبكة وبطء الكود
+  app.use((req, res, next) => {
+    const t0 = process.hrtime.bigint();
+    const writeHead = res.writeHead.bind(res);
+    res.writeHead = (statusCode, headers) => {
+      const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+      res.setHeader('Server-Timing', `app;dur=${ms.toFixed(1)}`);
+      return writeHead(statusCode, headers);
+    };
+    next();
+  });
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
   app.use('/static', express.static(path.join(here, '..', 'public'), { maxAge: '1h' }));
   // ===== Digital Asset Links لتطبيق الأندرويد (TWA) =====
@@ -219,7 +240,7 @@ export function createApp({ db, config }) {
       + Number((claim && claim.admin_fee_piasters) || 0);
     res.locals.formatDate = formatDate;
     res.locals.formatDateTime = formatDateTime;
-    res.locals.unread = req.user ? unreadCount(db, req.user.id) : 0;
+    res.locals.unread = req.user ? unreadFor(db, req.user.id) : 0;
     // ===== Interface language for this request =====
     // A signed-in account owns its language; a visitor picks it with the cookie from the login page.
     const rawLang = String(req.headers.cookie || '').split(';').map((c) => c.trim())
@@ -282,7 +303,7 @@ export function createApp({ db, config }) {
       const label = t(key);
       return label === key ? (ROLE_LABEL[role] || role) : label;
     };
-    res.locals.nav = req.user ? buildNav(db, req.user, req.path) : [];
+    res.locals.nav = req.user ? buildNav(db, req.user, req.path, res.locals.unread) : [];
     res.locals.appVersion = pkg.version;
     res.locals.title = 'Elaraby Healthcare';
     res.locals.showDemoHint = config.nodeEnv !== 'production';
